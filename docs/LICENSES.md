@@ -3,7 +3,7 @@
 ## Ceniza y Luz
 Código, datos, textos, modelos, texturas, animaciones, efectos y sonido propios del proyecto: © Danny Sivinta. Todos los derechos reservados.
 
-Los modelos provisionales que se usan durante el desarrollo provienen de la versión web de Ceniza y Luz, obra del mismo titular, y quedan cubiertos por la misma licencia.
+Los personajes, la Hoja de Luz y el muñeco de práctica se generan con scripts propios de Blender (`Art/scripts/`), que parten de los diseños y scripts de la versión web de Ceniza y Luz, obra del mismo titular, y quedan cubiertos por la misma licencia.
 
 ## Unreal Engine
 Ceniza y Luz uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
