@@ -1,6 +1,6 @@
-# Arte 3D: personajes, objetos y animaciones
+# Arte 3D: personajes, enemigos, objetos y animaciones
 
-Los personajes, la Hoja de Luz, el muñeco de práctica y las animaciones compartidas se generan con scripts de
+Los personajes, los enemigos, la Hoja de Luz, el muñeco de práctica y las animaciones se generan con scripts de
 Python de Blender que viven en `Art/scripts/`. Los `.blend` de `Art/source/` y los FBX de `Art/export/` son
 resultados: se pueden regenerar en cualquier momento.
 
@@ -11,14 +11,16 @@ Requisitos: Blender (versión fija del proyecto) y la variable de entorno `BLEND
 
 | Comando | Resultado |
 |---|---|
-| `./Scripts/art.ps1` | Todo, en orden: Alba, Ciro, Blade, Dummy, Anims |
-| `./Scripts/art.ps1 -Only Ciro` | Un modelo (`Alba`, `Ciro`, `Blade`, `Dummy`, `Anims`) |
+| `./Scripts/art.ps1` | Todo, en orden: Alba, Ciro, Blade, Dummy, Anims, Brumilla, Acechador, Coloso, Tirador, Projectile |
+| `./Scripts/art.ps1 -Only Ciro` | Un modelo (`Alba`, `Ciro`, `Blade`, `Dummy`, `Anims`, `Brumilla`, `Acechador`, `Coloso`, `Tirador`, `Projectile`) |
 | `./Scripts/art.ps1 -NoPreviews` | Sin vistas previas (más rápido) |
 | `./Scripts/art.ps1 -PreviewsOnly` | Solo las vistas previas, desde los `.blend` existentes |
 | `./Scripts/art.ps1 -OutRoot <carpeta>` | Escribe `.blend`, FBX y texturas en `<carpeta>\Art\...` (pruebas) |
 | `./Scripts/art.ps1 -PreviewDir <carpeta>` | Otra carpeta para las vistas previas |
 
-`Anims` necesita `alba.blend` y `ciro.blend` (se generan antes en el orden por defecto).
+`Anims` necesita `alba.blend` y `ciro.blend` (se generan antes en el orden por defecto). Cada enemigo genera
+su malla y sus clips en una sola pasada; sus vistas previas van a una subcarpeta de `previews\` (vistas fijas y una hoja
+con fotogramas de cada clip).
 Blender se ejecuta en segundo plano. Registros e informes JSON: `%LOCALAPPDATA%\CenizaYLuz-Dev\Logs\art_<modelo>.*`;
 vistas previas (Eevee): dentro de `%LOCALAPPDATA%\CenizaYLuz-Dev\previews\`. Nada de eso entra en el repositorio.
 El script termina con error si Blender falla o si un modelo no pasa sus comprobaciones.
@@ -40,11 +42,22 @@ acción `A_*` de `anims.blend`).
 | `Art/scripts/props/blade.py` | `SM_Blade.fbx` | La Hoja de Luz |
 | `Art/scripts/props/dummy.py` | `SM_Dummy.fbx` | Muñeco de práctica |
 | `Art/scripts/characters/anim.py` | `A_Idle.fbx` … `A_Fall.fbx` | Clips compartidos de los gemelos |
+| `Art/scripts/enemies/brumilla.py` | `SK_Brumilla.fbx`, `A_Brumilla_*.fbx` | Brumilla |
+| `Art/scripts/enemies/acechador.py` | `SK_Acechador.fbx`, `A_Acechador_*.fbx` | Acechador |
+| `Art/scripts/enemies/coloso.py` | `SK_Coloso.fbx`, `A_Coloso_*.fbx` | Coloso de Bruma |
+| `Art/scripts/enemies/tirador.py` | `SK_Tirador.fbx`, `A_Tirador_*.fbx` | Tirador de Ceniza |
+| `Art/scripts/enemies/projectile.py` | `SM_TiradorProjectile.fbx` | Bola de brasa del Tirador |
+
+Los `.blend` de los enemigos son `Art/source/<nombre>.blend` (el proyectil, `tirador_projectile.blend`).
 
 Piezas comunes: `characters/body.py` (cuerpo), `head.py` (cabeza), `hair.py` (peinados), `outfit.py` y
 `outfit_ciro.py` (ropa), `lib/skeleton.py` (esqueleto y posturas), `lib/rig.py` (rig de animación por código),
 `lib/secondary.py` (movimiento secundario horneado), `lib/facepaint.py` (atlas de la cara), `lib/preview.py`
-(vistas previas), `build.py` (punto de entrada y comprobaciones).
+(vistas previas), `build.py` (punto de entrada y comprobaciones). Para los enemigos: `enemies/enemy_kit.py`
+(paleta, pesos por pieza, esqueleto, poses, horneado de clips, exportación y comprobaciones) y `lib/creature.py`
+(cuerpos de revolución, tubos con punta, ojos, cejas, bocas y piedras). Herramientas de vista previa que no
+exportan nada: `enemies/brumilla_variants.py` (las variantes de diseño de la Brumilla) y `enemies/lineup.py`
+(foto de grupo de los enemigos con una silueta de 170 cm; se ejecuta a mano con `--repo` y `--out`).
 
 ## Convenciones
 
@@ -53,8 +66,10 @@ Piezas comunes: `characters/body.py` (cuerpo), `head.py` (cabeza), `hair.py` (pe
 - **Nombres:** `SK_` malla con esqueleto, `SM_` malla fija, `A_` animación, `T_` textura; en Unreal, además,
   `SKEL_` esqueleto, `M_` material maestro y `MI_` instancia de material.
 - **Objeto del esqueleto:** se llama `Armature`, así Unreal no lo añade como hueso.
-- **Materiales (ranuras):** personajes `Body`, `Hair` y `Face`; la Hoja `Blade` y `Hilt`; el muñeco `Body`.
-  Los colores no van horneados: los pone el material del motor según la región.
+- **Materiales (ranuras):** personajes `Body`, `Hair` y `Face`; la Hoja `Blade` y `Hilt`; el muñeco `Body`;
+  enemigos y proyectil `Body` y `Glow` (`Glow` lleva todo lo que brilla: ojos, brasas y su brillo blanco; es la
+  ranura que se enciende como aviso de ataque). Los colores no van horneados: los pone el material del motor
+  según la región.
 
 ### Regiones en el color de vértice
 
@@ -84,6 +99,25 @@ En los gemelos y la Hoja, el color de cada región es la columna `<Región>Color
 | 8 | Madera oscura | `#6b4430` |
 | 9 | Cuerda | `#7b4e2f` |
 | 11 | Madera | `#8a5a3b` |
+
+En los enemigos y el proyectil, los colores salen de las tres columnas de su fila en `Data/Enemies.csv`
+(`BodyColor`, `AccentColor`, `GlowColor`; el proyectil usa la fila `Tirador`). Mezclas en sRGB:
+
+| Índice | Parte | Color | Ranura |
+|---|---|---|---|
+| 0 | Brillo del ojo / punto caliente | `#fff8e6` | Glow |
+| 1 | Piedra (placas, cuernos, collar) | Body × 0,78 | Body |
+| 2 | Ojos (aviso) | Glow | Glow |
+| 3 | Pupila y boca | `#1a1226` | Body |
+| 4 | Cuerpo | Body | Body |
+| 5 | Vientre y bajos | Body × 0,62 | Body |
+| 6 | Parte alta, más clara | Body + 22 % hacia blanco | Body |
+| 7 | Mechones, máscara, aro del cañón | Accent | Body |
+| 8 | Puntas de los mechones | Accent + 35 % hacia blanco | Body |
+| 9 | Brasas (núcleo, nudillos, cola, fondo del cañón, proyectil) | Glow | Glow |
+| 10 | Colmillos | `#e8dfcf` | Body |
+| 11 | Cejas y nariz | Body × 0,45 | Body |
+| 12 | Rubor | Body + 35 % hacia `#c070a0` | Body |
 
 ### Atlas de la cara
 
@@ -115,6 +149,21 @@ que el de Alba y el pelo en punta suma unos 4 cm (173,5 cm en total sin escalar)
 Cada gemelo solo pesa los huesos de su ropa; los demás existen sin pesos para mantener el esqueleto común.
 Máximo 4 huesos por vértice, pesos normalizados.
 
+### Esqueletos de los enemigos
+
+Cada enemigo tiene su propio esqueleto, pequeño (objeto `Armature`, `root` en el suelo sin deformar, máximo 4
+huesos por vértice):
+
+| Enemigo | Huesos |
+|---|---|
+| `SK_Brumilla` (7) | `root`, `body`, `tuft`, `arm_l/r`, `foot_l/r` |
+| `SK_Acechador` (16) | `root`, `hips`, `spine`, `neck`, `head`, `tail_01..03`, `front_upper_l/r`, `front_lower_l/r`, `back_upper_l/r`, `back_lower_l/r` |
+| `SK_Coloso` (16) | `root`, `pelvis`, `spine`, `head`, `upperarm_l/r`, `lowerarm_l/r`, `hand_l/r`, `thigh_l/r`, `calf_l/r`, `foot_l/r` |
+| `SK_Tirador` (10) | `root`, `body`, `chest`, `head`, `snout`, `muzzle`, `arm_l/r`, `trail_01..02` |
+
+`muzzle` (Tirador) no deforma: está en la boca del cañón y marca de dónde sale `SM_TiradorProjectile`.
+`SM_TiradorProjectile` es una malla fija con el origen en su centro.
+
 ## Animaciones
 
 Clips a 30 fps, sin root motion (la raíz no se mueve; la cápsula la mueve el código del juego). Cada clip es un
@@ -145,15 +194,38 @@ común. Las curvas se hornean con una clave por fotograma en todos los huesos.
   con inercia, gravedad, viento al correr y choques contra el cuerpo; en los ciclos se corrige la deriva para
   que enlacen.
 
+### Clips de los enemigos
+
+Cada enemigo tiene `A_<Nombre>_Idle`, `_Move`, `_Windup`, `_Attack`, `_Stagger` y `_Spawn` (FBX con solo su
+esqueleto y la animación, a 30 fps, una clave por fotograma, sin root motion). No hay clip de muerte: el
+enemigo se deshace en ceniza con el material.
+
+| Clip | Duración |
+|---|---|
+| `Idle`, `Move` | Ciclos: Brumilla 60 / 18 fotogramas, Acechador 60 / 16, Coloso 72 / 36, Tirador 60 / 30 |
+| `Windup` | Columna `Windup` de `Data/Enemies.csv` |
+| `Attack` | `Active` + `Recover` de `Data/Enemies.csv`; empieza justo al empezar `Active` |
+| `Stagger` | `Enemy.Stagger` de `Data/Balance.csv` |
+| `Spawn` | `Enemy.SpawnTime` de `Data/Balance.csv` |
+
+Las duraciones se redondean al fotograma. En `Attack` el golpe (impacto) es el fotograma 0 y la ventana activa
+llega hasta `Active` (fotograma `round(Active × 30)`); las acciones del `.blend` llevan los marcadores
+`Impact` y `ActiveEnd` con esos fotogramas, y el juego crea sus notificaciones a partir de los mismos datos del
+CSV. Si cambian esos tiempos, se vuelven a generar los clips.
+
 ## Presupuestos y comprobaciones
 
 | Modelo | Triángulos | Materiales | Huesos | Texturas |
 |---|---|---|---|---|
 | Protagonistas (`SK_Alba`, `SK_Ciro`) | ≤ 60 000 | ≤ 6 | ≤ 90 | ≤ 2048² |
-| Objetos (`SM_Blade`, `SM_Dummy`) | ≤ 5 000 | ≤ 2 | 0 | — |
+| Objetos (`SM_Blade`, `SM_Dummy`, `SM_TiradorProjectile`) | ≤ 5 000 | ≤ 2 | 0 | — |
+| Enemigos (`SK_Brumilla`, `SK_Acechador`, `SK_Coloso`, `SK_Tirador`) | ≤ 25 000 | ≤ 4 | ≤ 40 | ≤ 2048² |
 
 Los LOD se generan en Unreal. `./Scripts/art.ps1` reimporta cada FBX y comprueba: triángulos, materiales,
 huesos (lista y orden idénticos en los dos gemelos y en cada clip), regiones válidas, todos los vértices con
 peso y como mucho 4 influencias, altura, que el modelo mire a +X y que las normales de la cara miren adelante.
 En los clips: duración frente a `Data/Balance.csv` (±1 fotograma), raíz quieta, pies que no atraviesan el suelo
 ni patinan, punto más bajo de la malla deformada y que en el fotograma de impacto la Hoja esté delante.
+En los enemigos: ranuras `Body` y `Glow` (cada cara en la suya según su región), huesos del módulo, pesos,
+alto, que los ojos miren a +X y, en cada clip, duración frente a los CSV (±1 fotograma), raíz quieta y que la
+malla deformada no baje del suelo.

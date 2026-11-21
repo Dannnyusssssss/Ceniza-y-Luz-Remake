@@ -4,6 +4,8 @@
           --repo <raíz del repo> [--previews <carpeta>] [--out <raíz de salida>] --report <archivo.json>
 
 Modelos: Alba, Ciro (SK_*), Blade, Dummy (SM_*) y Anims (los clips A_* compartidos; necesita alba.blend).
+Enemigos: Brumilla, Acechador, Coloso, Tirador (SK_* + sus clips A_<Nombre>_*) y Projectile (SM_TiradorProjectile);
+su tubería está en enemies/enemy_kit.py.
 Modos:
   generate  construye desde los scripts, guarda el .blend, exporta el FBX (y la textura) y verifica.
   export    abre el .blend tal cual (retocado a mano), exporta y verifica.
@@ -23,7 +25,7 @@ import traceback
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
-for sub in ("lib", "characters", "props"):
+for sub in ("lib", "characters", "props", "enemies"):
     sys.path.insert(0, os.path.join(HERE, sub))
 
 import bpy  # noqa: E402
@@ -49,6 +51,24 @@ MODELS = {
               "materials": ["Body"], "regions": None, "height": (185.0, 195.0), "front_region": c.CLOTH},
     "Anims": {"blend": "Art/source/anims.blend", "fbx": "Art/export", "kind": "anims"},
 }
+
+
+def _enemy(name, height, zmin=(-0.6, 0.6), outline=0.35, kind="enemy", mesh=None, fbx=None, row=None, blend=None):
+    """Entrada de un enemigo (o del proyectil) para enemies/enemy_kit.py."""
+    return {"blend": blend or f"Art/source/{name.lower()}.blend", "fbx": fbx or f"Art/export/SK_{name}.fbx",
+            "kind": kind, "module_name": name.lower(), "row": row or name, "mesh": mesh or f"SK_{name}",
+            "height": height, "zmin": zmin, "outline": outline}
+
+
+MODELS.update({
+    "Brumilla": _enemy("Brumilla", (80.0, 95.0)),
+    "Acechador": _enemy("Acechador", (75.0, 115.0)),
+    "Coloso": _enemy("Coloso", (215.0, 265.0), outline=0.6),
+    "Tirador": _enemy("Tirador", (165.0, 200.0), zmin=(4.0, 25.0)),
+    "Projectile": _enemy("Projectile", (55.0, 75.0), zmin=(-40.0, -25.0), kind="projectile",
+                         mesh="SM_TiradorProjectile", fbx="Art/export/SM_TiradorProjectile.fbx", row="Tirador",
+                         blend="Art/source/tirador_projectile.blend"),
+})
 
 
 def parse_args():
@@ -720,6 +740,12 @@ def main():
     try:
         if spec["kind"] == "anims":
             run_anims(args, repo, out_root, report)
+        elif spec["kind"] in ("enemy", "projectile"):
+            import enemy_kit
+
+            spec = dict(spec, module=__import__(spec["module_name"]),
+                        budget=enemy_kit.BUDGET if spec["kind"] == "enemy" else enemy_kit.PROP_BUDGET)
+            enemy_kit.run(args, spec, repo, out_root, report)
         else:
             run_model(args, spec, repo, out_root, report)
     except Exception as exc:  # noqa: BLE001

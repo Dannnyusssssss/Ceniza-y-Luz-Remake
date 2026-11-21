@@ -1,16 +1,20 @@
 # Builds the Blender models from Art/scripts (Blender in --background), saves Art/source/*.blend, exports
 # Art/export/*.fbx (+ textures) and checks every FBX against the budget. Logs, reports and previews go to
 # %LOCALAPPDATA%\CenizaYLuz-Dev\ (Logs\art_<model>.log, Logs\art_<model>.json, previews\hito2\B\).
-#   ./Scripts/art.ps1                     every model, in order: Alba, Ciro, Blade, Dummy, Anims
-#   ./Scripts/art.ps1 -Only Ciro          one model (Alba | Ciro | Blade | Dummy | Anims)
+#   ./Scripts/art.ps1                     every model, in order: Alba, Ciro, Blade, Dummy, Anims, then the enemies
+#   ./Scripts/art.ps1 -Only Ciro          one model (Alba | Ciro | Blade | Dummy | Anims | Brumilla | Acechador |
+#                                         Coloso | Tirador | Projectile)
 #                                         Anims (the shared A_* clips) needs alba.blend and ciro.blend
+#                                         Each enemy exports SK_<Name>.fbx and its clips A_<Name>_<Clip>.fbx;
+#                                         Projectile exports SM_TiradorProjectile.fbx. Enemy previews: previews\hito3\B\
 #   ./Scripts/art.ps1 -PreviewsOnly       only renders the previews from the existing .blend files
 #   ./Scripts/art.ps1 -NoPreviews         builds and exports without rendering previews
 #   ./Scripts/art.ps1 -OutRoot <dir>      writes .blend/FBX/textures under <dir>\Art\... instead of the repo (trials)
 # Models listed in $HandEdited were retouched by hand: their .blend is exported as is, never regenerated.
 # Fails with a non-zero exit code if Blender fails or a model breaks its budget or checks.
 param(
-	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims')][string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims'),
+	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile')]
+	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile'),
 	[switch]$PreviewsOnly,
 	[switch]$NoPreviews,
 	[string]$PreviewDir = '',
@@ -25,12 +29,17 @@ $blender = Get-BlenderExe
 $entry = Join-Path $RepoRoot 'Art\scripts\build.py'
 if (-not (Test-Path $entry -PathType Leaf)) { Fail "No existe $entry." }
 $logDir = Get-OutputDir 'Logs'
-if ([string]::IsNullOrWhiteSpace($PreviewDir)) { $PreviewDir = Get-OutputDir 'previews\hito2\B' }
-else { New-Item -ItemType Directory -Force -Path $PreviewDir | Out-Null }
+$enemyModels = @('Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile')
+$customPreviewDir = -not [string]::IsNullOrWhiteSpace($PreviewDir)
+if ($customPreviewDir) { New-Item -ItemType Directory -Force -Path $PreviewDir | Out-Null }
 
 $failed = @()
 foreach ($model in $Only)
 {
+	if (-not $customPreviewDir)
+	{
+		$PreviewDir = if ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } else { Get-OutputDir 'previews\hito2\B' }
+	}
 	$mode = if ($PreviewsOnly) { 'previews' } elseif ($HandEdited -contains $model) { 'export' } else { 'generate' }
 	$log = Join-Path $logDir "art_$($model.ToLower()).log"
 	$report = Join-Path $logDir "art_$($model.ToLower()).json"
@@ -68,6 +77,21 @@ foreach ($model in $Only)
 			foreach ($t in @($r.textures)) { Write-Host "  textura $($t.file): $($t.size -join ' x ')" }
 		}
 		if ($props -contains 'same_skeleton_as_alba') { Write-Host "  mismo esqueleto que Alba (lista y orden): $($r.same_skeleton_as_alba)" }
+	}
+	if ($enemyModels -contains $model -and $props -contains 'clips')
+	{
+		foreach ($c in $r.clips.PSObject.Properties)
+		{
+			$v = $c.Value
+			$vp = $v.PSObject.Properties.Name
+			$line = "  {0}: {1} fotogramas ({2} s)" -f $c.Name, $v.frames, $v.seconds
+			if ($vp -contains 'csv_seconds') { $line += "; CSV $($v.csv_seconds) s" }
+			if ($vp -contains 'loop' -and $v.loop) { $line += '; ciclo' }
+			if ($vp -contains 'impact_frame') { $line += "; impacto f$($v.impact_frame), fin de Active f$($v.active_end_frame)" }
+			if ($vp -contains 'fbx_frames') { $line += "; FBX $($v.fbx_frames) fotogramas" }
+			if ($vp -contains 'mesh_lowest_cm') { $line += "; punto mas bajo $($v.mesh_lowest_cm) cm" }
+			Write-Host $line
+		}
 	}
 	if ($model -eq 'Anims' -and $props -contains 'clips')
 	{
