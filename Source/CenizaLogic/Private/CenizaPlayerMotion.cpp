@@ -82,6 +82,11 @@ namespace Ceniza
 			// A new swing turns toward where the player pushes.
 			Movement.Yaw = FMath::Atan2(Direction.Y, Direction.X);
 		}
+		if (Combo.GetSwingId() != SwingBefore && Intent.bFaceTarget)
+		{
+			// With a target held it turns toward the target instead.
+			Movement.Yaw = WrapAngle(Intent.TargetYaw);
+		}
 
 		if (bDodgeBuffered)
 		{
@@ -108,7 +113,14 @@ namespace Ceniza
 			MoveIntent.SpeedFactor = Params.AttackMoveFactor;
 			MoveIntent.bCanTurn = false;
 		}
+		const double YawBefore = Movement.Yaw;
 		StepMovement(Movement, MoveIntent, CameraYaw, Dt, Params.Movement);
+		if (Intent.bFaceTarget && !Combo.IsBusy())
+		{
+			// Walking sideways around a held target: the body keeps looking at it, turning at the usual rate.
+			const double MaxTurn = Params.Movement.TurnRate * Dt;
+			Movement.Yaw = WrapAngle(YawBefore + FMath::Clamp(WrapAngle(Intent.TargetYaw - YawBefore), -MaxTurn, MaxTurn));
+		}
 
 		Velocity = Movement.Velocity;
 		const double Lunge = Combo.GetLungeSpeed(Params.Combo);

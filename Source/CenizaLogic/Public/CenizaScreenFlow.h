@@ -16,6 +16,8 @@ namespace Ceniza
 		Playing,
 		/** Pause menu over the game. */
 		Paused,
+		/** The player was defeated: the death screen (retry, or back to the start). */
+		Dead,
 	};
 
 	/**
@@ -30,6 +32,13 @@ namespace Ceniza
 		void Begin(bool bSkipMenus)
 		{
 			Screen = bSkipMenus ? EScreen::Playing : EScreen::Notice;
+			bSettings = false;
+		}
+
+		/** Starts at the start screen (coming back from the arena: the notice was already read). */
+		void BeginAtStart()
+		{
+			Screen = EScreen::Start;
 			bSettings = false;
 		}
 
@@ -107,10 +116,32 @@ namespace Ceniza
 			return true;
 		}
 
-		/** Back to the start screen from the pause menu (the game is left). */
+		/** The player was defeated. Only from Playing. */
+		bool Die()
+		{
+			if (Screen != EScreen::Playing)
+			{
+				return false;
+			}
+			Screen = EScreen::Dead;
+			return true;
+		}
+
+		/** Tries again after a defeat: back to Playing. */
+		bool Retry()
+		{
+			if (Screen != EScreen::Dead)
+			{
+				return false;
+			}
+			Screen = EScreen::Playing;
+			return true;
+		}
+
+		/** Back to the start screen from the pause menu or the death screen (the game is left). */
 		bool ToStart()
 		{
-			if (Screen != EScreen::Paused)
+			if (Screen != EScreen::Paused && Screen != EScreen::Dead)
 			{
 				return false;
 			}

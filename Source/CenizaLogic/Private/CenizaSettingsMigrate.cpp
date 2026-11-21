@@ -92,6 +92,15 @@ namespace Ceniza
 				}
 			}
 		}
+
+		/** Version 2 -> 3. Version 2 had no damage setting: the player took normal damage. */
+		void MigrateV2ToV3(FValueMap& Values)
+		{
+			if (!Values.Contains(SettingsKeys::DamageTaken))
+			{
+				Values.Add(SettingsKeys::DamageTaken, FString::FromInt(static_cast<int32>(EDamageTaken::Normal)));
+			}
+		}
 	} // namespace
 
 	void MigrateSettingsValues(int32 FromVersion, FValueMap& Values, int32& Invalid)
@@ -103,6 +112,9 @@ namespace Ceniza
 				break;
 			case 1:
 				MigrateV1ToV2(Values);
+				break;
+			case 2:
+				MigrateV2ToV3(Values);
 				break;
 			default:
 				break;

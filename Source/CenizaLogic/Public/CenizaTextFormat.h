@@ -20,6 +20,12 @@ namespace Ceniza
 	 */
 	CENIZALOGIC_API FString ReplaceMarkers(const FString& Template, TConstArrayView<FMarkerValue> Values, const FString& EmptyText);
 
+	/**
+	 * A number as text with at most MaxDecimals decimals (rounded, trailing zeros dropped) and the decimal separator the texts say
+	 * ("," in Spanish), never the machine's own. Not a number gives "0".
+	 */
+	CENIZALOGIC_API FString FormatDecimal(double Value, int32 MaxDecimals, const FString& Separator);
+
 	/** Where one `{Key}` marker takes its key from: an action and the slot within the device (0 first, 1 second). */
 	struct FKeyHintSource
 	{

@@ -74,6 +74,8 @@ namespace Ceniza
 			TwoKeys(TEXT("Controls.Pause.Key"), EGameAction::Pause, 0, EGameAction::Pause, 1),
 			OneKey(TEXT("Controls.Mute.Key"), EGameAction::Mute),
 			TwoKeys(TEXT("Hud.LockedHint"), EGameAction::Pause, 0, EGameAction::Pause, 1),
+			// The lock key: the first of the keyboard's (the middle mouse button) and of the gamepad's (the left trigger).
+			OneKey(TEXT("Hud.LockOnHint"), EGameAction::LockOn),
 			OneKey(TEXT("Hud.Pulse"), EGameAction::Pulse),
 			OneKey(TEXT("Hud.Dash"), EGameAction::Dash),
 			TwoKeys(TEXT("Dialogue.Hint"), EGameAction::Interact, 0, EGameAction::Interact, 1),
@@ -138,6 +140,32 @@ namespace Ceniza
 			Index = End + 1;
 		}
 		return Out;
+	}
+
+	FString FormatDecimal(double Value, int32 MaxDecimals, const FString& Separator)
+	{
+		if (!FMath::IsFinite(Value))
+		{
+			return TEXT("0");
+		}
+		const int32 Decimals = FMath::Clamp(MaxDecimals, 0, 6);
+		FString Text = FString::Printf(TEXT("%.*f"), Decimals, Value);
+		if (Decimals > 0)
+		{
+			while (Text.EndsWith(TEXT("0")))
+			{
+				Text.LeftChopInline(1);
+			}
+			if (Text.EndsWith(TEXT(".")))
+			{
+				Text.LeftChopInline(1);
+			}
+		}
+		if (Text == TEXT("-0"))
+		{
+			Text = TEXT("0");
+		}
+		return Text.Replace(TEXT("."), *Separator);
 	}
 
 	int32 GetKeyHintSources(const FString& TextKey, FKeyHintSource (&Out)[MaxKeyHints])

@@ -186,6 +186,7 @@ namespace Ceniza
 			Reader.ReadEnum(SettingsKeys::TextSize, L::TextSize, S.TextSize);
 			Reader.ReadEnum(SettingsKeys::Colorblind, L::Colorblind, S.Colorblind);
 			Reader.ReadFloat(SettingsKeys::FieldOfView, L::FieldOfView, S.FieldOfView);
+			Reader.ReadEnum(SettingsKeys::DamageTaken, L::DamageTaken, S.DamageTaken);
 
 			for (int32 Index = 0; Index < GameActionCount; ++Index)
 			{

@@ -54,6 +54,10 @@ namespace Ceniza
 
 	FAnimSelector::EState FAnimSelector::ChooseState(const FAnimInput& Input)
 	{
+		if (Input.bDefeated)
+		{
+			return EState::Defeated;
+		}
 		if (Input.bHurt)
 		{
 			return EState::Hurt;
@@ -83,6 +87,8 @@ namespace Ceniza
 				return EAnimClip::Attack3;
 			case EState::Hurt:
 				return EAnimClip::Hurt;
+			case EState::Defeated:
+				return EAnimClip::Fall;
 			case EState::Air:
 				return AirStateClip;
 			case EState::Locomotion:
@@ -103,6 +109,8 @@ namespace Ceniza
 				return AnimSelectorDetail::SafeTime(Input.AttackTime);
 			case EState::Hurt:
 				return AnimSelectorDetail::SafeTime(Input.HurtTime);
+			case EState::Defeated:
+				return AnimSelectorDetail::SafeTime(Input.DefeatTime);
 			default:
 				return 0.0;
 		}

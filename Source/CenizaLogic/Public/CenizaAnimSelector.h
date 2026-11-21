@@ -69,6 +69,10 @@ namespace Ceniza
 		bool bHurt = false;
 		/** Seconds since the hit. */
 		double HurtTime = 0.0;
+		/** The player has no health left: the collapse (A_Fall) plays and holds its last pose. Wins over everything. */
+		bool bDefeated = false;
+		/** Seconds since the defeat. */
+		double DefeatTime = 0.0;
 	};
 
 	/** One clip to play now. */
@@ -140,6 +144,7 @@ namespace Ceniza
 			Attack3,
 			Hurt,
 			Air,
+			Defeated,
 		};
 
 		struct FOutgoing

@@ -210,4 +210,57 @@ bool FPauseStateTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlayerFaceTargetTest, "CenizaYLuz.Logic.PlayerMotion.FacesTheLockedTarget", CENIZA_LOGIC_TEST_FLAGS)
+bool FPlayerFaceTargetTest::RunTest(const FString& Parameters)
+{
+	// Standing still, a held target turns the body toward it (at the turn rate) and keeps it there.
+	FRun Run;
+	Run.Motion.Reset(0.0);
+	FPlayerIntent Look;
+	Look.bFaceTarget = true;
+	Look.TargetYaw = UE_DOUBLE_HALF_PI;
+	Run.Step(Look);
+	TestTrue(TEXT("It starts turning"), Run.Motion.GetYaw() > 0.0);
+	TestTrue(TEXT("But not at once: at most the turn rate"), Run.Motion.GetYaw() <= Run.Params.Movement.TurnRate * FixedStepSeconds + 1e-9);
+	Run.Steps(Look, 120);
+	TestEqual(TEXT("It faces the target"), Run.Motion.GetYaw(), UE_DOUBLE_HALF_PI, 1e-6);
+
+	// Walking to the right of the camera (+Y) while the target is at +X: it still looks at the target.
+	FRun Sideways;
+	Sideways.Motion.Reset(0.0);
+	FPlayerIntent Strafe = Push(1.0, 0.0);
+	Strafe.bFaceTarget = true;
+	Strafe.TargetYaw = 0.0;
+	Sideways.Steps(Strafe, 90);
+	TestTrue(TEXT("It moves sideways"), Sideways.Position.Y > 50.0);
+	TestEqual(TEXT("And keeps its face to the target"), Sideways.Motion.GetYaw(), 0.0, 1e-6);
+
+	// Without a target the body turns where it walks, as before.
+	FRun Free;
+	Free.Motion.Reset(0.0);
+	Free.Steps(Push(1.0, 0.0), 90);
+	TestEqual(TEXT("Without a target it faces where it walks"), Free.Motion.GetYaw(), UE_DOUBLE_HALF_PI, 1e-6);
+
+	// A roll goes where the player pushes, not toward the target.
+	FRun Roll;
+	Roll.Motion.Reset(0.0);
+	FPlayerIntent Dodge = PressDodge(0.0, -1.0);
+	Dodge.bFaceTarget = true;
+	Dodge.TargetYaw = 0.0;
+	Roll.Step(Dodge);
+	TestTrue(TEXT("The roll is under way"), Roll.Motion.GetDodge().IsDodging());
+	TestTrue(TEXT("Away from the camera's forward"), Roll.Motion.GetVelocity().X < -1.0);
+
+	// A new swing turns toward the target.
+	FRun Swing;
+	Swing.Motion.Reset(UE_DOUBLE_PI * 0.5);
+	FPlayerIntent Hit;
+	Hit.bAttack = true;
+	Hit.bFaceTarget = true;
+	Hit.TargetYaw = 0.0;
+	Swing.Step(Hit);
+	TestEqual(TEXT("The swing faces the target"), Swing.Motion.GetYaw(), 0.0, 1e-6);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

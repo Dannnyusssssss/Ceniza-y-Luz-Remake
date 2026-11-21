@@ -9,8 +9,9 @@ namespace Ceniza
 	/**
 	 * Current version of the settings format. Changing the format means raising this and adding a migration step.
 	 * 2: key and button bindings (one `bind_<action>` line each).
+	 * 3: the damage taken setting (`damage_taken`).
 	 */
-	inline constexpr int32 SettingsVersion = 2;
+	inline constexpr int32 SettingsVersion = 3;
 
 	/** Largest settings text accepted, in characters. Anything longer is treated as corrupt. */
 	inline constexpr int32 SettingsMaxRawLength = 4096;
@@ -63,6 +64,8 @@ namespace Ceniza
 		inline constexpr TSettingRange<int32> TextSize{0, 2, 0};
 		/** 0 Off, 1 Deuteranopia, 2 Protanopia, 3 Tritanopia. */
 		inline constexpr TSettingRange<int32> Colorblind{0, 3, 0};
+		/** 0 Normal, 1 Reduced (a blow does Health.ReducedDamageFactor of its damage). */
+		inline constexpr TSettingRange<int32> DamageTaken{0, 1, 0};
 	} // namespace SettingsLimits
 
 	enum class EWindowMode : uint8
@@ -85,6 +88,12 @@ namespace Ceniza
 		Deuteranopia = 1,
 		Protanopia = 2,
 		Tritanopia = 3,
+	};
+
+	enum class EDamageTaken : uint8
+	{
+		Normal = 0,
+		Reduced = 1,
 	};
 
 	/** All player settings. A default-constructed value holds the defaults. */
@@ -119,6 +128,8 @@ namespace Ceniza
 		ETextSize TextSize = static_cast<ETextSize>(SettingsLimits::TextSize.Default);
 		EColorblindMode Colorblind = static_cast<EColorblindMode>(SettingsLimits::Colorblind.Default);
 		float FieldOfView = SettingsLimits::FieldOfView.Default;
+		/** Damage received from enemies: normal or reduced (Health.ReducedDamageFactor). */
+		EDamageTaken DamageTaken = static_cast<EDamageTaken>(SettingsLimits::DamageTaken.Default);
 
 		bool operator==(const FSettings& Other) const = default;
 	};

@@ -285,6 +285,10 @@ bool FAnimSelectorPriorityTest::RunTest(const FString& Parameters)
 	Cases.Add({TEXT("A roll wins over a swing"), Input, EAnimClip::Dodge, false});
 	Input.bHurt = true;
 	Cases.Add({TEXT("A hit wins over a roll"), Input, EAnimClip::Hurt, false});
+	Input.bDefeated = true;
+	Input.DefeatTime = 5.0;
+	Cases.Add({TEXT("The defeat wins over a hit: the collapse (A_Fall), held at its last pose"), Input, EAnimClip::Fall, false});
+	Input.bDefeated = false;
 	Ceniza::FAnimInput Third;
 	Third.bAttacking = true;
 	Third.AttackStep = 2;

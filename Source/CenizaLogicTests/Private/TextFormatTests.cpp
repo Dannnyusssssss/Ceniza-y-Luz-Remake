@@ -95,4 +95,20 @@ bool FFormatKeyHintTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFormatDecimalTest, "CenizaYLuz.Logic.TextFormat.DecimalSeparator", CENIZA_LOGIC_TEST_FLAGS)
+bool FFormatDecimalTest::RunTest(const FString& Parameters)
+{
+	const FString Comma(TEXT(","));
+	TestEqual(TEXT("Two and a half with a comma"), FormatDecimal(2.5, 2, Comma), FString(TEXT("2,5")));
+	TestEqual(TEXT("Whole numbers have no separator"), FormatDecimal(3.0, 2, Comma), FString(TEXT("3")));
+	TestEqual(TEXT("Quarters of a heart"), FormatDecimal(2.75, 2, Comma), FString(TEXT("2,75")));
+	TestEqual(TEXT("Rounds to the decimals asked"), FormatDecimal(0.333333, 2, Comma), FString(TEXT("0,33")));
+	TestEqual(TEXT("Zero"), FormatDecimal(0.0, 2, Comma), FString(TEXT("0")));
+	TestEqual(TEXT("No decimals asked"), FormatDecimal(2.6, 0, Comma), FString(TEXT("3")));
+	TestEqual(TEXT("Another separator"), FormatDecimal(1.25, 2, FString(TEXT("."))), FString(TEXT("1.25")));
+	TestEqual(TEXT("Negative zero is zero"), FormatDecimal(-0.001, 2, Comma), FString(TEXT("0")));
+	TestEqual(TEXT("Not a number"), FormatDecimal(std::numeric_limits<double>::quiet_NaN(), 2, Comma), FString(TEXT("0")));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

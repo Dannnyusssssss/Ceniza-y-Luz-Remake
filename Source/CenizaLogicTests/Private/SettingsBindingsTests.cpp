@@ -90,12 +90,12 @@ bool FSettingsBindingsRoundTripTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Fits the length limit"), Text.Len() < SettingsMaxRawLength / 2);
 	TArray<FString> Lines;
 	Text.ParseIntoArrayLines(Lines);
-	TestEqual(TEXT("Lines: version, 18 settings and one per action"), Lines.Num(), 1 + 18 + GameActionCount);
+	TestEqual(TEXT("Lines: version, 19 settings and one per action"), Lines.Num(), 1 + 19 + GameActionCount);
 
 	// A file with only the version has every binding missing (and counted), and the defaults in their place.
 	const FSettingsParseResult OnlyVersion = ParseSettings(FString::Printf(TEXT("version=%d\n"), SettingsVersion));
 	TestFalse(TEXT("Not corrupt"), OnlyVersion.bWasCorrupt);
-	TestEqual(TEXT("Missing: 18 settings and one line per action"), OnlyVersion.MissingEntryCount, 18 + GameActionCount);
+	TestEqual(TEXT("Missing: 19 settings and one line per action"), OnlyVersion.MissingEntryCount, 19 + GameActionCount);
 	TestTrue(TEXT("All defaults"), OnlyVersion.Settings == FSettings());
 	return true;
 }

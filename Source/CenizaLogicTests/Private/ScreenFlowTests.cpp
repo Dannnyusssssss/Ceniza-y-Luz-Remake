@@ -148,4 +148,39 @@ bool FSettingsChoicesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScreenFlowDeathTest, "CenizaYLuz.Logic.ScreenFlow.DeathAndRetry", CENIZA_LOGIC_TEST_FLAGS)
+bool FScreenFlowDeathTest::RunTest(const FString& Parameters)
+{
+	FScreenFlow Flow;
+	Flow.Begin(true);
+	TestTrue(TEXT("In the game"), Flow.IsPlaying());
+
+	TestTrue(TEXT("A defeat shows the death screen"), Flow.Die());
+	TestEqual(TEXT("It is the death screen"), Flow.Get(), EScreen::Dead);
+	TestTrue(TEXT("It covers the game"), Flow.IsMenuUp());
+	TestFalse(TEXT("It cannot be defeated twice"), Flow.Die());
+	TestFalse(TEXT("The game cannot be paused over it"), Flow.Pause());
+	TestFalse(TEXT("Back does not leave it: the player must choose"), Flow.Back());
+	TestFalse(TEXT("Settings do not open over it"), Flow.OpenSettings());
+	TestFalse(TEXT("Advance does nothing there"), Flow.Advance());
+
+	TestTrue(TEXT("Retry goes back to the game"), Flow.Retry());
+	TestTrue(TEXT("Playing again"), Flow.IsPlaying());
+	TestFalse(TEXT("A retry out of nowhere changes nothing"), Flow.Retry());
+
+	// The other way out: back to the start screen.
+	TestTrue(TEXT("Defeated again"), Flow.Die());
+	TestTrue(TEXT("Back to the start screen"), Flow.ToStart());
+	TestEqual(TEXT("At the start screen"), Flow.Get(), EScreen::Start);
+	TestFalse(TEXT("Playing cannot be defeated before it is playing"), Flow.Die());
+
+	// Coming back from the arena the notice was read: the start screen comes first.
+	FScreenFlow Back;
+	Back.BeginAtStart();
+	TestEqual(TEXT("Starts at the start screen"), Back.Get(), EScreen::Start);
+	TestTrue(TEXT("From there the choice of character"), Back.Advance());
+	TestEqual(TEXT("Select"), Back.Get(), EScreen::Select);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

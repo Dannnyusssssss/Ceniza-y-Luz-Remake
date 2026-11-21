@@ -26,11 +26,13 @@ namespace Ceniza::SettingsKeys
 	inline constexpr const TCHAR* TextSize = TEXT("text_size");
 	inline constexpr const TCHAR* Colorblind = TEXT("colorblind_mode");
 	inline constexpr const TCHAR* FieldOfView = TEXT("fov");
+	/** Version 3. */
+	inline constexpr const TCHAR* DamageTaken = TEXT("damage_taken");
 
 	/** Every single-value key (all versions since 1), to tell known keys from unknown ones. Binding keys are separate. */
 	inline constexpr const TCHAR* All[] = {Version, Quality, ResolutionWidth, ResolutionHeight, WindowMode, VSync, FpsLimit, Muted,
 		MasterVolume, MusicVolume, EffectsVolume, Sensitivity, InvertX, InvertY, ReduceFlashing, ReduceMotion, TextSize, Colorblind,
-		FieldOfView};
+		FieldOfView, DamageTaken};
 
 	/** Version 2: one line per action, `bind_<action id>=slot0;slot1;slot2;slot3`. */
 	inline constexpr const TCHAR* BindingPrefix = TEXT("bind_");

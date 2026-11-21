@@ -31,6 +31,12 @@ namespace Ceniza
 		bool bDodge = false;
 		/** The attack button was pressed since the last step. */
 		bool bAttack = false;
+		/**
+		 * The target lock holds an enemy: the character faces TargetYaw (radians) instead of where it walks, and a new swing turns
+		 * toward it. The roll still goes where the player pushes. The camera is not involved: it never turns by itself.
+		 */
+		bool bFaceTarget = false;
+		double TargetYaw = 0.0;
 	};
 
 	/** What the character is doing, to pick the animation. */

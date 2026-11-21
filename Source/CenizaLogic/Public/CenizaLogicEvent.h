@@ -22,6 +22,32 @@ namespace Ceniza
 		PickupCollected,
 		/** A screen flash is wanted. Must go through FFlashLimiter before it is shown. */
 		FlashRequested,
+		/** The player has no health left. Value = 0. */
+		PlayerDefeated,
+		/** The player recovered health. Value = quarters recovered. */
+		PlayerHealed,
+		/** The player gained a heart container. Value = hearts now. */
+		HeartAdded,
+		/** An enemy began the warning of its attack (SourceId = the enemy). */
+		EnemyWindupStarted,
+		/** The harmful part of an enemy attack began (SourceId = the enemy). */
+		EnemyAttackStarted,
+		/** A hit interrupted an enemy (TargetId = the enemy). */
+		EnemyStaggered,
+		/** An enemy fired a projectile (SourceId = the enemy). */
+		ProjectileFired,
+		/** A defeated enemy drops sparks (SourceId = the enemy, Value = how many). */
+		SparksDropped,
+		/** A wave of the arena appeared. Value = wave number (from 1). */
+		WaveStarted,
+		/** Every enemy of a wave is defeated. Value = wave number. */
+		WaveCleared,
+		/** The last wave was cleared. */
+		ArenaCompleted,
+		/** The target lock settled on an enemy (TargetId). */
+		TargetLocked,
+		/** The target lock was released or lost (TargetId = who it held). */
+		TargetLost,
 	};
 
 	/** Lightweight event record: plain data, no UObject, no allocation. */
