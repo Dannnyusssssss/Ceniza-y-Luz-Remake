@@ -1,0 +1,314 @@
+#include "CenizaPlayerController.h"
+
+#include "Camera/CameraActor.h"
+#include "CenizaCharacterAssets.h"
+#include "CenizaDisplaySettings.h"
+#include "CenizaGameMode.h"
+#include "CenizaInputSubsystem.h"
+#include "CenizaPlayerCharacter.h"
+#include "UI/CenizaScreenHost.h"
+#include "CenizaSessionSubsystem.h"
+#include "CenizaSettingsSubsystem.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "EnhancedInputComponent.h"
+#include "Framework/Application/SlateApplication.h"
+#include "InputAction.h"
+#include "Kismet/KismetSystemLibrary.h"
+
+#if !UE_BUILD_SHIPPING
+#include "UI/CenizaDebugOverlay.h"
+#include "Containers/Ticker.h"
+#include "HAL/PlatformTime.h"
+#include "InputKeyEventArgs.h"
+#endif
+
+DEFINE_LOG_CATEGORY_STATIC(LogCenizaPause, Log, All);
+
+using namespace Ceniza;
+
+ACenizaPlayerController::ACenizaPlayerController()
+{
+	// The map has a fixed look-test camera that would take the view when the player spawns: the character's own camera rules.
+	bAutoManageActiveCameraTarget = false;
+}
+
+ACenizaPlayerController::~ACenizaPlayerController() = default;
+
+void ACenizaPlayerController::BeginPlay()
+{
+	Super::BeginPlay();
+
+	SetInputMode(FInputModeGameOnly());
+	SetShowMouseCursor(false);
+
+	if (const ULocalPlayer* Local = GetLocalPlayer())
+	{
+		if (UCenizaInputSubsystem* Actions = Local->GetSubsystem<UCenizaInputSubsystem>())
+		{
+			Actions->InstallContext();
+		}
+	}
+
+	// Only the real game pauses when the window loses the focus (not the editor's play-in-editor session).
+	if (IsRunningGame() && FSlateApplication::IsInitialized())
+	{
+		ActivationHandle = FSlateApplication::Get().OnApplicationActivationStateChanged().AddUObject(
+			this, &ACenizaPlayerController::OnApplicationActivationChanged);
+	}
+
+	// The screens need a window; without one (tests, servers) the game runs with no menus.
+	if (IsLocalController() && FSlateApplication::IsInitialized() && !IsRunningCommandlet())
+	{
+		Screens = MakeShared<FCenizaScreenHost>(*this);
+		if (Screens->Install())
+		{
+			UGameInstance* Instance = GetGameInstance();
+			const UCenizaSettingsSubsystem* Settings = Instance ? Instance->GetSubsystem<UCenizaSettingsSubsystem>() : nullptr;
+			if (Settings)
+			{
+				CenizaDisplay::ApplyAtStart(Settings->GetSettings());
+			}
+			const UCenizaSessionSubsystem* Session = Instance ? Instance->GetSubsystem<UCenizaSessionSubsystem>() : nullptr;
+			// A development shortcut (-Character=Alba) goes straight into the game.
+			Screens->Begin(Session && Session->WasCharacterForced());
+		}
+		else
+		{
+			Screens.Reset();
+		}
+	}
+}
+
+void ACenizaPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (ActivationHandle.IsValid() && FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().OnApplicationActivationStateChanged().Remove(ActivationHandle);
+	}
+	ActivationHandle.Reset();
+
+#if !UE_BUILD_SHIPPING
+	DebugOverlay.Reset();
+#endif
+	if (Screens.IsValid())
+	{
+		Screens->Remove();
+		Screens.Reset();
+	}
+
+	if (const ULocalPlayer* Local = GetLocalPlayer())
+	{
+		if (UCenizaInputSubsystem* Actions = Local->GetSubsystem<UCenizaInputSubsystem>())
+		{
+			Actions->RemoveContext();
+		}
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void ACenizaPlayerController::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+	// Automatic camera selection is off, so the view goes to the pawn explicitly (a cut, no blend).
+	SetViewTarget(InPawn);
+}
+
+void ACenizaPlayerController::SetViewTarget(AActor* NewViewTarget, FViewTargetTransitionParams TransitionParams)
+{
+	// The map's own camera actors (look-test cameras) are switched on for player 0 by the engine; they must not take the view
+	// from the character's camera unless the game asks for it (a cutscene will).
+	if (!bAllowCameraActorTargets && GetPawn() && Cast<ACameraActor>(NewViewTarget))
+	{
+		return;
+	}
+	Super::SetViewTarget(NewViewTarget, TransitionParams);
+}
+
+void ACenizaPlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+
+	UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(InputComponent);
+	const ULocalPlayer* Local = GetLocalPlayer();
+	UCenizaInputSubsystem* Actions = Local ? Local->GetSubsystem<UCenizaInputSubsystem>() : nullptr;
+	if (Input && Actions)
+	{
+		if (const UInputAction* Pause = Actions->GetButtonAction(EGameAction::Pause))
+		{
+			Input->BindAction(Pause, ETriggerEvent::Started, this, &ACenizaPlayerController::OnPauseKey);
+		}
+	}
+#if !UE_BUILD_SHIPPING
+	// Development: F3 shows or hides the debug panel (it is not a game action and does not exist in Shipping builds).
+	if (InputComponent)
+	{
+		InputComponent->BindKey(EKeys::F3, IE_Pressed, this, &ACenizaPlayerController::ToggleDebugOverlay);
+	}
+#endif
+}
+
+bool ACenizaPlayerController::IsGameplayActive() const
+{
+	return !Screens.IsValid() || Screens->IsPlaying();
+}
+
+void ACenizaPlayerController::OnPauseKey()
+{
+	// Only in the game: the menus handle their own keys, and a pause with nobody playing means nothing.
+	if (!IsGameplayActive() && !PauseState.IsPaused())
+	{
+		return;
+	}
+	PauseState.Toggle();
+	ApplyPauseState();
+}
+
+void ACenizaPlayerController::ResumeGame()
+{
+	PauseState.Resume();
+	ApplyPauseState();
+}
+
+void ACenizaPlayerController::OnApplicationActivationChanged(bool bIsActive)
+{
+	if (bIsActive)
+	{
+		// Getting the focus back never resumes: the player decides. The menu takes the focus again.
+		PauseState.OnFocusRegained();
+		if (Screens.IsValid())
+		{
+			Screens->RefocusMenu();
+		}
+		return;
+	}
+	if (!IsGameplayActive())
+	{
+		// A menu has no game running behind it: nothing to pause.
+		return;
+	}
+	PauseState.OnFocusLost();
+	UE_LOG(LogCenizaPause, Log, TEXT("The window lost the focus: game paused."));
+	ApplyPauseState();
+}
+
+void ACenizaPlayerController::ApplyPauseState()
+{
+	const bool bPaused = PauseState.IsPaused();
+	if (bPaused)
+	{
+		if (ACenizaPlayerCharacter* Hero = Cast<ACenizaPlayerCharacter>(GetPawn()))
+		{
+			Hero->ClearHeldInput();
+		}
+	}
+	SetPause(bPaused);
+	if (Screens.IsValid())
+	{
+		if (bPaused)
+		{
+			Screens->ShowPause(PauseState.WasPausedByFocusLoss());
+		}
+		else
+		{
+			Screens->HidePause();
+		}
+	}
+	else
+	{
+		SetShowMouseCursor(bPaused);
+	}
+}
+
+void ACenizaPlayerController::StartSession(FName CharacterId)
+{
+	UGameInstance* Instance = GetGameInstance();
+	if (UCenizaSessionSubsystem* Session = Instance ? Instance->GetSubsystem<UCenizaSessionSubsystem>() : nullptr)
+	{
+		Session->SetCharacterId(CharacterId);
+	}
+	if (ACenizaGameMode* Mode = GetWorld()->GetAuthGameMode<ACenizaGameMode>())
+	{
+		Mode->BeginSession(this);
+	}
+}
+
+void ACenizaPlayerController::ReturnToStart()
+{
+	PauseState.Resume();
+	SetPause(false);
+	if (ACenizaGameMode* Mode = GetWorld()->GetAuthGameMode<ACenizaGameMode>())
+	{
+		Mode->EndSession(this);
+	}
+	if (Screens.IsValid())
+	{
+		Screens->OnReturnedToStart();
+	}
+}
+
+void ACenizaPlayerController::QuitGame()
+{
+	UKismetSystemLibrary::QuitGame(GetWorld(), this, EQuitPreference::Quit, false);
+}
+
+FName ACenizaPlayerController::GetChosenCharacter() const
+{
+	if (const UGameInstance* Instance = GetGameInstance())
+	{
+		if (const UCenizaSessionSubsystem* Session = Instance->GetSubsystem<UCenizaSessionSubsystem>())
+		{
+			return Session->GetCharacterId();
+		}
+	}
+	return FName(CenizaCharacterAssets::DefaultCharacterId);
+}
+
+#if !UE_BUILD_SHIPPING
+void ACenizaPlayerController::ToggleDebugOverlay()
+{
+	if (!DebugOverlay.IsValid())
+	{
+		DebugOverlay = MakeShared<FCenizaDebugOverlay>(*this);
+	}
+	DebugOverlay->Toggle();
+}
+
+void ACenizaPlayerController::DebugPressKey(const FKey& Key)
+{
+	constexpr float HoldSeconds = 0.1f;
+	if (Screens.IsValid() && Screens->IsMenuUp())
+	{
+		// A menu is up: the key goes through Slate, like a real key press.
+		FSlateApplication& Slate = FSlateApplication::Get();
+		Slate.ProcessKeyDownEvent(FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0));
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
+												 [Key](float)
+												 {
+													 if (FSlateApplication::IsInitialized())
+													 {
+														 FSlateApplication::Get().ProcessKeyUpEvent(
+															 FKeyEvent(Key, FModifierKeysState(), 0, false, 0, 0));
+													 }
+													 return false;
+												 }),
+			HoldSeconds);
+		return;
+	}
+	// In the game: straight into the player input.
+	FViewport* const Viewport = GEngine && GEngine->GameViewport ? GEngine->GameViewport->Viewport : nullptr;
+	InputKey(
+		FInputKeyEventArgs(Viewport, FInputDeviceId::CreateFromInternalId(0), Key, IE_Pressed, 1.0f, false, FPlatformTime::Cycles64()));
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,
+											 [this, Key, Viewport](float)
+											 {
+												 InputKey(FInputKeyEventArgs(Viewport, FInputDeviceId::CreateFromInternalId(0), Key,
+													 IE_Released, 0.0f, false, FPlatformTime::Cycles64()));
+												 return false;
+											 }),
+		HoldSeconds);
+}
+#endif

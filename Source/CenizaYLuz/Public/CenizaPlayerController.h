@@ -1,0 +1,82 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/PlayerController.h"
+
+#include "CenizaPause.h"
+
+#include "CenizaPlayerController.generated.h"
+
+class FCenizaScreenHost;
+#if !UE_BUILD_SHIPPING
+class FCenizaDebugOverlay;
+#endif
+
+/**
+ * Player controller: installs the input context, keeps the camera on the character, shows the screens and handles the pause.
+ *
+ * Screens: the notice, the start screen and the choice of character come before the game; the pause menu comes over it. The
+ * screens are built in code (FCenizaScreenHost) and work with keyboard, mouse and gamepad.
+ *
+ * Pause: losing the window focus pauses the game and getting it back does NOT resume it; the pause key (Escape or P by
+ * default) toggles it, and the pause menu explains why the game is paused.
+ */
+UCLASS()
+class CENIZAYLUZ_API ACenizaPlayerController : public APlayerController
+{
+	GENERATED_BODY()
+
+public:
+	ACenizaPlayerController();
+	virtual ~ACenizaPlayerController() override;
+
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void SetupInputComponent() override;
+	virtual void OnPossess(APawn* InPawn) override;
+	virtual void SetViewTarget(
+		AActor* NewViewTarget, FViewTargetTransitionParams TransitionParams = FViewTargetTransitionParams()) override;
+
+	/** The pause rules in force (the menu reads it to say why the game is paused). */
+	const Ceniza::FPauseState& GetPauseState() const { return PauseState; }
+
+	/** Lets camera actors of the level take the view (cutscenes). Off by default: the character's camera is the only one. */
+	void SetCameraActorTargetsAllowed(bool bAllowed) { bAllowCameraActorTargets = bAllowed; }
+
+	/** The player resumes by an explicit action (a menu button). */
+	void ResumeGame();
+
+	/** The player chose a character: the game starts with it (the character appears in the level). */
+	void StartSession(FName CharacterId);
+
+	/** From the pause menu to the start screen: the game is left and the character goes away. */
+	void ReturnToStart();
+
+	/** Quits the game. */
+	void QuitGame();
+
+	/** Row name of the character chosen for this session. */
+	FName GetChosenCharacter() const;
+
+#if !UE_BUILD_SHIPPING
+	/** Development: toggles the debug panel. */
+	void ToggleDebugOverlay();
+
+	/** Development: presses and releases a key as if the player did (menus take it through Slate, the game through the player input). */
+	void DebugPressKey(const FKey& Key);
+#endif
+
+private:
+	void OnPauseKey();
+	void OnApplicationActivationChanged(bool bIsActive);
+	void ApplyPauseState();
+	bool IsGameplayActive() const;
+
+	Ceniza::FPauseState PauseState;
+	FDelegateHandle ActivationHandle;
+	TSharedPtr<FCenizaScreenHost> Screens;
+#if !UE_BUILD_SHIPPING
+	TSharedPtr<FCenizaDebugOverlay> DebugOverlay;
+#endif
+	bool bAllowCameraActorTargets = false;
+};
