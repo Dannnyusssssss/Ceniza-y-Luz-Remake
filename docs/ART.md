@@ -1,0 +1,159 @@
+# Arte 3D: personajes, objetos y animaciones
+
+Los personajes, la Hoja de Luz, el muñeco de práctica y las animaciones compartidas se generan con scripts de
+Python de Blender que viven en `Art/scripts/`. Los `.blend` de `Art/source/` y los FBX de `Art/export/` son
+resultados: se pueden regenerar en cualquier momento.
+
+## Regenerar
+
+Requisitos: Blender (versión fija del proyecto) y la variable de entorno `BLENDER_EXE` con la ruta completa de
+`blender.exe`.
+
+| Comando | Resultado |
+|---|---|
+| `./Scripts/art.ps1` | Todo, en orden: Alba, Ciro, Blade, Dummy, Anims |
+| `./Scripts/art.ps1 -Only Ciro` | Un modelo (`Alba`, `Ciro`, `Blade`, `Dummy`, `Anims`) |
+| `./Scripts/art.ps1 -NoPreviews` | Sin vistas previas (más rápido) |
+| `./Scripts/art.ps1 -PreviewsOnly` | Solo las vistas previas, desde los `.blend` existentes |
+| `./Scripts/art.ps1 -OutRoot <carpeta>` | Escribe `.blend`, FBX y texturas en `<carpeta>\Art\...` (pruebas) |
+| `./Scripts/art.ps1 -PreviewDir <carpeta>` | Otra carpeta para las vistas previas |
+
+`Anims` necesita `alba.blend` y `ciro.blend` (se generan antes en el orden por defecto).
+Blender se ejecuta en segundo plano. Registros e informes JSON: `%LOCALAPPDATA%\CenizaYLuz-Dev\Logs\art_<modelo>.*`;
+vistas previas (Eevee): dentro de `%LOCALAPPDATA%\CenizaYLuz-Dev\previews\`. Nada de eso entra en el repositorio.
+El script termina con error si Blender falla o si un modelo no pasa sus comprobaciones.
+
+### Modelos retocados a mano
+
+Si un `.blend` se retoca a mano, se añade su modelo a la lista `$HandEdited` de `Scripts/art.ps1`. A partir de
+ahí el script ya no lo regenera: abre el `.blend` tal cual, lo exporta y lo verifica (para `Anims`, exporta cada
+acción `A_*` de `anims.blend`).
+
+**Lista actual de `$HandEdited`: vacía** (todo sale de los scripts).
+
+## Archivos
+
+| Fuente | Salida | Contenido |
+|---|---|---|
+| `Art/scripts/characters/alba.py` | `SK_Alba.fbx`, `T_Alba_Face.png` | Alba |
+| `Art/scripts/characters/ciro.py` | `SK_Ciro.fbx`, `T_Ciro_Face.png` | Ciro |
+| `Art/scripts/props/blade.py` | `SM_Blade.fbx` | La Hoja de Luz |
+| `Art/scripts/props/dummy.py` | `SM_Dummy.fbx` | Muñeco de práctica |
+| `Art/scripts/characters/anim.py` | `A_Idle.fbx` … `A_Fall.fbx` | Clips compartidos de los gemelos |
+
+Piezas comunes: `characters/body.py` (cuerpo), `head.py` (cabeza), `hair.py` (peinados), `outfit.py` y
+`outfit_ciro.py` (ropa), `lib/skeleton.py` (esqueleto y posturas), `lib/rig.py` (rig de animación por código),
+`lib/secondary.py` (movimiento secundario horneado), `lib/facepaint.py` (atlas de la cara), `lib/preview.py`
+(vistas previas), `build.py` (punto de entrada y comprobaciones).
+
+## Convenciones
+
+- **Escala y ejes:** 1 unidad = 1 cm, +X adelante, +Z arriba. Los FBX se exportan sin escala en ningún nodo; el
+  origen de los personajes y del muñeco está en el suelo, entre los pies o en el centro del poste.
+- **Nombres:** `SK_` malla con esqueleto, `SM_` malla fija, `A_` animación, `T_` textura; en Unreal, además,
+  `SKEL_` esqueleto, `M_` material maestro y `MI_` instancia de material.
+- **Objeto del esqueleto:** se llama `Armature`, así Unreal no lo añade como hueso.
+- **Materiales (ranuras):** personajes `Body`, `Hair` y `Face`; la Hoja `Blade` y `Hilt`; el muñeco `Body`.
+  Los colores no van horneados: los pone el material del motor según la región.
+
+### Regiones en el color de vértice
+
+Cada cara lleva un índice de región en el canal **R** del color de vértice (`R = índice × 16`, en bytes) y un
+tono en el canal **G** (255 = normal; menos en caras interiores, como el forro de la capa o del pelo). B = 0,
+A = 255.
+
+| Índice | Región | Índice | Región |
+|---|---|---|---|
+| 0 | Skin | 7 | Cloth |
+| 1 | Hair | 8 | Pants |
+| 2 | Eyes | 9 | Boots |
+| 3 | Iris | 10 | Blade |
+| 4 | Outfit | 11 | Hilt |
+| 5 | OutfitDark | 12 | Guard |
+| 6 | Accent | | |
+
+En los gemelos y la Hoja, el color de cada región es la columna `<Región>Color` de su fila en
+`Data/Characters.csv`. El muñeco reutiliza los índices con un significado propio:
+
+| Índice | Parte del muñeco | Color sugerido |
+|---|---|---|
+| 4 | Paja | `#e3c27a` |
+| 5 | Paja oscura | `#c39a52` |
+| 6 | Diana (claro) | `#f3e6c8` |
+| 7 | Diana (rojo) | `#c8553d` |
+| 8 | Madera oscura | `#6b4430` |
+| 9 | Cuerda | `#7b4e2f` |
+| 11 | Madera | `#8a5a3b` |
+
+### Atlas de la cara
+
+`T_<Personaje>_Face.png`, 2048 × 512, RGBA, sRGB: cuatro celdas cuadradas en horizontal. 0 neutra, 1 ojos
+cerrados (parpadeo), 2 esfuerzo o daño, 3 libre (copia de la neutra). RGB es el color del rasgo y A su
+cobertura: el material mezcla la piel con RGB según A. Las caras del material `Face` tienen una UV plana que
+apunta a la celda 0; para cambiar de expresión se desplaza U en `celda / 4`.
+
+### Esqueleto común
+
+Alba y Ciro comparten **el mismo esqueleto**: la misma lista de huesos, en el mismo orden y con la misma pose de
+referencia (pose A). Por eso un solo juego de animaciones sirve para los dos. La altura de Ciro
+(`HeightScale` en `Data/Characters.csv`) la aplica el juego como escala de la malla; su cuerpo mide lo mismo
+que el de Alba y el pelo en punta suma unos 4 cm (173,5 cm en total sin escalar).
+
+79 huesos:
+
+- `root` (no deforma, en el suelo), `pelvis`, `spine_01`…`spine_03`, `neck`, `head`.
+- Brazos `clavicle`, `upperarm`, `lowerarm`, `hand` y dedos `thumb_01..03`, `index_01..03`, `middle_01..03`
+  (anular y meñique siguen a `middle`), con sufijo `_l` / `_r`.
+- Piernas `thigh`, `calf`, `foot`, `ball`, con sufijo `_l` / `_r`.
+- `weapon_r` (no deforma), hijo de `hand_r`: origen en el centro de la empuñadura, eje X local a lo largo de la
+  hoja, Z hacia el filo que sigue a los nudillos e Y como normal de la palma. `SM_Blade` está construida en esos
+  ejes: se acopla al hueso sin desplazamiento.
+- Pelo: `hair_side_l/r_01..02`, `hair_back_l/c/r_01..03`, `hair_top_01`.
+- Ropa: `cape_l/c/r_01..03` (capa de Alba), `scarf_l/r_01..04` (bufanda de Ciro) y
+  `skirt_front|side|back_l/r` (falda de Alba, un hueso por panel, de la cintura al bajo).
+
+Cada gemelo solo pesa los huesos de su ropa; los demás existen sin pesos para mantener el esqueleto común.
+Máximo 4 huesos por vértice, pesos normalizados.
+
+## Animaciones
+
+Clips a 30 fps, sin root motion (la raíz no se mueve; la cápsula la mueve el código del juego). Cada clip es un
+FBX propio que solo contiene el esqueleto y la animación: se importa en Unreal como animación del esqueleto
+común. Las curvas se hornean con una clave por fotograma en todos los huesos.
+
+| Clip | Fotogramas | Notas |
+|---|---|---|
+| `A_Idle` | 90, ciclo | Respiración suave y la Hoja en la mano |
+| `A_Walk` | 22, ciclo | Paso ligero, casi trote (2,4 m/s no se cubre andando sin patinar), para `Player.WalkSpeed`; zancada 1,76 m |
+| `A_Run` | 16, ciclo | Carrera para `Player.RunSpeed`; zancada 3,20 m |
+| `A_Dodge` | 13 | Voltereta hacia delante (`Dodge.Duration`) |
+| `A_Attack1` | 13 | Corte horizontal de derecha a izquierda (`Combo1`) |
+| `A_Attack2` | 13 | Revés de izquierda a derecha, algo ascendente (`Combo2`) |
+| `A_Attack3` | 19 | Tajo vertical con paso al frente (`Combo3`) |
+| `A_Hurt` | 15 | Retroceso al recibir un golpe |
+| `A_Fall` | 60 | Cae de rodillas y queda tendido de lado |
+
+- **Tiempos:** la duración de los ataques y de la esquiva sale de `Data/Balance.csv` (`Combo*.Duration`,
+  `Dodge.Duration`, redondeada al fotograma). Cada golpe tiene la anticipación antes de `HitFrom`, el corte entre
+  `HitFrom` y `HitTo` (la Hoja pasa por delante del personaje) y el seguimiento después.
+- **Desplazamiento:** en `A_Walk` y `A_Run` el pie apoyado retrocede exactamente a la velocidad de los datos
+  (`Player.WalkSpeed`, `Player.RunSpeed`) y rueda del talón a la punta sin deslizar. Si cambian esas
+  velocidades, se vuelven a generar los clips.
+- **Rig por código** (`lib/rig.py`): piernas por IK con el pie apoyado de verdad, brazos por IK en el espacio
+  del pecho, la mano derecha siempre cerrada sobre la empuñadura.
+- **Movimiento secundario horneado** (`lib/secondary.py`): pelo, capa, bufanda y falda se simulan como cadenas
+  con inercia, gravedad, viento al correr y choques contra el cuerpo; en los ciclos se corrige la deriva para
+  que enlacen.
+
+## Presupuestos y comprobaciones
+
+| Modelo | Triángulos | Materiales | Huesos | Texturas |
+|---|---|---|---|---|
+| Protagonistas (`SK_Alba`, `SK_Ciro`) | ≤ 60 000 | ≤ 6 | ≤ 90 | ≤ 2048² |
+| Objetos (`SM_Blade`, `SM_Dummy`) | ≤ 5 000 | ≤ 2 | 0 | — |
+
+Los LOD se generan en Unreal. `./Scripts/art.ps1` reimporta cada FBX y comprueba: triángulos, materiales,
+huesos (lista y orden idénticos en los dos gemelos y en cada clip), regiones válidas, todos los vértices con
+peso y como mucho 4 influencias, altura, que el modelo mire a +X y que las normales de la cara miren adelante.
+En los clips: duración frente a `Data/Balance.csv` (±1 fotograma), raíz quieta, pies que no atraviesan el suelo
+ni patinan, punto más bajo de la malla deformada y que en el fotograma de impacto la Hoja esté delante.

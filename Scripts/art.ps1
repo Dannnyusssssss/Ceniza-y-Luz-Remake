@@ -1,0 +1,98 @@
+# Builds the Blender models from Art/scripts (Blender in --background), saves Art/source/*.blend, exports
+# Art/export/*.fbx (+ textures) and checks every FBX against the budget. Logs, reports and previews go to
+# %LOCALAPPDATA%\CenizaYLuz-Dev\ (Logs\art_<model>.log, Logs\art_<model>.json, previews\hito2\B\).
+#   ./Scripts/art.ps1                     every model, in order: Alba, Ciro, Blade, Dummy, Anims
+#   ./Scripts/art.ps1 -Only Ciro          one model (Alba | Ciro | Blade | Dummy | Anims)
+#                                         Anims (the shared A_* clips) needs alba.blend and ciro.blend
+#   ./Scripts/art.ps1 -PreviewsOnly       only renders the previews from the existing .blend files
+#   ./Scripts/art.ps1 -NoPreviews         builds and exports without rendering previews
+#   ./Scripts/art.ps1 -OutRoot <dir>      writes .blend/FBX/textures under <dir>\Art\... instead of the repo (trials)
+# Models listed in $HandEdited were retouched by hand: their .blend is exported as is, never regenerated.
+# Fails with a non-zero exit code if Blender fails or a model breaks its budget or checks.
+param(
+	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims')][string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims'),
+	[switch]$PreviewsOnly,
+	[switch]$NoPreviews,
+	[string]$PreviewDir = '',
+	[string]$OutRoot = ''
+)
+. "$PSScriptRoot/Common.ps1"
+
+# Models whose .blend was retouched by hand (export only). Empty: everything comes from the scripts.
+$HandEdited = @()
+
+$blender = Get-BlenderExe
+$entry = Join-Path $RepoRoot 'Art\scripts\build.py'
+if (-not (Test-Path $entry -PathType Leaf)) { Fail "No existe $entry." }
+$logDir = Get-OutputDir 'Logs'
+if ([string]::IsNullOrWhiteSpace($PreviewDir)) { $PreviewDir = Get-OutputDir 'previews\hito2\B' }
+else { New-Item -ItemType Directory -Force -Path $PreviewDir | Out-Null }
+
+$failed = @()
+foreach ($model in $Only)
+{
+	$mode = if ($PreviewsOnly) { 'previews' } elseif ($HandEdited -contains $model) { 'export' } else { 'generate' }
+	$log = Join-Path $logDir "art_$($model.ToLower()).log"
+	$report = Join-Path $logDir "art_$($model.ToLower()).json"
+	Remove-Item $report -ErrorAction SilentlyContinue
+	$errLog = Join-Path $logDir "art_$($model.ToLower()).err.log"
+	$blArgs = @('--background', '--factory-startup', '--python-exit-code', '1', '--python', $entry, '--',
+		'--model', $model, '--mode', $mode, '--repo', $RepoRoot, '--report', $report)
+	if (-not $NoPreviews -or $PreviewsOnly) { $blArgs += @('--previews', $PreviewDir) }
+	if (-not [string]::IsNullOrWhiteSpace($OutRoot)) { $blArgs += @('--out', $OutRoot) }
+
+	Write-Host "Blender: $model ($mode) (log: $log)..."
+	$quoted = $blArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }
+	$p = Start-Process -FilePath $blender -ArgumentList $quoted -NoNewWindow -Wait -PassThru `
+		-RedirectStandardOutput $log -RedirectStandardError $errLog
+	$exit = $p.ExitCode
+
+	if (-not (Test-Path $report))
+	{
+		Select-String -Path $log, $errLog -Pattern 'Traceback|Error' | Select-Object -First 20 | ForEach-Object { Write-Host "  $($_.Line)" }
+		$failed += $model
+		Write-Host "  $model fallo sin informe (codigo $exit). Revisa $log" -ForegroundColor Red
+		continue
+	}
+	$r = Get-Content $report -Raw -Encoding UTF8 | ConvertFrom-Json
+	$props = $r.PSObject.Properties.Name
+	if ($mode -ne 'previews' -and $model -ne 'Anims' -and $props -contains 'triangles')
+	{
+		$size = if ($props -contains 'blade_length_cm') { "largo $($r.blade_length_cm) cm" } else { "alto $($r.size_cm.z) cm" }
+		Write-Host ("  triangulos {0}  huesos {1}  materiales {2} ({3})  {4}" -f $r.triangles, $r.bones,
+			@($r.materials).Count, (@($r.materials) -join ', '), $size)
+		Write-Host ("  esquinas con region no valida: {0} de {1}; regiones usadas: {2}" -f $r.invalid_region_corners, $r.corners,
+			(@($r.regions_used) -join ' '))
+		if ($props -contains 'textures')
+		{
+			foreach ($t in @($r.textures)) { Write-Host "  textura $($t.file): $($t.size -join ' x ')" }
+		}
+		if ($props -contains 'same_skeleton_as_alba') { Write-Host "  mismo esqueleto que Alba (lista y orden): $($r.same_skeleton_as_alba)" }
+	}
+	if ($model -eq 'Anims' -and $props -contains 'clips')
+	{
+		if ($props -contains 'skeleton_bones')
+		{
+			Write-Host "  esqueleto comun: $($r.skeleton_bones) huesos; Alba y Ciro iguales: $($r.twins_same_bone_list_and_order)"
+		}
+		foreach ($c in $r.clips.PSObject.Properties)
+		{
+			$v = $c.Value
+			$vp = $v.PSObject.Properties.Name
+			$secs = if ($vp -contains 'seconds') { $v.seconds } else { [math]::Round($v.frames / 30.0, 3) }
+			$line = "  {0}: {1} fotogramas ({2} s)" -f $c.Name, $v.frames, $secs
+			if ($vp -contains 'stride_m') { $line += "; zancada $($v.stride_m) m, patinaje $($v.stance_slip_cm_s) cm/s" }
+			if ($vp -contains 'impact_frame') { $line += "; impacto f$($v.impact_frame) a $($v.impact_tip_azimuth_deg) grados, barrido $($v.hit_window_sweep_deg) grados" }
+			if ($vp -contains 'mesh_lowest_cm') { $line += "; punto mas bajo $($v.mesh_lowest_cm) cm" }
+			Write-Host $line
+		}
+	}
+	if ($r.PSObject.Properties.Name -contains 'previews') { Write-Host "  vistas previas: $PreviewDir" }
+	if (-not $r.ok -or $exit -ne 0)
+	{
+		foreach ($e in @($r.errors)) { Write-Host "  ERROR: $e" -ForegroundColor Red }
+		$failed += $model
+	}
+}
+if ($failed.Count -gt 0) { Fail "Fallaron: $($failed -join ', '). Revisa los logs en $logDir" }
+Write-Host 'Arte generado y comprobado.' -ForegroundColor Green
