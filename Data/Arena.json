@@ -1,0 +1,166 @@
+{
+  "_units": "Centimetros. Origen de la web (metros): x derecha, z adelante, y arriba. Aqui: X = z_web*100 (adelante), Y = x_web*100 (derecha), Z arriba; ambos sistemas son zurdos, asi que el dibujo no se refleja. YawDegrees 0 = mira a +X (hacia +z_web). halfX/halfY son medias dimensiones en los ejes X/Y de aqui (halfX = halfZ_web, halfY = halfX_web). Los bloques se apoyan en el suelo (Z = 0); height es su alto.",
+  "halfSize": 1800,
+  "playerStart": {
+    "X": -900,
+    "Y": 0,
+    "YawDegrees": 0
+  },
+  "dummy": {
+    "X": -1000,
+    "Y": -1200
+  },
+  "blocks": [
+    {
+      "id": "B01",
+      "X": 1800,
+      "Y": 0,
+      "halfX": 60.0,
+      "halfY": 1860.0,
+      "height": 130.0,
+      "kind": "wall"
+    },
+    {
+      "id": "B02",
+      "X": -1800,
+      "Y": 0,
+      "halfX": 60.0,
+      "halfY": 1860.0,
+      "height": 130.0,
+      "kind": "wall"
+    },
+    {
+      "id": "B03",
+      "X": 0,
+      "Y": 1800,
+      "halfX": 1860.0,
+      "halfY": 60.0,
+      "height": 130.0,
+      "kind": "wall"
+    },
+    {
+      "id": "B04",
+      "X": 0,
+      "Y": -1800,
+      "halfX": 1860.0,
+      "halfY": 60.0,
+      "height": 130.0,
+      "kind": "wall"
+    },
+    {
+      "id": "B05",
+      "X": 600,
+      "Y": -800,
+      "halfX": 80.0,
+      "halfY": 80.0,
+      "height": 320.0,
+      "kind": "pillar"
+    },
+    {
+      "id": "B06",
+      "X": 600,
+      "Y": 800,
+      "halfX": 80.0,
+      "halfY": 80.0,
+      "height": 320.0,
+      "kind": "pillar"
+    },
+    {
+      "id": "B07",
+      "X": -600,
+      "Y": -900,
+      "halfX": 80.0,
+      "halfY": 80.0,
+      "height": 240.0,
+      "kind": "pillar"
+    },
+    {
+      "id": "B08",
+      "X": -400,
+      "Y": 1000,
+      "halfX": 50.0,
+      "halfY": 250.0,
+      "height": 110.0,
+      "kind": "ruin"
+    },
+    {
+      "id": "B09",
+      "X": 1200,
+      "Y": -400,
+      "halfX": 250.0,
+      "halfY": 50.0,
+      "height": 140.0,
+      "kind": "ruin"
+    },
+    {
+      "id": "B10",
+      "X": 1200,
+      "Y": 600,
+      "halfX": 50.0,
+      "halfY": 200,
+      "height": 140.0,
+      "kind": "ruin"
+    },
+    {
+      "id": "B11",
+      "X": 1000,
+      "Y": 750.0,
+      "halfX": 200,
+      "halfY": 50.0,
+      "height": 140.0,
+      "kind": "ruin"
+    }
+  ],
+  "spawnPoints": [
+    {
+      "id": "S01",
+      "X": 1300,
+      "Y": -1300
+    },
+    {
+      "id": "S02",
+      "X": 1400,
+      "Y": 0
+    },
+    {
+      "id": "S03",
+      "X": 1300,
+      "Y": 1300
+    },
+    {
+      "id": "S04",
+      "X": 0,
+      "Y": 1400
+    },
+    {
+      "id": "S05",
+      "X": -1300,
+      "Y": 1300
+    },
+    {
+      "id": "S06",
+      "X": -1400,
+      "Y": 0
+    },
+    {
+      "id": "S07",
+      "X": -1200,
+      "Y": 400
+    },
+    {
+      "id": "S08",
+      "X": 400,
+      "Y": -1400
+    },
+    {
+      "id": "S09",
+      "X": 400,
+      "Y": -300
+    },
+    {
+      "id": "S10",
+      "X": 300,
+      "Y": 400
+    }
+  ]
+}

@@ -241,7 +241,7 @@ Sign.FortalezaBraseros,El mural guarda el orden: de arriba abajo. Lanza el Pulso
 Sign.FortalezaTrono,"Tras esta puerta, el trono. Descansa en el faro: si caes, volverás aquí. Dicen que su velo teme a la luz de los braseros."
 Credits.Title,Fin
 Credits.Thanks,Gracias por jugar.
-Credits.Art,"Historia, personajes, modelos, música y sonidos creados para este juego."
+Credits.Art,"Historia, personajes y modelos creados para este juego."
 Credits.Saved,Tu partida queda guardada: «Continuar» te devuelve al último faro para seguir explorando.
 Credits.Close,Volver al inicio
 Credits.Made,Un juego de Danny Sivinta.
@@ -422,3 +422,84 @@ Action.CamRight,Cámara a la derecha
 Action.CamUp,Cámara hacia arriba
 Action.CamDown,Cámara hacia abajo
 Action.Debug,Panel de depuración
+Enemy.Brumilla.Name,Brumilla
+Enemy.Acechador.Name,Acechador
+Enemy.Coloso.Name,Coloso de Bruma
+Enemy.Tirador.Name,Tirador de Ceniza
+Menu.Arena,Arena de práctica
+Menu.Arena.Hint,Combate contra oleadas de criaturas de Bruma en un claro cerrado. Sin prisas: puedes pausar cuando quieras.
+Arena.Completed,"¡Arena completada! Las oleadas vuelven a empezar, con enemigos algo más resistentes."
+Hud.HeartsLabel,Vida: {0} de {1} corazones
+Hud.LockOn,Objetivo fijado: {0}
+Hud.LockOnHint,{Key}: fijar objetivo
+Key.Zero,0
+Key.NumPadZero,Teclado num. 0
+Key.One,1
+Key.NumPadOne,Teclado num. 1
+Key.Two,2
+Key.NumPadTwo,Teclado num. 2
+Key.Three,3
+Key.NumPadThree,Teclado num. 3
+Key.Four,4
+Key.NumPadFour,Teclado num. 4
+Key.Five,5
+Key.NumPadFive,Teclado num. 5
+Key.Six,6
+Key.NumPadSix,Teclado num. 6
+Key.Seven,7
+Key.NumPadSeven,Teclado num. 7
+Key.Eight,8
+Key.NumPadEight,Teclado num. 8
+Key.Nine,9
+Key.NumPadNine,Teclado num. 9
+Key.Up,Flecha arriba
+Key.Down,Flecha abajo
+Key.Left,Flecha izquierda
+Key.Right,Flecha derecha
+Key.SpaceBar,Espacio
+Key.Enter,Intro
+Key.BackSpace,Retroceso
+Key.Escape,Esc
+Key.LeftShift,Mayús izq.
+Key.RightShift,Mayús der.
+Key.Home,Inicio
+Key.End,Fin
+Key.PageUp,Re Pág
+Key.PageDown,Av Pág
+Key.Insert,Insertar
+Key.Delete,Supr
+Key.Semicolon,Punto y coma
+Key.Comma,Coma
+Key.Period,Punto
+Key.Slash,Barra
+Key.Hyphen,Guion
+Key.Equals,Igual
+Key.LeftBracket,Corchete izq.
+Key.RightBracket,Corchete der.
+Key.Apostrophe,Apóstrofo
+Key.Backslash,Barra invertida
+Key.LeftMouseButton,Clic izq.
+Key.RightMouseButton,Clic der.
+Key.MiddleMouseButton,Clic central
+Key.ThumbMouseButton,Botón lateral 1
+Key.ThumbMouseButton2,Botón lateral 2
+Key.MouseScrollUp,Rueda arriba
+Key.MouseScrollDown,Rueda abajo
+Key.Gamepad_FaceButton_Bottom,Botón inferior
+Key.Gamepad_FaceButton_Right,Botón derecho
+Key.Gamepad_FaceButton_Left,Botón izquierdo
+Key.Gamepad_FaceButton_Top,Botón superior
+Key.Gamepad_LeftShoulder,Bumper izq.
+Key.Gamepad_RightShoulder,Bumper der.
+Key.Gamepad_LeftTrigger,Gatillo izq.
+Key.Gamepad_RightTrigger,Gatillo der.
+Key.Gamepad_DPad_Up,Cruceta arriba
+Key.Gamepad_DPad_Down,Cruceta abajo
+Key.Gamepad_DPad_Left,Cruceta izquierda
+Key.Gamepad_DPad_Right,Cruceta derecha
+Key.Gamepad_Special_Left,Botón Atrás
+Key.Gamepad_Special_Right,Botón Inicio
+Key.Gamepad_LeftThumbstick,Pulsar palanca izq.
+Key.Gamepad_RightThumbstick,Pulsar palanca der.
+Settings.Help.DamageTaken,"Con «Reducido» los golpes de los enemigos hacen la mitad de daño (siempre un cuarto de corazón como mínimo)."
+Format.DecimalSeparator,","
