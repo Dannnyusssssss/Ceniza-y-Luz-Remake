@@ -1,0 +1,5 @@
+Name,Level,HardwareScaling,MaxRenderHeight,ShadowMapSize,SoftShadows,Bloom,MsaaSamples,Fxaa,LightShafts
+Low,0,1.5,720,512,false,false,1,true,false
+Medium,1,1,1080,1024,true,true,1,true,true
+High,2,1,0,2048,true,true,4,true,true
+Epic,3,1,0,4096,true,true,8,true,true

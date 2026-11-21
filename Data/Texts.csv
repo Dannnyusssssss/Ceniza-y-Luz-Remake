@@ -1,0 +1,424 @@
+Key,SourceString
+Game.Title,Ceniza y Luz
+Character.Alba.Name,Alba
+Character.Ciro.Name,Ciro
+Character.Alba.Tagline,Pelo largo al viento y capa de color ámbar.
+Character.Ciro.Tagline,Pelo en punta y bufanda larga de color índigo.
+Boss.Guardian.Name,Guardián de Cristal
+Boss.Regent.Name,Regente del Eclipse
+Loading.Progress,Cargando… {0} %
+Menu.Subtitle,La Bruma se llevó a tu gemelo. Toma la Hoja de Luz y ve a buscarlo.
+Menu.NoticeTitle,Aviso de contenido
+Menu.Notice,Fantasía oscura con combate contra criaturas que se desvanecen en ceniza. Sin sangre. Edad orientativa: 13+.
+Menu.ControlsTitle,Controles
+Menu.Start,Empezar
+Menu.Continue,Continuar
+Menu.NewGame,Nueva partida
+Menu.NewGameConfirm,¿Empezar de cero? La partida guardada se perderá.
+Menu.NewGameYes,"Sí, empezar de cero"
+Menu.NewGameNo,Cancelar
+Menu.Settings,Ajustes
+Menu.Quit,Salir del juego
+Controls.Move.Key,"{Key}, {Key2}, {Key3}, {Key4}"
+Controls.Move.Action,Moverse
+Controls.Walk.Key,{Key} (mantener)
+Controls.Walk.Action,Caminar
+Controls.Camera.Key,{Key} o {Key2}
+Controls.Camera.Action,Mover la cámara
+Controls.Attack.Key,{Key} o {Key2}
+Controls.Attack.Action,Atacar (pulsa varias veces para un combo de 3 golpes)
+Controls.Dodge.Key,{Key}
+Controls.Dodge.Action,Esquivar
+Controls.Pulse.Key,{Key}
+Controls.Pulse.Action,Pulso de Luz (cuando lo aprendas)
+Controls.Dash.Key,{Key}
+Controls.Dash.Action,Impulso (cuando lo aprendas)
+Controls.Interact.Key,{Key}
+Controls.Interact.Action,"Hablar, abrir, empujar, descansar"
+Controls.Inventory.Key,{Key}
+Controls.Inventory.Action,Inventario
+Controls.Pause.Key,{Key} o {Key2}
+Controls.Pause.Action,Pausa
+Controls.Mute.Key,{Key}
+Controls.Mute.Action,Silencio
+Select.Title,Elige a tu protagonista
+Select.Hint,Tu gemelo será quien debas rescatar.
+Select.Confirm,Jugar con
+Select.Back,Volver
+Pause.Title,Pausa
+Pause.Resume,Reanudar
+Pause.Settings,Ajustes
+Pause.Controls,Controles
+Pause.ToStart,Volver al inicio
+Settings.Title,Ajustes
+Settings.Back,Volver
+Settings.Muted,Silencio
+Settings.ReduceFlashing,Reducir parpadeo (sin destellos de golpe)
+Settings.ReduceMotion,Reducir movimiento (sin sacudida de cámara y con menos balanceo)
+Settings.Sensitivity,Sensibilidad de la cámara
+Settings.InvertY,Invertir el eje vertical de la cámara
+Settings.Fov,Campo de visión
+Settings.FovUnit,°
+Settings.Quality,Calidad gráfica
+Settings.Quality.Low,Baja
+Settings.Quality.Medium,Media
+Settings.Quality.High,Alta
+Settings.Quality.Epic,Épica
+Settings.Music,Música
+Settings.DynamicResolution,Resolución dinámica (la baja un poco si el juego va por debajo de 50 FPS)
+Settings.FpsLimit,Límite de FPS
+Settings.FpsLimit.Auto,Automático (recomendado)
+Settings.FpsLimit.Saver,Ahorro (menos consumo)
+Settings.FpsLimit.Off,Sin límite (hasta el máximo de la pantalla)
+Settings.TextSize,Tamaño del texto
+Settings.TextSize.Normal,Normal
+Settings.TextSize.Large,Grande
+Settings.TextSize.XLarge,Muy grande
+Settings.DamageTaken,Daño recibido
+Settings.DamageTaken.Normal,Normal
+Settings.DamageTaken.Reduced,Reducido (la mitad)
+Settings.SaveFailed,No se pudieron guardar los ajustes. Seguirán activos hasta que cierres el juego.
+Settings.ClearData,Borrar datos guardados
+Settings.ClearConfirm,¿Seguro? Se borrarán los ajustes y la partida guardada.
+Settings.ClearYes,"Sí, borrar"
+Settings.ClearNo,Cancelar
+Settings.Cleared,Datos borrados. Se usan los ajustes iniciales y ya no hay partida guardada.
+Hud.DummyName,Muñeco de práctica
+Hud.Health,Vida
+Hud.DummyDown,Muñeco de práctica: reapareciendo…
+Hud.Muted,Silencio activado
+Hud.LockedHint,{Key} o {Key2}: pausa
+Hud.Hearts,Corazones
+Hud.Of,de
+Hud.Sparks,Chispas
+Hud.Wave,Oleada
+Hud.Enemies,Enemigos
+Hud.NextWave,Siguiente oleada en
+Hud.Seconds,s
+Hud.DodgeReady,Esquiva lista
+Hud.DodgeWait,Esquiva recargando
+Hud.WaveStarted,Oleada {0}
+Hud.WaveCleared,¡Oleada {0} superada!
+Hud.Potions,Pociones
+Hud.Objective,Objetivo
+Hud.Pulse,Pulso ({Key})
+Hud.Dash,Impulso ({Key})
+Hud.AbilityReady,listo
+Hud.AbilityWait,espera {0} s
+Hud.BossLife,{0} · Vida: {1} / {2}
+Hud.BossArmor,Con coraza: rómpela con el Impulso
+Hud.BossStagger,Coraza rota: ¡ahora!
+Hud.BossVeil,Velo: enciende los braseros ({0} de {1})
+Hud.BossVeilBroken,Velo roto: ¡ahora!
+Death.Title,Has caído
+Death.Text,La Bruma te ha vencido esta vez. Vuelves al último faro con todo lo que llevabas.
+Death.ArenaText,La Bruma te ha vencido esta vez. Vuelve a intentarlo desde el comienzo de la oleada.
+Death.Retry,Reintentar
+Death.ToStart,Volver al inicio
+Dialogue.Next,Seguir
+Dialogue.Close,Cerrar
+Dialogue.Skip,Saltar la introducción
+Dialogue.Hint,"{Key}, Intro o {Key2} para seguir"
+Prompt.Key,{Key}
+Prompt.Talk,Hablar con {0}
+Prompt.Chest,Abrir el cofre
+Prompt.Beacon,Descansar en el faro
+Prompt.Altar,Tomar la Hoja de Luz
+Prompt.Shrine.Pulse,Aprender el Pulso de Luz
+Prompt.Shrine.Dash,Aprender el Impulso
+Prompt.Sign,Leer
+Prompt.Gate,Examinar la puerta
+Prompt.GateKey,Abrir con la llave
+Prompt.GateSeal,Usar el Sello de Luz
+Prompt.SwitchStone,Activar la piedra {0}
+Prompt.Block,Empujar el bloque
+Prompt.Reset,Devolver el bloque a su sitio
+Prompt.Rescue,Liberar a {0}
+Symbol.Sol,del Sol
+Symbol.Luna,de la Luna
+Symbol.Estrella,de la Estrella
+Zone.Lumbre.Name,Lumbre
+Zone.Bosque.Name,Bosque de Luciérnagas
+Zone.Cienaga.Name,Ciénaga de Ecos
+Zone.Cueva.Name,Cueva de Prisma
+Zone.Fortaleza.Name,Fortaleza del Eclipse
+Zone.Arena.Name,Arena de práctica
+World.Chest.Sparks,Has encontrado {0} chispas.
+World.Chest.Temple,La Hoja de Luz se templa: ahora es de temple {0}.
+World.Chest.TempleFull,Tu Hoja ya está al máximo: el cofre te da chispas.
+World.Chest.Fragment,Fragmento de corazón ({0} de {1}).
+World.Chest.Heart,¡Fragmentos completos! Tienes un corazón más.
+World.Chest.Key.LlaveClaro,Has encontrado la Llave del Claro.
+World.Chest.Key.SelloBruma,Has encontrado el Sello de Luz. Disuelve la Bruma.
+World.Chest.PotionOne,Has encontrado una poción.
+World.Chest.PotionMany,Has encontrado {0} pociones.
+World.Chest.PotionFull,No te caben más pociones: las que sobran se pagan en chispas.
+World.RestSaved,Descansas junto al faro. Vida recuperada y partida guardada.
+World.RestFailed,Descansas junto al faro. No se pudo guardar la partida.
+World.AutosaveFailed,No se pudo guardar la partida.
+World.BladeTaken,Has tomado la Hoja de Luz. Ya puedes atacar. El portal del norte se abre.
+World.GateOpen,La puerta se abre.
+World.MistOpen,El Sello de Luz disuelve la Bruma. El camino a la Ciénaga queda libre.
+World.GateLocked.Key,Está cerrada con llave. Debe de haber una en algún cofre.
+World.GateLocked.Puzzle,No se abre desde aquí: algo cerca debe de accionarla.
+World.GateLocked.Flag,El portal está cerrado. Primero toma la Hoja de Luz del santuario.
+World.GateLocked.Ability,Hace falta una habilidad que aún no tienes.
+World.GateLocked.Boss,No cede mientras el Guardián siga en pie.
+World.GateLocked.Shatter,Cristal macizo. No se abre: hay que romperlo con el Impulso.
+World.AbilityLearned.Pulse,Has aprendido el Pulso de Luz. Pulsa {Key} para lanzarlo: hiere de lejos y enciende antorchas y prismas.
+World.AbilityLearned.Dash,Has aprendido el Impulso. Pulsa {Key} para lanzarte: cruza grietas y rompe barreras de cristal.
+World.GateShattered,El cristal estalla en pedazos.
+World.Guardian.Awake,El Guardián de Cristal despierta
+World.Guardian.Stage,¡El Guardián se cubre de cristal!
+World.Guardian.Blocked,La coraza aguanta. Rómpela con el Impulso ({Key}).
+World.Guardian.Broken,¡Coraza rota! Golpea ahora.
+World.Guardian.ArmorBack,La coraza vuelve a crecer.
+World.Guardian.Defeated,El Guardián se deshace en ceniza. El paso del norte se abre.
+World.Guardian.Reset,El Guardián vuelve a su sitio y recupera su vida.
+World.Guardian.Windup.Sweep,Barrido: apártate del frente
+World.Guardian.Windup.Spikes,Púas: sal de los círculos
+World.Guardian.Windup.Shards,Fragmentos: esquiva o córtalos
+World.Regent.Awake,El Regente del Eclipse alza su hoja
+World.Regent.Stage2,¡Un velo de Bruma cubre al Regente!
+World.Regent.Stage3,¡El eclipse empieza! La sala se oscurece
+World.Regent.Blocked,El velo aguanta. Enciende los tres braseros con el Pulso ({Key}).
+World.Regent.Brazier,Brasero encendido ({0} de {1}).
+World.Regent.Broken,¡Velo roto! Golpea ahora.
+World.Regent.VeilBack,El velo vuelve y los braseros se apagan.
+World.Regent.Defeated,El Regente se deshace en ceniza. Acércate al trono: {0} te espera.
+World.Regent.Reset,El Regente vuelve a su sitio y recupera su vida.
+World.Regent.Windup.Sweep,Tajo: apártate del frente
+World.Regent.Windup.Lunge,Estocada: sal de la línea
+World.Regent.Windup.Volley,Ceniza: esquiva o córtala
+World.Regent.Windup.Summon,Invoca a la Bruma
+World.Regent.Windup.Rings,Anillos: esquívalos al cruzarlos
+World.SwitchOk,Se enciende. Vas bien.
+World.SwitchWrong,Todo se apaga: ese no era el orden. Mira de nuevo el mural.
+World.BlockStuck,El bloque no se mueve hacia ahí.
+World.PuzzleSolved,¡Resuelto! Algo se ha abierto.
+World.PuzzleReset,El bloque vuelve a su sitio.
+World.Saved,Partida guardada.
+Objective.Blade,"Toma la Hoja de Luz del santuario, al noroeste de la aldea."
+Objective.Forest,Cruza el portal del norte y entra en el Bosque de Luciérnagas.
+Objective.Blocks,Empuja el bloque hasta la plataforma para abrir la puerta del muro.
+Objective.Key,"Busca la llave en un cofre, al noreste del bosque."
+Objective.Clearing,"Usa la llave en la puerta del claro, al oeste."
+Objective.Seal,Busca el Sello de Luz en otro cofre del claro.
+Objective.Mist,"Usa el Sello de Luz en la barrera de Bruma, al norte del bosque."
+Objective.MarshBlocks,"Lleva los bloques a las plataformas, al oeste de la entrada de la Ciénaga."
+Objective.Pulse,"Aprende el Pulso de Luz en el altar de la alcoba, al este."
+Objective.Torches,"Enciende las antorchas con el Pulso ({Key}), en el orden del mural."
+Objective.Cave,"Cruza la puerta del muro y sigue al norte, hasta la Cueva de Prisma."
+Objective.Prisms,"Enciende los prismas con el Pulso ({Key}), en el orden del mural."
+Objective.Impulse,Aprende el Impulso en el altar de la sala del oeste.
+Objective.Crack,Cruza la gran grieta con el Impulso ({Key}) y rompe la barrera de cristal del norte.
+Objective.Guardian,Vence al Guardián de Cristal.
+Objective.Fortress,"El Guardián ha caído. Busca lo que guardaba y sigue al norte, hasta la Fortaleza del Eclipse."
+Objective.FortressBlocks,"Lleva los dos bloques a las plataformas, al oeste del patio, para abrir la puerta de la galería."
+Objective.FortressBraziers,"Cruza la grieta y enciende los braseros con el Pulso ({Key}), en el orden del mural."
+Objective.Regent,"Vence al Regente del Eclipse, en la sala del trono."
+Objective.Rescue,"Libera a tu gemelo, junto al trono."
+Objective.Free,Tu gemelo está a salvo. Puedes seguir explorando lo que quieras.
+Sign.Portal,"Portal del Bosque. Cerrado hasta nueva orden de la guardiana. Quien salga, que salga armado."
+Sign.Muneco,Muñeco de práctica. Golpéalo con la Hoja las veces que quieras: no se queja.
+Sign.BosqueEntrada,"Bosque de Luciérnagas. Si te pierdes, sigue el camino de tierra. Si te caes, vuelve al faro."
+Sign.Simbolos,El mural guarda el orden: de arriba abajo. Activa las piedras igual y la alcoba se abrirá.
+Sign.Bloques,"El bloque pesa, pero cede. Colócate detrás, pulsa {Key} y llévalo hasta la plataforma que brilla. Si se atasca, la piedra de la entrada lo devuelve a su sitio."
+Sign.Claro,"Claro interior. La llave está donde el camino se acaba, al noreste."
+Sign.Bruma,"La Bruma cierra el paso a la Ciénaga de Ecos. Dicen que el Sello de Luz, escondido en el claro, la disuelve."
+Sign.CienagaEntrada,Ciénaga de Ecos. El agua honda no se cruza a pie. Las ruinas aún recuerdan quién las encendía.
+Sign.CienagaBloques,"Dos bloques, dos plataformas. Cuando las dos estén cubiertas, la alcoba del este se abrirá."
+Sign.Antorchas,El mural guarda el orden: de arriba abajo. Lanza el Pulso ({Key}) a cada antorcha desde la orilla.
+Sign.CuevaEntrada,"Al norte, la Cueva de Prisma. Lo que allí brilla no siempre es amable."
+Sign.Prismas,Los prismas responden al Pulso ({Key}). El mural guarda el orden: de arriba abajo.
+Sign.Grieta,"Grieta sin fondo. A pie no se cruza. Con el Impulso ({Key}), desde el borde, se llega al otro lado."
+Sign.Cristal,Barrera de cristal. Lánzate contra ella con el Impulso ({Key}) y cederá.
+Sign.Guardian,"Detrás del cristal duerme el Guardián. Descansa antes en el faro: si caes, volverás aquí."
+Sign.Fortaleza,"Más allá, la Fortaleza del Eclipse. Quien entra no sale igual. Descansa antes de cruzar."
+Sign.FortalezaBloques,"Dos bloques, dos plataformas. Cuando las dos estén cubiertas, la puerta de la galería se abrirá. La piedra de la entrada devuelve los bloques a su sitio."
+Sign.FortalezaGrieta,"La roca se partió aquí hace mucho. Con el Impulso ({Key}), desde el borde, se cruza."
+Sign.FortalezaBraseros,El mural guarda el orden: de arriba abajo. Lanza el Pulso ({Key}) a cada brasero desde la orilla.
+Sign.FortalezaTrono,"Tras esta puerta, el trono. Descansa en el faro: si caes, volverás aquí. Dicen que su velo teme a la luz de los braseros."
+Credits.Title,Fin
+Credits.Thanks,Gracias por jugar.
+Credits.Art,"Historia, personajes, modelos, música y sonidos creados para este juego."
+Credits.Saved,Tu partida queda guardada: «Continuar» te devuelve al último faro para seguir explorando.
+Credits.Close,Volver al inicio
+Credits.Made,Un juego de Danny Sivinta.
+Credits.Engine,"Ceniza y Luz uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved."
+Shop.Title,Tienda de Oren
+Shop.Sparks,Tienes {0} chispas
+Shop.Buy,Comprar
+Shop.Sell,Vender una poción (+{0} chispas)
+Shop.NoSell,No tienes pociones que vender
+Shop.Close,Salir de la tienda
+Shop.Bought,Has comprado: {0}.
+Shop.Sold,Has vendido una poción.
+Shop.Price,{0} chispas
+Shop.SoldOut,Agotado
+Shop.Reason.Sparks,Te faltan chispas
+Shop.Reason.Limit,No te caben más
+Shop.Reason.SoldOut,Agotado
+Shop.Item.Potion.Name,Poción
+Shop.Item.Potion.Text,Cura 2 corazones. Se bebe desde el inventario.
+Shop.Item.Temple.Name,Temple de la Hoja
+Shop.Item.Temple.Text,Sube un nivel el temple: la Hoja hace más daño.
+Shop.Item.Talisman.Name,Talismán de Brasa
+Shop.Item.Talisman.Text,La esquiva se recarga un 25 % más rápido.
+Inventory.Title,Inventario
+Inventory.Hearts,Corazones máximos: {0}
+Inventory.Fragments,Fragmentos de corazón: {0} de {1}
+Inventory.Temple,Temple de la Hoja: {0} de {1}
+Inventory.NoBlade,Aún no tienes la Hoja de Luz.
+Inventory.Sparks,Chispas: {0}
+Inventory.Potions,Pociones: {0} de {1}
+Inventory.Drink,Beber una poción
+Inventory.Drunk,Te sientes mejor.
+Inventory.FullLife,Tu vida ya está llena.
+Inventory.NoPotions,No te quedan pociones.
+Inventory.Keys,Llaves
+Inventory.KeyName.LlaveClaro,Llave del Claro
+Inventory.KeyName.SelloBruma,Sello de Luz
+Inventory.Abilities,Habilidades
+Inventory.AbilityName.Pulse,Pulso de Luz ({Key})
+Inventory.AbilityName.Dash,Impulso ({Key})
+Inventory.NoAbilities,Ninguna
+Inventory.NoKeys,Ninguna
+Inventory.Specials,Objetos especiales
+Inventory.Talisman,Talismán de Brasa: la esquiva se recarga antes.
+Inventory.NoSpecials,Ninguno
+Inventory.Close,Cerrar
+Debug.Title,Depuración
+Debug.Fps,FPS
+Debug.Logic,Lógica (ms)
+Debug.Render,Render (ms)
+Debug.DrawCalls,Llamadas de dibujo
+Debug.Lights,Luces activas
+Debug.Meshes,Mallas activas
+Debug.Quality,Calidad
+Debug.Gpu,Gráfica
+Debug.Resolution,Resolución interna
+Debug.Refresh,Refresco de pantalla (Hz)
+Debug.Unknown,desconocida
+Dialogue.Ilse.Before.01.Ilse,"Te he visto levantarte. Bien. Lumbre aún respira, y tú también."
+Dialogue.Ilse.Before.02.Player.Alba,"¡Se lo llevaron, Ilse! Dime por dónde fueron y voy ahora mismo."
+Dialogue.Ilse.Before.02.Player.Ciro,Se han llevado a Alba. Dime por dónde y no me digas que espere.
+Dialogue.Ilse.Before.03.Ilse,"Hacia el norte, a la Fortaleza del Eclipse. Pero con las manos vacías no llegarás ni al bosque."
+Dialogue.Ilse.Before.04.Ilse,"La Hoja de Luz está en el santuario, detrás de mí. Tómala. Te estaba esperando, aunque tardaras en saberlo."
+Dialogue.Ilse.After.01.Ilse,Te queda bien. Prueba el filo con el muñeco del patio antes de salir.
+Dialogue.Ilse.After.02.Ilse,"Si caes, los faros te traerán de vuelta. Descansa en ellos: guardan lo que has hecho y curan lo que te han hecho."
+Dialogue.Ilse.Finished.01.Ilse,La niebla se ha levantado de los montes. Hacía años que no veía el valle entero. Gracias.
+Dialogue.Oren.Before.01.Oren,Ni la Bruma me hace cerrar el puesto. ¿Vienes a mirar o a comprar?
+Dialogue.Oren.Before.02.Player.Alba,"A las dos cosas, si no sales muy caro."
+Dialogue.Oren.Before.02.Player.Ciro,Depende de lo que pidas.
+Dialogue.Oren.After.01.Oren,"Vaya, la Hoja. Con eso sacarás chispas de la Bruma: a mí me sirven igual que las de siempre."
+Dialogue.Oren.Finished.01.Oren,"Sin Bruma se vende menos poción. Tranquilidad, sí; negocio, no. Pasa y mira."
+Dialogue.Teo.Before.01.Teo.Alba,Alba… vi cómo se llevaban a Ciro. Quise gritar y no me salió la voz.
+Dialogue.Teo.Before.01.Teo.Ciro,Ciro… vi cómo se llevaban a Alba. Quise gritar y no me salió la voz.
+Dialogue.Teo.Before.02.Teo,La señora Ilse está junto al santuario. Dijo que fueras en cuanto despertaras.
+Dialogue.Teo.After.01.Teo,En el huerto de la casa del este alguien dejó un cofre. A mí no me dejan abrirlo.
+Dialogue.Teo.After.02.Teo,"Tráelo de vuelta, ¿vale? Y ten cuidado con las piedras del bosque: dicen que hay que tocarlas en orden."
+Dialogue.Teo.Finished.01.Teo.Alba,"¡Has traído a Ciro! Ya me ha contado tres veces lo de la Fortaleza, y cada vez es más larga."
+Dialogue.Teo.Finished.01.Teo.Ciro,¡Has traído a Alba! Dice que la próxima vez no la dejes sola tanto rato.
+Ending.Freed.01.Narrator.Alba,"La Bruma que retenía a Ciro se abrió como una mano cansada, y Alba corrió los últimos pasos."
+Ending.Freed.01.Narrator.Ciro,"La Bruma que retenía a Alba se abrió como una mano cansada, y Ciro corrió los últimos pasos."
+Ending.Freed.02.Sibling.Alba,Alba… sabía que vendrías. Te oía golpear puertas desde aquí arriba.
+Ending.Freed.02.Sibling.Ciro,Ciro… has tardado. Pensaba escaparme yo sola la semana que viene.
+Ending.Freed.03.Player.Alba,¿Puedes andar? Agárrate. No pienso soltarte otra vez.
+Ending.Freed.03.Player.Ciro,Yo también me alegro de verte. ¿Puedes andar?
+Ending.Together.01.Sibling,Esa voz… decía que la ceniza era lo único que dura. Que todo lo demás se apaga.
+Ending.Together.02.Player.Alba,Pues se equivocaba. La ceniza también se la lleva el viento. Vamos a casa.
+Ending.Together.02.Player.Ciro,Se equivocaba. Debajo de la ceniza siempre queda una brasa. Vamos a casa.
+Ending.Together.03.Narrator,"Con el Regente caído, la Bruma empezó a retirarse de los montes."
+Ending.Home.01.Narrator,Amanecía cuando los gemelos cruzaron el portal de Lumbre.
+Ending.Home.02.Ilse,Los dos. En pie. Eso sí que no me lo esperaba tan pronto.
+Ending.Home.03.Sibling.Alba,"Alba, ¿discutimos ya, o esperamos al desayuno?"
+Ending.Home.03.Sibling.Ciro,"Ciro, ¿discutimos ya, o esperamos al desayuno?"
+Ending.Home.04.Narrator,"La Hoja de Luz volvió al santuario, aunque nadie la miraría igual. Y Lumbre, por fin, durmió tranquila."
+Intro.Night.01.Narrator,"Lumbre es una aldea pequeña, y aquella noche dormía como cualquier otra."
+Intro.Night.02.Narrator.Alba,"Alba y su gemelo Ciro seguían despiertos en la plaza, discutiendo por nada, como siempre."
+Intro.Night.02.Narrator.Ciro,"Ciro y su gemela Alba seguían despiertos en la plaza, discutiendo por nada, como siempre."
+Intro.Smell.01.Sibling.Alba,"Alba, para un momento. ¿Hueles eso?"
+Intro.Smell.01.Sibling.Ciro,"Ciro, calla un momento. ¿Hueles eso?"
+Intro.Smell.02.Player.Alba,Huele a ceniza… pero nadie ha encendido nada.
+Intro.Smell.02.Player.Ciro,Ceniza. Y nadie ha encendido nada.
+Intro.Attack.01.Narrator,La Bruma bajó de los montes sin hacer ruido: una niebla de ceniza que parecía saber adónde iba.
+Intro.Attack.02.Narrator,De ella salieron formas que no debían moverse. Y se movían.
+Intro.Taken.01.Sibling.Alba,¡Alba! ¡No me sueltes!
+Intro.Taken.01.Sibling.Ciro,"¡Ciro! ¡No te quedes ahí, corre!"
+Intro.Taken.02.Narrator.Alba,Algo golpeó a Alba contra el suelo. Lo último que vio fue a Ciro desapareciendo en la Bruma.
+Intro.Taken.02.Narrator.Ciro,Algo golpeó a Ciro contra el suelo. Lo último que vio fue a Alba desapareciendo en la Bruma.
+Intro.After.01.Narrator,"Una voz de ceniza dijo un solo nombre, y toda la niebla le obedeció: el Regente del Eclipse."
+Intro.After.02.Ilse,Levántate. Ya amanece. Ven al santuario cuando puedas sostenerte en pie.
+Notice.Title,Antes de empezar
+Notice.ContentTitle,Nota de contenido
+Notice.Content,Ceniza y Luz es una fantasía oscura con combate contra criaturas que se desvanecen en ceniza. No hay sangre. Edad orientativa: 13+.
+Notice.LightTitle,Aviso de fotosensibilidad
+Notice.Light,"El juego incluye destellos y movimiento de cámara. Si te molestan, puedes reducirlos en Ajustes, en la pestaña Accesibilidad."
+Notice.NoTimer,Puedes leer este aviso con calma: no hay límite de tiempo.
+Notice.Continue,"Entendido, continuar"
+Menu.QuitConfirm,¿Salir del juego? Tu progreso guardado se conserva.
+Menu.QuitYes,"Sí, salir"
+Menu.QuitNo,Cancelar
+Pause.Paused,Juego en pausa
+Pause.FocusLost,Juego en pausa: la ventana perdió el foco. Haz clic en ella para volver.
+Pause.ToStartConfirm,¿Volver al inicio? Perderás lo que no hayas guardado en un faro.
+Pause.ToStartYes,"Sí, volver al inicio"
+Pause.ToStartNo,Cancelar
+Settings.Apply,Aplicar
+Settings.Reset,Restablecer
+Settings.Corrupt,Los ajustes guardados estaban dañados y se restauraron los valores por defecto.
+Settings.Tab.Graphics,Gráficos
+Settings.Tab.Audio,Audio
+Settings.Tab.Controls,Controles
+Settings.Tab.Accessibility,Accesibilidad
+Settings.Resolution,Resolución
+Settings.WindowMode,Modo de ventana
+Settings.WindowMode.Fullscreen,Pantalla completa
+Settings.WindowMode.Borderless,Ventana sin bordes
+Settings.WindowMode.Windowed,Ventana
+Settings.VSync,Sincronización vertical (V-Sync)
+Settings.On,Sí
+Settings.Off,No
+Settings.FpsLimit.Value,{0} FPS
+Settings.Volume.Master,Volumen general
+Settings.Volume.Effects,Efectos
+Settings.InvertX,Invertir el eje horizontal de la cámara
+Settings.Rebind,Reasignar
+Settings.Rebind.Prompt,Pulsa una tecla o botón…
+Settings.Rebind.Conflict,Esa tecla ya está asignada a {Action}. ¿Reemplazar?
+Settings.Rebind.Replace,Reemplazar
+Settings.Rebind.Cancel,Cancelar
+Settings.Rebind.Unbound,Sin asignar
+Settings.ResetControls,Restaurar por defecto
+Settings.TextSize.Small,Pequeño
+Settings.ColorBlind,Modo daltonismo
+Settings.ColorBlind.Off,Desactivado
+Settings.ColorBlind.Protanopia,Protanopía
+Settings.ColorBlind.Deuteranopia,Deuteranopía
+Settings.ColorBlind.Tritanopia,Tritanopía
+Settings.Help.ReduceFlashing,Quita los destellos fuertes al recibir o dar un golpe.
+Settings.Help.ReduceMotion,Quita la sacudida de la cámara y reduce el balanceo.
+Settings.Help.TextSize,Cambia el tamaño de los textos del juego.
+Settings.Help.ColorBlind,Ajusta los colores para distinguirlos mejor.
+Settings.Help.Fov,"Más grados, más amplitud de visión. Menos grados, más cerca."
+Action.Forward,Mover adelante
+Action.Back,Mover atrás
+Action.Left,Mover a la izquierda
+Action.Right,Mover a la derecha
+Action.Look,Mirar
+Action.Walk,Caminar
+Action.Dodge,Esquivar
+Action.Attack,Atacar
+Action.Interact,Interactuar
+Action.LockOn,Fijar objetivo
+Action.Pulse,Pulso de Luz
+Action.Dash,Impulso
+Action.Inventory,Inventario
+Action.Pause,Pausa
+Action.Mute,Silencio
+Action.CamLeft,Cámara a la izquierda
+Action.CamRight,Cámara a la derecha
+Action.CamUp,Cámara hacia arriba
+Action.CamDown,Cámara hacia abajo
+Action.Debug,Panel de depuración
