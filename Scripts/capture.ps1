@@ -1,0 +1,79 @@
+# Runs the game in -game mode (Development) on a look-test map with the fixed camera, takes a HighResShot at the
+# requested quality and, optionally, a 30 s CSV performance profile. Output: %LOCALAPPDATA%\CenizaYLuz-Dev\Captures\
+#   ./Scripts/capture.ps1 -Quality Low
+#   ./Scripts/capture.ps1 -Quality Epic -Route 1 -Profile
+#   ./Scripts/capture.ps1 -Quality Epic -Route 1 -Camera Alba     close-up of a character (Hero = default camera)
+#   ./Scripts/capture.ps1 -Quality Epic -Route Both -Profile -Width 2560 -Height 1440
+param(
+	[ValidateSet('Low', 'Medium', 'High', 'Epic')][string]$Quality = 'Epic',
+	[ValidateSet('1', '2', 'Both')][string]$Route = 'Both',
+	[switch]$Profile,
+	[int]$ProfileSeconds = 30,
+	[ValidateRange(640, 7680)][int]$Width = 2560,
+	[ValidateRange(360, 4320)][int]$Height = 1440,
+	[int]$WarmupSeconds = 25,
+	[ValidateSet('Hero', 'Alba', 'Ciro')][string]$Camera = 'Hero'
+)
+. "$PSScriptRoot/Common.ps1"
+
+$ue = Get-UERoot
+$exe = Join-Path $ue 'Engine\Binaries\Win64\UnrealEditor.exe'
+$outDir = Get-OutputDir 'Captures'
+$logDir = Get-OutputDir 'Logs'
+$level = @{ Low = 0; Medium = 1; High = 2; Epic = 3 }[$Quality]
+$resQuality = @(67, 77, 87, 100)[$level]
+$maps = @{ '1' = 'L_LookTest'; '2' = 'L_LookTest_Mat' }
+$routes = if ($Route -eq 'Both') { @('1', '2') } else { @($Route) }
+
+# Quality groups of the engine (sg.*); the map and the camera come from the project.
+$groups = 'ViewDistance', 'AntiAliasing', 'Shadow', 'GlobalIllumination', 'Reflection', 'PostProcess', 'Texture', 'Effects', 'Foliage', 'Shading'
+$quals = ($groups | ForEach-Object { "sg.${_}Quality $level" }) -join ','
+
+foreach ($r in $routes)
+{
+	$name = if ($Camera -eq 'Hero') { "Route${r}_$Quality" } else { "Route${r}_${Quality}_$Camera" }
+	$shot = Join-Path $outDir "$name.png"
+	$log = Join-Path $logDir "capture_$name.log"
+	Remove-Item $shot -ErrorAction SilentlyContinue
+	$prof = if ($Profile) { $ProfileSeconds } else { 0 }
+	$pyArgs = "$((Join-Path $RepoRoot 'Content\Python\capture_shots.py').Replace('\','/')) $($shot.Replace('\','/')) $Width $Height $WarmupSeconds $prof /Game/Maps/$($maps[$r]).$($maps[$r])$(if ($Camera -ne 'Hero') { " Cam_$Camera" })"
+	$execCmds = "$quals,sg.ResolutionQuality $resQuality,r.ScreenPercentage $resQuality,py $pyArgs"
+	$args = @($ProjectFile, "/Game/Maps/$($maps[$r])", '-game', '-windowed', "-ResX=$Width", "-ResY=$Height", '-ForceRes',
+		'-nosplash', '-NoSound', '-unattended', '-nohmd', '-Character=Alba', "-abslog=$log", "-ExecCmds=$execCmds")
+
+	Write-Host "Capturando $name ($Width x $Height, ruta $r)..."
+	$sw = [Diagnostics.Stopwatch]::StartNew()
+	$p = Start-Process -FilePath $exe -ArgumentList ($args | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -PassThru
+	$limit = ($WarmupSeconds + $prof + 120) * 1000
+	if (-not $p.WaitForExit($limit))
+	{
+		$p.Kill()
+		Fail "La captura $name no termino en el tiempo previsto; revisa $log"
+	}
+
+	if (-not (Test-Path $shot)) { Fail "No se genero $shot. Revisa $log" }
+	Write-Host "  Imagen: $shot ($([math]::Round((Get-Item $shot).Length / 1KB)) KB)"
+
+	if ($Profile)
+	{
+		$csv = Get-ChildItem (Join-Path $RepoRoot 'Saved\Profiling\CSV') -Filter '*.csv' -ErrorAction SilentlyContinue |
+			Where-Object { $_.LastWriteTime -gt (Get-Date).AddSeconds(-($sw.Elapsed.TotalSeconds + 5)) } |
+			Sort-Object LastWriteTime | Select-Object -Last 1
+		if (-not $csv) { Fail "No se genero el CSV de rendimiento de $name. Revisa $log" }
+		$dest = Join-Path $outDir "$name.csv"
+		Copy-Item $csv.FullName $dest -Force
+		$rows = Import-Csv $dest | Where-Object { $d = 0.0; [double]::TryParse([string]$_.FrameTime, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$d) }
+		$cols = 'FrameTime', 'GameThreadTime', 'RenderThreadTime', 'GPUTime'
+		# Skip the first 2 s of the profile (state changes right after starting the capture).
+		$rows = @($rows | Select-Object -Skip 60)
+		foreach ($c in $cols)
+		{
+			if (-not ($rows[0].PSObject.Properties.Name -contains $c)) { continue }
+			$v = @($rows | ForEach-Object { [double]::Parse([string]$_.$c, [Globalization.CultureInfo]::InvariantCulture) } | Sort-Object)
+			$avg = [math]::Round(($v | Measure-Object -Average).Average, 2)
+			$p95 = [math]::Round($v[[int][math]::Floor(($v.Count - 1) * 0.95)], 2)
+			Write-Host ("  {0,-17} media {1,6} ms   p95 {2,6} ms   ({3} cuadros)" -f $c, $avg, $p95, $v.Count)
+		}
+	}
+}
+Write-Host 'Capturas terminadas.' -ForegroundColor Green

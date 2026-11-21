@@ -1,0 +1,71 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "",
+	"Description": "Ceniza y Luz",
+	"Modules": [
+		{
+			"Name": "CenizaLogic",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "CenizaYLuz",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject"
+			]
+		},
+		{
+			"Name": "CenizaLogicTests",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{ "Name": "EnhancedInput", "Enabled": true },
+		{ "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+
+		{ "Name": "OnlineBase", "Enabled": false },
+		{ "Name": "OnlineSubsystem", "Enabled": false },
+		{ "Name": "OnlineSubsystemNull", "Enabled": false },
+		{ "Name": "OnlineSubsystemUtils", "Enabled": false },
+		{ "Name": "OnlineSubsystemGooglePlay", "Enabled": false },
+		{ "Name": "OodleNetwork", "Enabled": false },
+		{ "Name": "MsQuic", "Enabled": false },
+		{ "Name": "GoogleCloudMessaging", "Enabled": false },
+		{ "Name": "LocationServicesBPLibrary", "Enabled": false },
+		{ "Name": "ChunkDownloader", "Enabled": false },
+		{ "Name": "MobilePatchingUtils", "Enabled": false },
+		{ "Name": "LauncherChunkInstaller", "Enabled": false },
+		{ "Name": "GooglePAD", "Enabled": false },
+		{ "Name": "AndroidFileServer", "Enabled": false },
+		{ "Name": "BackChannel", "Enabled": false },
+		{ "Name": "CmdLinkServer", "Enabled": false },
+		{ "Name": "TcpMessaging", "Enabled": false },
+		{ "Name": "UdpMessaging", "Enabled": false },
+		{ "Name": "RuntimeTelemetry", "Enabled": false },
+		{ "Name": "EditorTelemetry", "Enabled": false },
+		{ "Name": "HttpInsights", "Enabled": false },
+		{ "Name": "LowLevelNetTrace", "Enabled": false },
+		{ "Name": "Fab", "Enabled": false },
+		{ "Name": "MetaHumanSDK", "Enabled": false },
+		{ "Name": "PerforceSourceControl", "Enabled": false },
+		{ "Name": "PlasticSourceControl", "Enabled": false },
+		{ "Name": "SubversionSourceControl", "Enabled": false },
+		{ "Name": "DerivedDataBuildController", "Enabled": false },
+		{ "Name": "UbaController", "Enabled": false },
+		{ "Name": "XGEController", "Enabled": false },
+		{ "Name": "AndroidMedia", "Enabled": false },
+		{ "Name": "AndroidMoviePlayer", "Enabled": false },
+		{ "Name": "AndroidPermission", "Enabled": false },
+		{ "Name": "AndroidDeviceProfileSelector", "Enabled": false },
+		{ "Name": "MobileLauncherProfileWizard", "Enabled": false }
+	],
+	"TargetPlatforms": [
+		"Windows"
+	]
+}
