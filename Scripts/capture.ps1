@@ -2,7 +2,8 @@
 # requested quality and, optionally, a 30 s CSV performance profile. Output: %LOCALAPPDATA%\CenizaYLuz-Dev\Captures\
 #   ./Scripts/capture.ps1 -Quality Low
 #   ./Scripts/capture.ps1 -Quality Epic -Route 1 -Profile
-#   ./Scripts/capture.ps1 -Quality Epic -Route 1 -Camera Alba     close-up of a character (Hero = default camera)
+#   ./Scripts/capture.ps1 -Quality Epic -Route 1 -Camera Twins    fixed map camera by tag (Cam_<Camera>; Hero = default camera, no switch)
+#   ./Scripts/capture.ps1 -Camera CiroFace -Pose Ciro:A_Attack3@0.2 -Expression Alba:1 -Prefix D_   freeze a clip time / face cell
 #   ./Scripts/capture.ps1 -Quality Epic -Route Both -Profile -Width 2560 -Height 1440
 param(
 	[ValidateSet('Low', 'Medium', 'High', 'Epic')][string]$Quality = 'Epic',
@@ -12,7 +13,11 @@ param(
 	[ValidateRange(640, 7680)][int]$Width = 2560,
 	[ValidateRange(360, 4320)][int]$Height = 1440,
 	[int]$WarmupSeconds = 25,
-	[ValidateSet('Hero', 'Alba', 'Ciro')][string]$Camera = 'Hero'
+	[ValidatePattern('^[A-Za-z0-9_]+$')][string]$Camera = 'Hero',
+	[ValidatePattern('^$|^[A-Za-z]+:A_[A-Za-z0-9]+@[0-9.]+$')][string]$Pose = '',
+	[ValidatePattern('^$|^[A-Za-z]+:[0-9]$')][string]$Expression = '',
+	[ValidatePattern('^[A-Za-z0-9_]*$')][string]$Prefix = '',
+	[ValidateSet('Alba', 'Ciro')][string]$Character = 'Alba'
 )
 . "$PSScriptRoot/Common.ps1"
 
@@ -31,15 +36,15 @@ $quals = ($groups | ForEach-Object { "sg.${_}Quality $level" }) -join ','
 
 foreach ($r in $routes)
 {
-	$name = if ($Camera -eq 'Hero') { "Route${r}_$Quality" } else { "Route${r}_${Quality}_$Camera" }
+	$name = if ($Camera -eq 'Hero') { "${Prefix}Route${r}_$Quality" } else { "${Prefix}Route${r}_${Quality}_$Camera" }
 	$shot = Join-Path $outDir "$name.png"
 	$log = Join-Path $logDir "capture_$name.log"
 	Remove-Item $shot -ErrorAction SilentlyContinue
 	$prof = if ($Profile) { $ProfileSeconds } else { 0 }
-	$pyArgs = "$((Join-Path $RepoRoot 'Content\Python\capture_shots.py').Replace('\','/')) $($shot.Replace('\','/')) $Width $Height $WarmupSeconds $prof /Game/Maps/$($maps[$r]).$($maps[$r])$(if ($Camera -ne 'Hero') { " Cam_$Camera" })"
+	$pyArgs = "$((Join-Path $RepoRoot 'Content\Python\capture_shots.py').Replace('\','/')) $($shot.Replace('\','/')) $Width $Height $WarmupSeconds $prof /Game/Maps/$($maps[$r]).$($maps[$r])$(if ($Camera -ne 'Hero') { " Cam_$Camera" })$(if ($Expression) { " expr=$Expression" })$(if ($Pose) { " pose=$Pose" })"
 	$execCmds = "$quals,sg.ResolutionQuality $resQuality,r.ScreenPercentage $resQuality,py $pyArgs"
 	$args = @($ProjectFile, "/Game/Maps/$($maps[$r])", '-game', '-windowed', "-ResX=$Width", "-ResY=$Height", '-ForceRes',
-		'-nosplash', '-NoSound', '-unattended', '-nohmd', '-Character=Alba', "-abslog=$log", "-ExecCmds=$execCmds")
+		'-nosplash', '-NoSound', '-unattended', '-nohmd', "-Character=$Character", "-abslog=$log", "-ExecCmds=$execCmds")
 
 	Write-Host "Capturando $name ($Width x $Height, ruta $r)..."
 	$sw = [Diagnostics.Stopwatch]::StartNew()

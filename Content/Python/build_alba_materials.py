@@ -1,0 +1,278 @@
+"""Materials of the Blender Alba and the Light Blade, assigned to the imported meshes (run after import_alba.py and
+build_materials.py). Colours are read from Data/Characters.csv (row Alba), the same source as DT_Characters.
+
+Creates in /Game/Materials: M_FaceAtlas (master) and the instances MI_Alba_Body, MI_Alba_Hair, MI_Alba_Face,
+MI_Alba_Blade, MI_Alba_Hilt and MI_Alba_Outline. Assigns the slots of SK_Alba (Body, Hair, Face), of SM_Blade
+(Blade, Hilt) and the contour (inverted hull) as the overlay material of SK_Alba.
+"""
+import csv
+import os
+import unreal
+
+MAT_DIR = "/Game/Materials"
+ALBA = "/Game/Characters/Alba/"
+mel = unreal.MaterialEditingLibrary
+tools = unreal.AssetToolsHelpers.get_asset_tools()
+
+# Region order of the vertex colour contract (index = round(R * 255 / 16)); each is a column of Characters.csv.
+REGIONS = ("Skin", "Hair", "Eyes", "Iris", "Outfit", "OutfitDark", "Accent", "Cloth", "Pants", "Boots", "Blade", "Hilt", "Guard")
+ATLAS_FRAMES = 4
+
+
+def hex_to_linear(h):
+    h = h.lstrip("#")
+    out = []
+    for i in (0, 2, 4):
+        v = int(h[i:i + 2], 16) / 255.0
+        out.append(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4)
+    return tuple(out) + (1.0,)
+
+
+def alba_row():
+    path = os.path.join(unreal.SystemLibrary.get_project_directory(), "Data", "Characters.csv")
+    with open(path, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            if row["Name"] == "Alba":
+                return row
+    raise RuntimeError("Alba no esta en " + path)
+
+
+def node(mat, cls, x, y, **props):
+    e = mel.create_material_expression(mat, cls, x, y)
+    for k, v in props.items():
+        e.set_editor_property(k, v)
+    return e
+
+
+def link(a, b, pin, out=""):
+    mel.connect_material_expressions(a, out, b, pin)
+
+
+def build_face_master():
+    """Face of the atlas: skin colour from data, mixed with the texture by its alpha (iris, lashes and mouth are
+    baked in the texture). The mesh UV covers cell 0 (U 0..0.25); Expression moves U by 1/AtlasFrames."""
+    path = MAT_DIR + "/M_FaceAtlas"
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        m = unreal.load_asset(path)
+        mel.delete_all_material_expressions(m)
+    else:
+        m = tools.create_asset("M_FaceAtlas", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_skeletal_mesh", True)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    uv = node(m, unreal.MaterialExpressionTextureCoordinate, -1100, -200)
+    ex = node(m, unreal.MaterialExpressionScalarParameter, -1100, -50, parameter_name="Expression", default_value=0.0)
+    fr = node(m, unreal.MaterialExpressionScalarParameter, -1100, 80, parameter_name="AtlasFrames", default_value=float(ATLAS_FRAMES))
+    cu = node(m, unreal.MaterialExpressionCustom, -850, -100,
+              code="float n = max(round(Frames), 1.0); float e = clamp(round(Expr), 0.0, n - 1.0); return float2(UV.x + e / n, UV.y);",
+              description="AtlasUV", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT2)
+    ins = []
+    for nm in ("UV", "Expr", "Frames"):
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", nm)
+        ins.append(ci)
+    cu.set_editor_property("inputs", ins)
+    link(uv, cu, "UV")
+    link(ex, cu, "Expr")
+    link(fr, cu, "Frames")
+    t = node(m, unreal.MaterialExpressionTextureSampleParameter2D, -600, 0, parameter_name="FaceTexture",
+             sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    link(cu, t, "UVs")
+    skin = node(m, unreal.MaterialExpressionVectorParameter, -600, -200, parameter_name="SkinColor",
+                default_value=unreal.LinearColor(0.88, 0.56, 0.37, 1))
+    mix = node(m, unreal.MaterialExpressionLinearInterpolate, -300, -50)
+    link(skin, mix, "A")
+    mel.connect_material_expressions(t, "RGB", mix, "B")
+    mel.connect_material_expressions(t, "A", mix, "Alpha")
+    # Unlit: flat anime face, no shadows of the fringe or the jaw and no dark bands.
+    bright = node(m, unreal.MaterialExpressionScalarParameter, -300, 150, parameter_name="FaceBright", default_value=3.0)
+    lit = node(m, unreal.MaterialExpressionMultiply, -100, 50)
+    link(mix, lit, "A")
+    link(bright, lit, "B")
+    # Soft hit tint like the other character materials (the code animates HitFlash, capped at 45 %).
+    f = node(m, unreal.MaterialExpressionScalarParameter, -600, 300, parameter_name="HitFlash", default_value=0.0)
+    k = node(m, unreal.MaterialExpressionMultiply, -400, 300, const_b=0.45)
+    link(f, k, "A")
+    c = node(m, unreal.MaterialExpressionVectorParameter, -600, 450, parameter_name="HitColor",
+             default_value=unreal.LinearColor(1.0, 0.93, 0.8, 1))
+    hit = node(m, unreal.MaterialExpressionMultiply, -200, 350)
+    link(k, hit, "A")
+    link(c, hit, "B")
+    em = node(m, unreal.MaterialExpressionAdd, 100, 150)
+    link(lit, em, "A")
+    link(hit, em, "B")
+    mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(m)
+    return m
+
+
+OUTLINE_COLOR_CODE = """
+int i = (int)round(VC.r * 255.0 / 16.0);
+float3 c = OutCloth;
+if (i == 0) c = OutSkin;
+if (i == 1) c = OutHair;
+if (i == 6 || i >= 10) c = OutGold;
+return c;
+"""
+
+
+def build_outline_master():
+    """Inverted-hull contour for characters (overlay material): thinner than M_Outline, warm dark colour by region
+    (skin brown, hair garnet, cloth dark garnet, trims dark gold) and pushed back in depth so it never pokes through
+    sleeves and seams of the body."""
+    path = MAT_DIR + "/M_OutlineChar"
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        m = unreal.load_asset(path)
+        mel.delete_all_material_expressions(m)
+    else:
+        m = tools.create_asset("M_OutlineChar", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_skeletal_mesh", True)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property("two_sided", True)
+    vc = node(m, unreal.MaterialExpressionVertexColor, -1100, -100)
+    cu = node(m, unreal.MaterialExpressionCustom, -800, -100, code=OUTLINE_COLOR_CODE, description="OutlineByRegion",
+              output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    names = ["VC", "OutSkin", "OutHair", "OutCloth", "OutGold"]
+    ins = []
+    for nm in names:
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", nm)
+        ins.append(ci)
+    cu.set_editor_property("inputs", ins)
+    link(vc, cu, "VC")
+    for i, (nm, col) in enumerate((("OutSkin", (0.16, 0.07, 0.04)), ("OutHair", (0.10, 0.015, 0.02)),
+                                   ("OutCloth", (0.08, 0.02, 0.02)), ("OutGold", (0.12, 0.06, 0.015)))):
+        p = node(m, unreal.MaterialExpressionVectorParameter, -1100, 100 + 130 * i, parameter_name=nm,
+                 default_value=unreal.LinearColor(col[0], col[1], col[2], 1))
+        link(p, cu, nm)
+    mel.connect_material_property(cu, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    # back faces only (TwoSidedSign is +1 on front faces; the FBX keeps the winding)
+    sign = node(m, unreal.MaterialExpressionTwoSidedSign, -800, 300)
+    neg = node(m, unreal.MaterialExpressionMultiply, -600, 300, const_b=-1.0)
+    link(sign, neg, "A")
+    sat = node(m, unreal.MaterialExpressionSaturate, -400, 300)
+    link(neg, sat, "")
+    mel.connect_material_property(sat, "", unreal.MaterialProperty.MP_OPACITY_MASK)
+    # width in cm along the normal grows with the distance to the camera, with a tight clamp
+    vn = node(m, unreal.MaterialExpressionVertexNormalWS, -900, 500)
+    cam = node(m, unreal.MaterialExpressionCameraPositionWS, -1100, 650)
+    wp = node(m, unreal.MaterialExpressionWorldPosition, -1100, 750)
+    dist = node(m, unreal.MaterialExpressionDistance, -900, 700)
+    link(cam, dist, "A")
+    link(wp, dist, "B")
+    k = node(m, unreal.MaterialExpressionScalarParameter, -900, 850, parameter_name="WidthPerCm", default_value=0.0009)
+    w = node(m, unreal.MaterialExpressionMultiply, -700, 750)
+    link(dist, w, "A")
+    link(k, w, "B")
+    clamp = node(m, unreal.MaterialExpressionClamp, -500, 750, min_default=0.08, max_default=0.9)
+    link(w, clamp, "")
+    off = node(m, unreal.MaterialExpressionMultiply, -300, 600)
+    link(vn, off, "A")
+    link(clamp, off, "B")
+    # Depth bias: the hull is also pushed away from the camera (cm), so it never pokes through sleeves and seams.
+    pdo = node(m, unreal.MaterialExpressionScalarParameter, -500, 1100, parameter_name="DepthPush", default_value=1.5)
+    away = node(m, unreal.MaterialExpressionSubtract, -300, 1000)  # world position - camera position = away from the camera
+    link(wp, away, "A")
+    link(cam, away, "B")
+    unit = node(m, unreal.MaterialExpressionNormalize, -150, 1000)
+    link(away, unit, "VectorInput")
+    push = node(m, unreal.MaterialExpressionMultiply, 0, 1050)
+    link(unit, push, "A")
+    link(pdo, push, "B")
+    tot = node(m, unreal.MaterialExpressionAdd, 150, 800)
+    link(off, tot, "A")
+    link(push, tot, "B")
+    mel.connect_material_property(tot, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    mel.recompile_material(m)
+    return m
+
+
+def make_instance(name, parent, scalars=None, vectors=None, textures=None):
+    path = MAT_DIR + "/" + name
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        mi = unreal.load_asset(path)
+    else:
+        mi = tools.create_asset(name, MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    mi.set_editor_property("parent", unreal.load_asset(MAT_DIR + "/" + parent))
+    for k, v in (scalars or {}).items():
+        mel.set_material_instance_scalar_parameter_value(mi, k, v)
+    for k, v in (vectors or {}).items():
+        mel.set_material_instance_vector_parameter_value(mi, k, unreal.LinearColor(*v))
+    for k, v in (textures or {}).items():
+        mel.set_material_instance_texture_parameter_value(mi, k, v)
+    mel.update_material_instance(mi)
+    return mi
+
+
+def assign_skeletal(mesh, by_slot, overlay):
+    slots = list(mesh.materials)
+    for s in slots:
+        key = str(s.material_slot_name)
+        if key not in by_slot:
+            raise RuntimeError("Ranura sin material en %s: %s" % (mesh.get_name(), key))
+        s.material_interface = by_slot[key]
+    mesh.set_editor_property("materials", slots)
+    mesh.set_editor_property("overlay_material", overlay)
+    unreal.EditorAssetLibrary.save_loaded_asset(mesh, only_if_is_dirty=False)
+    unreal.log("ART_MATS %s %s overlay=%s" % (mesh.get_name(), [(str(s.material_slot_name), s.material_interface.get_name()) for s in mesh.materials],
+                                              overlay.get_name()))
+
+
+def assign_static(mesh, by_slot):
+    slots = [str(s.material_slot_name) for s in mesh.static_materials]
+    for i, name in enumerate(slots):
+        if name not in by_slot:
+            raise RuntimeError("Ranura sin material en %s: %s" % (mesh.get_name(), name))
+        mesh.set_material(i, by_slot[name])
+    unreal.EditorAssetLibrary.save_loaded_asset(mesh, only_if_is_dirty=False)
+    unreal.log("ART_MATS %s %s" % (mesh.get_name(), [(n, by_slot[n].get_name()) for n in slots]))
+
+
+DUMMY_HEX = {"Outfit": "e3c27a", "OutfitDark": "c39a52", "Accent": "f3e6c8", "Cloth": "c8553d", "Pants": "6b4430",
+             "Boots": "7b4e2f", "Hilt": "8a5a3b"}  # docs/ART.md: parts of the practice dummy by region index
+
+
+def character_row(name):
+    path = os.path.join(unreal.SystemLibrary.get_project_directory(), "Data", "Characters.csv")
+    with open(path, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            if row["Name"] == name:
+                return row
+    raise RuntimeError("%s no esta en %s" % (name, path))
+
+
+def build_character(name):
+    """Instances MI_<Name>_Body/Hair/Face/Blade/Hilt/Outline from the row of Data/Characters.csv, assigned to SK_<Name>."""
+    row = character_row(name)
+    folder = "/Game/Characters/%s/" % name
+    region_colors = {n: hex_to_linear(row[n + "Color"]) for n in REGIONS}
+    tex = unreal.load_asset(folder + "T_%s_Face" % name)
+    if tex is None:
+        raise RuntimeError("Falta T_%s_Face: ejecuta import_twins.py primero" % name)
+    pre = "MI_%s_" % name
+    body = make_instance(pre + "Body", "M_CharBody", {"Lift": 0.35, "ToneAmount": 0.6}, region_colors)
+    hair = make_instance(pre + "Hair", "M_CharBody", {"Lift": 1.0, "ToneAmount": 0.35}, region_colors)
+    face = make_instance(pre + "Face", "M_FaceAtlas", {"AtlasFrames": float(ATLAS_FRAMES), "Expression": 0.0, "FaceBright": 3.0},
+                         {"SkinColor": region_colors["Skin"]}, {"FaceTexture": tex})
+    blade = make_instance(pre + "Blade", "M_Blade", vectors={"BladeColor": region_colors["Blade"]})
+    hilt = make_instance(pre + "Hilt", "M_CharBody", {"Lift": 0.35}, region_colors)
+    outline = make_instance(pre + "Outline", "M_OutlineChar")
+    assign_skeletal(unreal.load_asset(folder + "SK_" + name), {"Body": body, "Hair": hair, "Face": face}, outline)
+    return blade, hilt
+
+
+def run():
+    build_face_master()
+    build_outline_master()
+    blade, hilt = build_character("Alba")
+    build_character("Ciro")
+    assign_static(unreal.load_asset("/Game/Props/Blade/SM_Blade"), {"Blade": blade, "Hilt": hilt})
+    colors = {n: hex_to_linear(row_hex) for n, row_hex in DUMMY_HEX.items()}
+    dummy = make_instance("MI_Dummy_Body", "M_CharBody", {"Lift": 0.35, "ToneAmount": 0.0}, colors)
+    assign_static(unreal.load_asset("/Game/Props/Dummy/SM_Dummy"), {"Body": dummy})
+    if hasattr(unreal, "AssetCompilingManager"):
+        unreal.AssetCompilingManager.get().finish_all_compilation()
+    unreal.EditorAssetLibrary.save_directory(MAT_DIR, only_if_is_dirty=True, recursive=True)
+
+
+run()

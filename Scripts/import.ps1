@@ -1,10 +1,12 @@
 # Imports assets and builds the test content by running Python scripts inside the editor (UnrealEditor-Cmd).
 #   ./Scripts/import.ps1                     everything (Content/Python/import_all.py)
-#   ./Scripts/import.ps1 -Script import_characters.py
+#   ./Scripts/import.ps1 -Script build_looktest.py
+#   ./Scripts/import.ps1 -Art                only the FBX of Art/export (Alba, Blade) with their materials (Content/Python/import_art.py)
 #   ./Scripts/import.ps1 -DataOnly           validates Data/*.csv and imports DataTables and the String Table (Content/Python/import_data.py)
 # Fails with a non-zero exit code if the editor fails or the log has errors.
 param(
 	[switch]$DataOnly,
+	[switch]$Art,
 	[ValidatePattern('^[A-Za-z0-9_]+\.py$')][string]$Script = 'import_all.py'
 )
 . "$PSScriptRoot/Common.ps1"
@@ -13,6 +15,12 @@ if ($DataOnly)
 {
 	# Validates Data/*.csv and imports DataTables + String Table (CENIZA_DATA_DIR replaces the data folder).
 	$Script = 'import_data.py'
+}
+
+if ($Art)
+{
+	# FBX from Blender (Art/export) -> SK_Alba, SKEL_Twins, SM_Blade, face atlas and materials; needs the master materials.
+	$Script = 'import_art.py'
 }
 
 $ue = Get-UERoot

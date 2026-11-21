@@ -1,4 +1,4 @@
-"""Builds the two look-test maps (same scene, two graphic routes) with engine basic shapes and the imported Alba.
+"""Builds the two look-test maps (same scene, two graphic routes) with engine basic shapes, the final twins, their Blade and the practice dummy.
 
 L_LookTest       route 1: Lumen + anime post-process material (bands and contour).
 L_LookTest_Mat   route 2: anime shading inside the mesh materials, inverted-hull contour, no Lumen (screen-space).
@@ -8,9 +8,14 @@ import unreal
 
 MAPS = "/Game/Maps"
 MAT = "/Game/Materials"
-CHAR = "/Game/Characters/Provisional/"
-CHARACTERS = (("alba", (0, 0), "Alba"), ("ciro", (-20, -120), "Ciro"))  # (folder, (x, y), label)
 SHAPES = "/Engine/BasicShapes/"
+# Final twins made in Blender (Hito 2): side by side with their Blade, one looping clip each, the new dummy in front.
+BLADE = "/Game/Props/Blade/SM_Blade"
+DUMMY = "/Game/Props/Dummy/SM_Dummy"
+ANIMS = "/Game/Characters/Shared/Anims/"
+# name -> (position, yaw, clip, HeightScale from Data/Characters.csv)
+TWINS = {"Alba": ((100.0, -300.0), -20.0, "A_Attack1", 1.0), "Ciro": ((100.0, -420.0), 20.0, "A_Run", 1.04)}
+DUMMY_POS, DUMMY_YAW = (250.0, -480.0), 0.0
 
 SUN_PITCH, SUN_YAW = -38.0, 160.0  # light travels towards -X and slightly to the side
 
@@ -61,12 +66,7 @@ def make_looks(route):
         out[n] = make_mi("MI_%s_R%d" % (n, route), parent,
                          {"EmissiveStrength": st}, {"BaseColor": base + (1,), "EmissiveColor": em + (1,)})
     out["Outline"] = make_mi("MI_Outline", "M_Outline", {"Push": 1.0}, {"OutlineColor": (0.03, 0.02, 0.06, 1)})
-    out["AlbaOutline"] = make_mi("MI_AlbaOutline", "M_Outline", {"Push": 0.0, "FlipMask": 1.0}, {"OutlineColor": (0.03, 0.02, 0.06, 1)})
-    out["Body"] = make_mi("MI_CharBody_R%d" % route, parent, {"UseVC": 1.0})
-    out["Glow"] = make_mi("MI_CharGlow_R%d" % route, parent, {"UseVC": 1.0, "EmissiveStrength": 3.0},
-                          {"EmissiveColor": (1.0, 0.7, 0.3, 1)})
     out["Water"] = unreal.load_asset(MAT + "/M_Water")
-    out["Hidden"] = unreal.load_asset(MAT + "/M_Hidden")
     return out
 
 
@@ -90,33 +90,69 @@ def spawn_mesh(shape, loc, scale, look, route, looks, rot=(0, 0, 0), outline=Tru
     return a
 
 
-def spawn_characters(route, looks):
-    for folder, (x, y), label in CHARACTERS:
-        slot_mat = {"toon": looks["Body"], "glow": looks["Glow"],
-                    "face": unreal.load_asset("%s%s/Materials/MI_%sFace" % (CHAR, folder, label)),
-                    "outline": looks["Hidden"] if route == 1 else looks["AlbaOutline"]}
-        meshes = CHAR + folder + "/SkeletalMeshes/"
-        idle = unreal.load_asset(meshes + folder + "idle")
-        for name in (folder, folder + "Face"):
-            mesh = unreal.load_asset(meshes + name)
-            a = ELL.spawn_actor_from_class(unreal.SkeletalMeshActor, unreal.Vector(x, y, 0), unreal.Rotator(0, 0, -100))
-            c = a.skeletal_mesh_component
-            c.set_skeletal_mesh_asset(mesh)
-            c.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
-            c.set_animation(idle)
-            c.set_editor_property("animation_data", unreal.SingleAnimationPlayData(anim_to_play=idle, saved_looping=True,
-                                                                                    saved_playing=True))
-            for i, s in enumerate(mesh.materials):
-                c.set_material(i, slot_mat[str(s.material_slot_name)])
-            a.set_actor_label("%s_%s" % (label, name))
+def stencil(component):
+    """Custom stencil 1 marks characters: the post-process contour skips them (their hull draws the outer line)."""
+    component.set_editor_property("render_custom_depth", True)
+    component.set_editor_property("custom_depth_stencil_value", 1)
 
 
-def spawn_close_camera(tag, loc, rot):
+def spawn_twins():
+    """SK_Alba and SK_Ciro (their materials come from the mesh assets) with the Light Blade on the socket weapon_r,
+    stencil 1, a clip in a loop each, and the practice dummy in front. Actors carry the tags TwinAlba / TwinCiro so
+    capture_shots.py can freeze a pose or change the expression. Fixed cameras: Cam_Twins, Cam_AlbaFace, Cam_CiroFace,
+    Cam_AlbaFull, Cam_AlbaNape, Cam_AlbaBack, Cam_AlbaSide, Cam_AlbaHand."""
+    for name, ((x, y), yaw, clip_name, scale) in TWINS.items():
+        a = ELL.spawn_actor_from_class(unreal.SkeletalMeshActor, unreal.Vector(x, y, 0), unreal.Rotator(0, 0, yaw))
+        c = a.skeletal_mesh_component
+        c.set_skeletal_mesh_asset(unreal.load_asset("/Game/Characters/%s/SK_%s" % (name, name)))
+        clip = unreal.load_asset(ANIMS + clip_name)
+        c.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
+        c.set_animation(clip)
+        c.set_editor_property("animation_data", unreal.SingleAnimationPlayData(anim_to_play=clip, saved_looping=True, saved_playing=True))
+        a.set_actor_scale3d(unreal.Vector(scale, scale, scale))
+        a.tags = [unreal.Name("Twin" + name)]
+        a.set_actor_label("Twin" + name)
+        stencil(c)
+        blade = ELL.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(x, y, 100), unreal.Rotator(0, 0, 0))
+        bc = blade.static_mesh_component
+        bc.set_mobility(unreal.ComponentMobility.MOVABLE)
+        bc.set_static_mesh(unreal.load_asset(BLADE))
+        bc.set_material(0, unreal.load_asset("%s/MI_%s_Blade" % (MAT, name)))
+        bc.set_material(1, unreal.load_asset("%s/MI_%s_Hilt" % (MAT, name)))
+        blade.attach_to_actor(a, "weapon_r", unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.SNAP_TO_TARGET,
+                              unreal.AttachmentRule.SNAP_TO_TARGET, False)
+        blade.tags = [unreal.Name("TwinBlade" + name)]
+        blade.set_actor_label("Blade" + name)
+        stencil(bc)
+        unreal.log("TWIN %s clip %s socket weapon_r at %s, blade relative %s" % (
+            name, clip_name, c.get_socket_location("weapon_r"), blade.root_component.relative_location))
+    dx, dy = DUMMY_POS
+    d = ELL.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(dx, dy, 0), unreal.Rotator(0, 0, DUMMY_YAW))
+    d.static_mesh_component.set_static_mesh(unreal.load_asset(DUMMY))
+    d.set_actor_label("DummyNew")
+    # Cameras. Looking towards -X, +Y is on the left of the picture.
+    spawn_close_camera("Twins", (640, -360, 120), (0, -1, 180), 50.0)
+    for name, ((x, y), yaw, _clip, scale) in TWINS.items():
+        fwd = (math.cos(math.radians(yaw)), math.sin(math.radians(yaw)))
+        spawn_close_camera(name + "Face", (x + fwd[0] * 120, y + fwd[1] * 120, 152 * scale), (0, -2, yaw + 180), 36.0)
+    (x, y), yaw = TWINS["Alba"][0], TWINS["Alba"][1]
+    fwd = (math.cos(math.radians(yaw)), math.sin(math.radians(yaw)))
+    spawn_close_camera("AlbaFull", (x + fwd[0] * 300, y + fwd[1] * 300, 90), (0, -1, yaw + 180), 58.0)
+    # From behind (nape and hair ribbon) and a three-quarter rear side view (cape in A_Hurt).
+    spawn_close_camera("AlbaNape", (x - fwd[0] * 95, y - fwd[1] * 95, 150), (0, -4, yaw), 34.0)
+    # Game-like view from behind and above (the nape in the hit 3 screenshot of the game), close version.
+    spawn_close_camera("AlbaBack", (x - fwd[0] * 190, y - fwd[1] * 190, 215), (0, -24, yaw), 30.0)
+    side = math.radians(yaw + 125.0)
+    spawn_close_camera("AlbaSide", (x + math.cos(side) * 280, y + math.sin(side) * 280, 100), (0, -2, yaw + 125.0 + 180.0), 50.0)
+    spawn_close_camera("AlbaHand", (x + fwd[0] * 190, y + fwd[1] * 190, 105), (0, -6, yaw + 180), 40.0)
+
+
+def spawn_close_camera(tag, loc, rot, fov=40.0):
     cam = ELL.spawn_actor_from_class(unreal.CameraActor, unreal.Vector(*loc), unreal.Rotator(*rot))
     cam.set_actor_label("Cam_" + tag)
     cam.tags = [unreal.Name("Cam_" + tag)]
     cc = cam.get_component_by_class(unreal.CameraComponent)
-    cc.set_editor_property("field_of_view", 40.0)
+    cc.set_editor_property("field_of_view", fov)
     cc.set_editor_property("constrain_aspect_ratio", False)
 
 
@@ -168,7 +204,7 @@ def spawn_post(route, looks):
     put("scene_fringe_intensity", 0.0)
     put("film_grain_intensity", 0.0)
     put("vignette_intensity", 0.0)
-    put("bloom_intensity", 0.35)
+    put("bloom_intensity", 0.5)
     if route == 1:
         wb = unreal.WeightedBlendables(array=[unreal.WeightedBlendable(weight=1.0, object=unreal.load_asset(MAT + "/M_PP_Anime"))])
         s.set_editor_property("weighted_blendables", wb)
@@ -214,19 +250,17 @@ def build_scene(route):
     w.set_actor_scale3d(unreal.Vector(7.6, 7.6, 0.03))
     w.set_actor_label("Water")
 
-    spawn_characters(route, looks)
+    spawn_twins()
 
     # Fixed camera (never moves): auto-activated for player 0.
-    cam = ELL.spawn_actor_from_class(unreal.CameraActor, unreal.Vector(800, -260, 170), unreal.Rotator(0, -3, 162))
+    cam = ELL.spawn_actor_from_class(unreal.CameraActor, unreal.Vector(720, -360, 150), unreal.Rotator(0, -3, 180))
     cam.set_actor_label("Cam_Hero")
     cc = cam.get_component_by_class(unreal.CameraComponent)
     cc.set_editor_property("field_of_view", 58.0)
     cc.set_editor_property("constrain_aspect_ratio", False)
     cam.set_editor_property("auto_activate_for_player", unreal.AutoReceiveInput.PLAYER0)
     unreal.log("CAM auto=" + str(cam.get_editor_property("auto_activate_for_player")))
-    # Close-up cameras for ./Scripts/capture.ps1 -Camera Alba|Ciro (selected by tag, never auto-activated).
-    spawn_close_camera("Alba", (170, -20, 150), (0, -4, 170))
-    spawn_close_camera("Ciro", (150, -140, 150), (0, -4, 170))
+    # The other cameras (Cam_Twins, Cam_AlbaFace...) are selected by tag with ./Scripts/capture.ps1 -Camera and never auto-activated.
     ELL.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(900, -300, 100), unreal.Rotator(0, 0, 162)).set_actor_label("Start")
 
 
