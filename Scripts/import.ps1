@@ -1,6 +1,6 @@
 # Imports assets and builds the test content by running Python scripts inside the editor (UnrealEditor-Cmd).
 #   ./Scripts/import.ps1                     everything (Content/Python/import_all.py)
-#   ./Scripts/import.ps1 -Script import_alba.py
+#   ./Scripts/import.ps1 -Script import_characters.py
 #   ./Scripts/import.ps1 -DataOnly           validates Data/*.csv and imports DataTables and the String Table (Content/Python/import_data.py)
 # Fails with a non-zero exit code if the editor fails or the log has errors.
 param(
