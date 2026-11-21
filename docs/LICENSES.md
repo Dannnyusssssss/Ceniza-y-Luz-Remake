@@ -3,12 +3,12 @@
 ## Ceniza y Luz
 Código, datos, textos, modelos, texturas, animaciones, efectos y sonido propios del proyecto: © Danny Sivinta. Todos los derechos reservados.
 
-Los personajes, la Hoja de Luz y el muñeco de práctica se generan con scripts propios de Blender (`Art/scripts/`), que parten de los diseños y scripts de la versión web de Ceniza y Luz, obra del mismo titular, y quedan cubiertos por la misma licencia.
+Los personajes, la Hoja de Luz, el muñeco de práctica, los enemigos (Brumilla, Acechador, Coloso de Bruma y Tirador de Ceniza) y el proyectil se generan con scripts propios de Blender (`Art/scripts/`), que parten de los diseños y scripts de la versión web de Ceniza y Luz, obra del mismo titular, y quedan cubiertos por la misma licencia.
 
 ## Unreal Engine
 Ceniza y Luz uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
 
-El motor se usa bajo el Unreal® Engine End User License Agreement de Epic Games. El juego no incluye contenido de ejemplo de Epic (Starter Content, maniquíes ni plantillas).
+El motor se usa bajo el Unreal® Engine End User License Agreement de Epic Games. El juego no incluye contenido de ejemplo de Epic (Starter Content, maniquíes ni plantillas). Los decorados provisionales de la arena de práctica usan las formas básicas que trae el propio motor (`/Engine/BasicShapes`), y la marca de objetivo fijado es una malla propia creada por script en el editor.
 
 Versión del motor: 5.8.4.
 
