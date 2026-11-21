@@ -23,6 +23,7 @@ void ACenizaPlayerCharacter::ResolveSwing()
 		if (Events[Index].Type == ELogicEventType::HitLanded)
 		{
 			StartShake();
+			RequestHitStop();
 			break;
 		}
 	}

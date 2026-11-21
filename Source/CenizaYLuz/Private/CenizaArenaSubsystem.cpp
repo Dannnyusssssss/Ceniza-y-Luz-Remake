@@ -1,0 +1,332 @@
+#include "CenizaArenaSubsystem.h"
+
+#include "CenizaBalance.h"
+#include "CenizaCombatSubsystem.h"
+#include "CenizaEnemyActor.h"
+#include "CenizaEnemyAssets.h"
+#include "CenizaEnemyProjectile.h"
+#include "CenizaPlayerCharacter.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/TargetPoint.h"
+#include "EngineUtils.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogCenizaArena, Log, All);
+
+using namespace Ceniza;
+
+namespace
+{
+	/** Seed of the arena's generator: the same arena plays the same way every run (development builds can set -ArenaSeed=). */
+	constexpr uint64 DefaultArenaSeed = 20261121;
+	/** Events a step can report: waves, windups, attacks, defeats of a dozen enemies. Reserved up front. */
+	constexpr int32 EventReserve = 64;
+	constexpr int32 OrderReserve = 16;
+	/** Logic ids of the enemies start here; the practice dummy is 1. */
+	constexpr int32 FirstEnemyId = 1000;
+} // namespace
+
+bool UCenizaArenaSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+void UCenizaArenaSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	Events.Reserve(EventReserve);
+	Orders.Reserve(OrderReserve);
+	Contacts.Reserve(MaxLiveProjectiles);
+}
+
+void UCenizaArenaSubsystem::Deinitialize()
+{
+	StopArena();
+	Super::Deinitialize();
+}
+
+TStatId UCenizaArenaSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UCenizaArenaSubsystem, STATGROUP_Tickables);
+}
+
+bool UCenizaArenaSubsystem::CollectSpawnPoints()
+{
+	struct FPoint
+	{
+		int32 Index;
+		FVector Location;
+	};
+	TArray<FPoint> Found;
+	const FName SpawnTag(CenizaEnemyAssets::SpawnPointTag);
+	for (TActorIterator<ATargetPoint> It(GetWorld()); It; ++It)
+	{
+		if (!It->ActorHasTag(SpawnTag))
+		{
+			continue;
+		}
+		// The index comes from the tag Spawn<i>; without one the point goes after the numbered ones.
+		int32 Index = MAX_int32;
+		for (const FName& Tag : It->Tags)
+		{
+			FString Text = Tag.ToString();
+			if (Text.RemoveFromStart(CenizaEnemyAssets::SpawnIndexTagPrefix) && Text.IsNumeric())
+			{
+				Index = FCString::Atoi(*Text);
+				break;
+			}
+		}
+		Found.Add({Index, It->GetActorLocation()});
+	}
+	Found.StableSort([](const FPoint& A, const FPoint& B) { return A.Index < B.Index; });
+
+	SpawnPoints3D.Reset();
+	SpawnPoints2D.Reset();
+	for (const FPoint& Point : Found)
+	{
+		SpawnPoints3D.Add(Point.Location);
+		SpawnPoints2D.Add(FVector2D(Point.Location.X, Point.Location.Y));
+	}
+	return !SpawnPoints3D.IsEmpty();
+}
+
+bool UCenizaArenaSubsystem::StartArena(APawn* InPlayer)
+{
+	StopArena();
+	if (!InPlayer || !GetWorld())
+	{
+		return false;
+	}
+	if (!CenizaEnemyData::LoadAll(Data))
+	{
+		UE_LOG(LogCenizaArena, Error, TEXT("The arena data has problems (see the errors above): what is wrong is left out."));
+	}
+	if (Data.Enemies.IsEmpty() || Data.Waves.IsEmpty())
+	{
+		UE_LOG(LogCenizaArena, Error, TEXT("The arena has no enemies or no waves: it does not start."));
+		return false;
+	}
+	if (!CollectSpawnPoints())
+	{
+		UE_LOG(LogCenizaArena, Error, TEXT("The map has no TargetPoint tagged %s: the arena does not start."),
+			CenizaEnemyAssets::SpawnPointTag);
+		return false;
+	}
+
+	FCenizaAnimTuning AnimTuning;
+	AnimFade = CenizaBalance::LoadAnimTuning(AnimTuning) ? AnimTuning.Anim.BlendAction : 0.0;
+
+	uint64 Seed = DefaultArenaSeed;
+#if !UE_BUILD_SHIPPING
+	FParse::Value(FCommandLine::Get(), TEXT("ArenaSeed="), Seed);
+#endif
+	Rng = FRng(Seed);
+	StepIndex = 0;
+	NextEnemyId = FirstEnemyId;
+	Stepper.Reset();
+	Events.Reset();
+	Projectiles.Clear();
+	Player = InPlayer;
+	bPlayerAlive = true;
+	Combat = GetWorld()->GetSubsystem<UCenizaCombatSubsystem>();
+	if (Combat)
+	{
+		Combat->OnEnemyDefeated.AddUObject(this, &UCenizaArenaSubsystem::HandleDefeated);
+	}
+
+	// The practice arena goes on lap after lap, tougher each time.
+	Data.Arena.bLoop = true;
+	Runner.Reset(Data.Arena, Data.Waves);
+	Prewarm();
+
+	bRunning = true;
+	UE_LOG(LogCenizaArena, Log, TEXT("Arena started: %d enemy kinds, %d waves, %d spawn points, seed %llu."), Data.Enemies.Num(),
+		Runner.GetWaveCount(), SpawnPoints2D.Num(), Seed);
+	return true;
+}
+
+void UCenizaArenaSubsystem::StopArena()
+{
+	if (Combat)
+	{
+		Combat->OnEnemyDefeated.RemoveAll(this);
+	}
+	for (ACenizaEnemy* Enemy : EnemyPool)
+	{
+		if (Enemy && Enemy->IsActive())
+		{
+			Enemy->Deactivate();
+		}
+	}
+	ReleaseAllProjectiles();
+	Projectiles.Clear();
+	bRunning = false;
+}
+
+bool UCenizaArenaSubsystem::RetryWave()
+{
+	if (!bRunning)
+	{
+		return false;
+	}
+	for (ACenizaEnemy* Enemy : EnemyPool)
+	{
+		if (Enemy && Enemy->IsActive())
+		{
+			Enemy->Deactivate();
+		}
+	}
+	ReleaseAllProjectiles();
+	Projectiles.Clear();
+	bPlayerAlive = true;
+	const bool bRestarted = Runner.RetryCurrentWave();
+	UE_LOG(LogCenizaArena, Log, TEXT("Retry: wave %d starts over."), Runner.GetWaveNumber());
+	return bRestarted;
+}
+
+void UCenizaArenaSubsystem::SpawnEnemy(const FSpawnOrder& Order, const FVector2D& PlayerPos)
+{
+	ACenizaEnemy* Enemy = AcquireEnemy(Order.Kind);
+	if (!Enemy)
+	{
+		// The wave still counts it: an enemy that cannot appear must not hold the arena for ever.
+		UE_LOG(LogCenizaArena, Error, TEXT("Could not create an enemy of kind %s: it counts as defeated."), *Order.Kind.ToString());
+		Runner.NotifyEnemyDefeated();
+		return;
+	}
+	const FVector Point = SpawnPoints3D[FMath::Clamp(Order.PointIndex, 0, SpawnPoints3D.Num() - 1)];
+	const FVector2D ToPlayer = PlayerPos - FVector2D(Point.X, Point.Y);
+	const double Yaw = FMath::Atan2(ToPlayer.Y, ToPlayer.X);
+	Enemy->Activate(NextEnemyId++, Point, Yaw, Order.HealthFactor, false);
+}
+
+void UCenizaArenaSubsystem::HandleDefeated(int32 EnemyId)
+{
+	if (FindEnemy(EnemyId))
+	{
+		Runner.NotifyEnemyDefeated();
+	}
+}
+
+void UCenizaArenaSubsystem::RunStep()
+{
+	++StepIndex;
+	Events.Reset();
+
+	const APawn* Hero = Player.Get();
+	const FVector HeroLocation = Hero->GetActorLocation();
+	FEnemyContext Context;
+	Context.PlayerPos = FVector2D(HeroLocation.X, HeroLocation.Y);
+	Context.bPlayerAlive = bPlayerAlive;
+	FProjectileTarget Target;
+	Target.Position = Context.PlayerPos;
+	if (const UCapsuleComponent* Capsule = Hero->FindComponentByClass<UCapsuleComponent>())
+	{
+		Context.PlayerRadius = Capsule->GetScaledCapsuleRadius();
+		Target.Radius = Context.PlayerRadius;
+	}
+	if (const ACenizaPlayerCharacter* Character = Cast<ACenizaPlayerCharacter>(Hero))
+	{
+		Target.bInvulnerable = Character->IsInvulnerable();
+	}
+
+	// The waves: when one starts, its enemies appear at points not too close to the player.
+	Orders.Reset();
+	Runner.Advance(FixedStepSeconds, SpawnPoints2D, Context.PlayerPos, Rng, StepIndex, Events, Orders);
+	for (const FSpawnOrder& Order : Orders)
+	{
+		SpawnEnemy(Order, Context.PlayerPos);
+	}
+
+	FEnemyOutput Out;
+	for (ACenizaEnemy* Enemy : EnemyPool)
+	{
+		if (!Enemy || !Enemy->IsActive())
+		{
+			continue;
+		}
+		Enemy->StepLogic(Context, Rng, StepIndex, Events, Out);
+		if (Out.bStrike)
+		{
+			const bool bCounted = !StrikeHandler.IsBound() || StrikeHandler.Execute(Enemy->GetLogic().GetId(), Out.Strike);
+			if (!StrikeHandler.IsBound())
+			{
+				UE_LOG(LogCenizaArena, Log, TEXT("Enemy %d struck the player (%.0f quarters of heart)."), Enemy->GetLogic().GetId(),
+					Out.Strike.Damage);
+			}
+			if (bCounted)
+			{
+				Enemy->GetLogic().MarkStrikeLanded();
+			}
+		}
+		if (Out.bFireProjectile)
+		{
+			FireProjectile(*Enemy, Out.Projectile);
+		}
+		if (Enemy->GetLogic().IsDead())
+		{
+			Enemy->Deactivate();
+		}
+	}
+	StepProjectiles(Target);
+	HandleEvents();
+}
+
+void UCenizaArenaSubsystem::HandleEvents()
+{
+	for (const FLogicEvent& Event : Events)
+	{
+		switch (Event.Type)
+		{
+			case ELogicEventType::WaveStarted:
+				UE_LOG(LogCenizaArena, Log, TEXT("Wave %d started (%d enemies, lap %d, health x%.2f)."), FMath::RoundToInt(Event.Value),
+					Runner.GetRemaining(), Runner.GetLoopCount() + 1, Runner.GetHealthFactor());
+				break;
+			case ELogicEventType::WaveCleared:
+				UE_LOG(LogCenizaArena, Log, TEXT("Wave %d cleared."), FMath::RoundToInt(Event.Value));
+				break;
+			case ELogicEventType::ArenaCompleted:
+				UE_LOG(LogCenizaArena, Log, TEXT("Arena completed: the waves start over."));
+				break;
+			case ELogicEventType::EnemyAttackStarted:
+			{
+				const ACenizaEnemy* Attacker = FindEnemy(Event.SourceId);
+				UE_LOG(LogCenizaArena, Log, TEXT("%s %d attacks."), Attacker ? *Attacker->GetKind().ToString() : TEXT("Enemy"),
+					Event.SourceId);
+				break;
+			}
+			default:
+				break;
+		}
+		OnArenaEvent.Broadcast(Event);
+	}
+}
+
+void UCenizaArenaSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	if (!bRunning)
+	{
+		return;
+	}
+	if (!Player.IsValid())
+	{
+		UE_LOG(LogCenizaArena, Log, TEXT("The player is gone: the arena stops."));
+		StopArena();
+		return;
+	}
+	const FFixedStepResult Result = Stepper.Advance(DeltaTime);
+	for (int32 Step = 0; Step < Result.Steps; ++Step)
+	{
+		RunStep();
+	}
+	for (ACenizaEnemy* Enemy : EnemyPool)
+	{
+		if (Enemy && Enemy->IsActive())
+		{
+			Enemy->UpdateFrame(DeltaTime, Result.Alpha);
+		}
+	}
+}

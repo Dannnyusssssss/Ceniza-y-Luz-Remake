@@ -1,5 +1,6 @@
 #include "CenizaScreenHost.h"
 
+#include "CenizaArenaSubsystem.h"
 #include "CenizaPlayerController.h"
 #include "CenizaSettingsChoices.h"
 #include "CenizaSettingsSubsystem.h"
@@ -124,6 +125,28 @@ void FCenizaScreenHost::Begin(bool bSkipMenus)
 	Show();
 }
 
+void FCenizaScreenHost::BeginAtStart()
+{
+	Flow.BeginAtStart();
+	Show();
+}
+
+void FCenizaScreenHost::ShowDeath()
+{
+	if (Flow.Die())
+	{
+		Show();
+	}
+}
+
+void FCenizaScreenHost::HideDeath()
+{
+	if (Flow.Retry())
+	{
+		Show();
+	}
+}
+
 void FCenizaScreenHost::RefreshTextScale()
 {
 	const FCenizaUiContext Context = MakeContext();
@@ -141,9 +164,17 @@ FCenizaScreenActions FCenizaScreenHost::MakeActions()
 	};
 	Actions.StartPressed = [this]()
 	{
+		bArenaIntent = false;
 		Flow.Advance();
 		Show();
 	};
+	Actions.ArenaPressed = [this]()
+	{
+		bArenaIntent = true;
+		Flow.Advance();
+		Show();
+	};
+	Actions.RetryPressed = [this]() { Controller.RetryAfterDeath(); };
 	Actions.OpenSettings = [this]() { OpenSettings(); };
 	Actions.QuitRequested = [this]()
 	{
@@ -158,7 +189,15 @@ FCenizaScreenActions FCenizaScreenHost::MakeActions()
 			return;
 		}
 		Flow.Advance();
-		Controller.StartSession(CharacterId);
+		if (bArenaIntent)
+		{
+			// The arena is its own level: it opens with this character and the game starts there at once.
+			Controller.StartArenaSession(CharacterId);
+		}
+		else
+		{
+			Controller.StartSession(CharacterId);
+		}
 		Show();
 	};
 	Actions.SelectBack = [this]()
@@ -211,6 +250,13 @@ void FCenizaScreenHost::Show()
 		case EScreen::Paused:
 			Screen = CenizaScreens::MakePause(Context, Actions, bFocusLossPause);
 			break;
+		case EScreen::Dead:
+		{
+			const UWorld* World = Controller.GetWorld();
+			const UCenizaArenaSubsystem* Arena = World ? World->GetSubsystem<UCenizaArenaSubsystem>() : nullptr;
+			Screen = CenizaScreens::MakeDeath(Context, Actions, Arena && Arena->IsRunning());
+			break;
+		}
 		case EScreen::Playing:
 			break;
 	}

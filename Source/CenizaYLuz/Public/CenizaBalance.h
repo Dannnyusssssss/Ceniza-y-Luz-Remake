@@ -7,6 +7,7 @@
 #include "CenizaCameraShake.h"
 #include "CenizaFace.h"
 #include "CenizaHit.h"
+#include "CenizaPlayerHealth.h"
 #include "CenizaPlayerMotion.h"
 
 class UDataTable;
@@ -57,6 +58,25 @@ struct CENIZAYLUZ_API FCenizaAnimTuning
 	Ceniza::FFaceParams Face;
 };
 
+/** The player's health numbers from DT_Balance (group Health) and how long the defeat is shown before the death screen. */
+struct CENIZAYLUZ_API FCenizaHealthTuning
+{
+	Ceniza::FHealthParams Params;
+	/** Seconds between the defeat and the death screen (Health.DeathScreenDelay). */
+	double DeathScreenDelay = 0.0;
+};
+
+/** The mark over the locked-on enemy: how high above its head it floats and how it bobs (zero amplitude: it stays still). */
+struct CENIZAYLUZ_API FCenizaLockMarkerTuning
+{
+	double Height = 0.0;
+	double BobAmplitude = 0.0;
+	double BobSpeed = 0.0;
+	/** Size of the mark as a multiple of the mesh (LockOn.MarkerScale) and the strength of its glow (LockOn.MarkerStrength). */
+	double Scale = 1.0;
+	double Strength = 1.0;
+};
+
 namespace CenizaBalance
 {
 	/** Where DT_Balance lives. */
@@ -82,6 +102,17 @@ namespace CenizaBalance
 
 	CENIZAYLUZ_API bool LoadAnimTuning(const UDataTable* Table, FCenizaAnimTuning& Out, TArray<FName>* OutMissing = nullptr);
 	CENIZAYLUZ_API bool LoadAnimTuning(FCenizaAnimTuning& Out);
+
+	/**
+	 * Reads the Health rows (each must exist and lie between its Min and Max). Anything wrong is an error in the log and the number
+	 * keeps a safe value (the data's own shipped number), so the player can always be hurt and always recovers. True only if all was fine.
+	 */
+	CENIZAYLUZ_API bool LoadHealthTuning(const UDataTable* Table, FCenizaHealthTuning& Out, TArray<FString>* OutErrors = nullptr);
+	CENIZAYLUZ_API bool LoadHealthTuning(FCenizaHealthTuning& Out);
+
+	/** LockOn.MarkerHeight, MarkerBobAmplitude, MarkerBobSpeed. False if a row is missing (that number stays 0). */
+	CENIZAYLUZ_API bool LoadLockMarkerTuning(const UDataTable* Table, FCenizaLockMarkerTuning& Out, TArray<FName>* OutMissing = nullptr);
+	CENIZAYLUZ_API bool LoadLockMarkerTuning(FCenizaLockMarkerTuning& Out);
 
 	/** Names of every DT_Balance row each loader needs (for the data tests). */
 	CENIZAYLUZ_API TConstArrayView<const TCHAR*> GetRequiredPlayerRows();

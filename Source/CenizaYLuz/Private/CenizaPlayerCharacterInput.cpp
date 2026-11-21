@@ -32,7 +32,8 @@ void ACenizaPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 	Input->BindAction(Actions->GetMoveAction(), ETriggerEvent::Canceled, this, &ACenizaPlayerCharacter::OnMoveReleased);
 	Input->BindAction(Actions->GetLookMouseAction(), ETriggerEvent::Triggered, this, &ACenizaPlayerCharacter::OnLookMouse);
 	Input->BindAction(Actions->GetLookStickAction(), ETriggerEvent::Triggered, this, &ACenizaPlayerCharacter::OnLookStick);
-
+	Input->BindAction(Actions->GetLookStickAction(), ETriggerEvent::Completed, this, &ACenizaPlayerCharacter::OnLookStickReleased);
+	Input->BindAction(Actions->GetLookStickAction(), ETriggerEvent::Canceled, this, &ACenizaPlayerCharacter::OnLookStickReleased);
 	if (const UInputAction* Walk = Actions->GetButtonAction(EGameAction::Walk))
 	{
 		Input->BindAction(Walk, ETriggerEvent::Started, this, &ACenizaPlayerCharacter::OnWalkPressed);
@@ -46,6 +47,10 @@ void ACenizaPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 	if (const UInputAction* Attack = Actions->GetButtonAction(EGameAction::Attack))
 	{
 		Input->BindAction(Attack, ETriggerEvent::Started, this, &ACenizaPlayerCharacter::OnAttackPressed);
+	}
+	if (const UInputAction* LockOn = Actions->GetButtonAction(EGameAction::LockOn))
+	{
+		Input->BindAction(LockOn, ETriggerEvent::Started, this, &ACenizaPlayerCharacter::OnLockPressed);
 	}
 }
 
@@ -73,6 +78,8 @@ void ACenizaPlayerCharacter::OnLookStick(const FInputActionValue& Value)
 	const FVector2D Push = Value.Get<FVector2D>();
 	const double Step = Tuning.Input.LookRadiansPerSecond * GetWorld()->GetDeltaSeconds();
 	ApplyLook(Push.X * Step, Push.Y * Step);
+	// With a target held, a firm push to a side also moves the lock to the next enemy there (the camera is the player's alone).
+	TrySwitchLock(Push.X);
 }
 
 void ACenizaPlayerCharacter::OnWalkPressed()

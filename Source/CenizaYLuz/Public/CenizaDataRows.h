@@ -164,3 +164,130 @@ struct CENIZAYLUZ_API FCenizaQualityRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	bool LightShafts = true;
 };
+
+/**
+ * One enemy type. The row name is the type id: "Brumilla", "Acechador", "Coloso", "Tirador". Behavior is
+ * "Charger", "Circler", "Brute" or "Shooter"; columns a behavior does not use are 0. Units: centimetres,
+ * seconds; Damage in quarter hearts. Colors are "#RRGGBB" text.
+ */
+USTRUCT(BlueprintType)
+struct CENIZAYLUZ_API FCenizaEnemyRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	/** String Table key of the display name. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FName NameKey;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FName Behavior;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float MaxHealth = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float Radius = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float Speed = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float DetectRange = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float AttackRange = 0.0f;
+
+	/** Warning before the attack. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float Windup = 0.0f;
+
+	/** Time the attack deals damage. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float Active = 0.0f;
+
+	/** Pause after the attack: the window to strike back. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float Recover = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	int32 Damage = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float HitRadius = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	bool Staggerable = true;
+
+	/** Share of the knockback it takes (0 = immovable). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float KnockbackTaken = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	int32 SparksMin = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	int32 SparksMax = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float LungeSpeed = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float CircleRadius = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float CircleTimeMin = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float CircleTimeMax = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float DashSpeed = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float SlamReach = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float PreferredRangeMin = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float PreferredRangeMax = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float ProjectileSpeed = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float ProjectileRadius = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float ProjectileLifetime = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FString BodyColor;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FString AccentColor;
+
+	/** Color of the attack warning glow. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FString GlowColor;
+};
+
+/**
+ * One group of enemies in a practice arena wave. The row name is unique ("W01.Brumilla"); Kind is an enemy row
+ * name. Several rows can share the same Wave number.
+ */
+USTRUCT(BlueprintType)
+struct CENIZAYLUZ_API FCenizaWaveRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	/** Wave number, starting at 1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	int32 Wave = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FName Kind;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	int32 Count = 1;
+};

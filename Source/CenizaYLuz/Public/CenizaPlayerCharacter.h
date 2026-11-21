@@ -8,12 +8,17 @@
 #include "CenizaBalance.h"
 #include "CenizaCamera.h"
 #include "CenizaCameraShake.h"
+#include "CenizaEnemy.h"
 #include "CenizaFace.h"
 #include "CenizaFixedStep.h"
+#include "CenizaHitStop.h"
 #include "CenizaLogicEvent.h"
+#include "CenizaPlayerHealth.h"
 #include "CenizaPlayerMotion.h"
+#include "CenizaProjectile.h"
 #include "CenizaRng.h"
 #include "CenizaSettings.h"
+#include "CenizaTargetLock.h"
 
 #include "CenizaPlayerCharacter.generated.h"
 
@@ -23,6 +28,7 @@ class UCenizaAnimInstance;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 class USpringArmComponent;
+class UCenizaArenaSubsystem;
 class UCenizaCombatSubsystem;
 class UCenizaFeedbackSubsystem;
 class UCenizaSettingsSubsystem;
@@ -52,8 +58,33 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
-	/** True during the invulnerability window of the dodge (the combat reads this). */
-	bool IsInvulnerable() const { return Motion.IsInvulnerable(Tuning.Player); }
+	/** True while a blow would not count: the invulnerability window of the dodge, the one after a hit, and a defeat. */
+	bool IsInvulnerable() const { return Health.IsInvulnerable(Motion.IsInvulnerable(Tuning.Player)); }
+
+	/** Health in quarters of heart (HUD, debug panel). */
+	const Ceniza::FPlayerHealth& GetHealth() const { return Health; }
+
+	const Ceniza::FHealthParams& GetHealthParams() const { return HealthTuning.Params; }
+
+	bool IsDefeated() const { return Health.IsDefeated(); }
+
+	/** The target lock: who it holds (INDEX_NONE if nobody). */
+	int32 GetLockTargetId() const { return Lock.GetTargetId(); }
+
+	/** The enemy the lock holds, or null. */
+	class ACenizaEnemy* GetLockedEnemy() const;
+
+	/** Fires once, when the defeat has been on screen for Health.DeathScreenDelay: the controller shows the death screen. */
+	DECLARE_MULTICAST_DELEGATE(FOnDeathScreenDue);
+	FOnDeathScreenDue OnDeathScreenDue;
+
+	/** The player tries again: full health, back where it started, nothing held. The arena is restarted by the controller. */
+	void Revive();
+
+#if !UE_BUILD_SHIPPING
+	/** Development: takes all the health at once (the defeat follows as if an enemy had done it). */
+	void DebugDefeat();
+#endif
 
 	const Ceniza::FPlayerMotion& GetMotion() const { return Motion; }
 
@@ -80,6 +111,8 @@ private:
 	void OnWalkReleased();
 	void OnDodgePressed();
 	void OnAttackPressed();
+	void OnLockPressed();
+	void OnLookStickReleased();
 
 	void OnSettingsChanged(const Ceniza::FSettings& Settings);
 
@@ -102,6 +135,22 @@ private:
 	void StartShake();
 	void UpdateShake(float DeltaSeconds);
 
+	/** Health, defeat and the freeze of a landed blow (CenizaPlayerCharacterHealth.cpp). */
+	void BindToArena();
+	void UnbindFromArena();
+	bool OnEnemyStrike(int32 EnemyId, const Ceniza::FEnemyStrike& Strike);
+	void OnProjectileContact(const Ceniza::FProjectileContact& Contact);
+	bool TakeBlow(double Quarters, const FVector2D& From, int32 SourceId);
+	void BeginDefeat();
+	void StepHealth();
+	void RequestHitStop();
+
+	/** Target lock (CenizaPlayerCharacterLock.cpp). */
+	void StepLock(Ceniza::FPlayerIntent& Intent);
+	void TrySwitchLock(double StickX);
+	void UpdateLockMarker(float DeltaSeconds);
+	void LoadLockMarker();
+	void ReleaseLock();
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USpringArmComponent> CameraArm;
 
@@ -128,6 +177,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UCenizaCombatSubsystem> CombatSubsystem;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UCenizaArenaSubsystem> ArenaSubsystem;
+
+	/** The mark over the enemy the lock holds. */
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> LockMarker;
+
 	Ceniza::FPlayerMotion Motion;
 	Ceniza::FCameraRig Rig;
 	Ceniza::FFixedStepper Stepper;
@@ -135,6 +191,21 @@ private:
 	Ceniza::FCameraShake Shake;
 	FCenizaPlayerTuning Tuning;
 	FCenizaAnimTuning AnimTuning;
+	Ceniza::FPlayerHealth Health;
+	FCenizaHealthTuning HealthTuning;
+	Ceniza::FHitStop PlayerHitStop;
+	Ceniza::FTargetLock Lock;
+	Ceniza::FLockParams LockParams;
+	FCenizaLockMarkerTuning LockMarkerTuning;
+	TArray<Ceniza::FLockCandidate> LockCandidates;
+	/** Events of health and lock, handled at once (they do not come from the player's own step). */
+	TArray<Ceniza::FLogicEvent> SideEvents;
+	FTransform StartTransform;
+	/** Seconds since the last damage taken (large when none): drives the hurt animation and the effort face. */
+	double HurtTime = 1.0e6;
+	double LockMarkerClock = 0.0;
+	bool bDeathScreenSent = false;
+	bool bStickSwitchArmed = true;
 	Ceniza::FAnimSelector AnimSelector;
 	Ceniza::FFace Face;
 	/** Seeded generator of the face's blinks: the same blinks in every run. */

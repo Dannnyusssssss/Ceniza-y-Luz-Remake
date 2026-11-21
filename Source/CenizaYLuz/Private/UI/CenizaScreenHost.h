@@ -38,6 +38,15 @@ public:
 
 	Ceniza::EScreen GetScreen() const { return Flow.Get(); }
 
+	/** Starts at the start screen (the player comes back from the arena; the notice was already read). */
+	void BeginAtStart();
+
+	/** The player was defeated: the death screen. */
+	void ShowDeath();
+
+	/** The player retries: the death screen goes away. */
+	void HideDeath();
+
 	/** The game paused: show the pause menu. */
 	void ShowPause(bool bByFocusLoss);
 
@@ -85,6 +94,8 @@ private:
 	float TextScale = 1.0f;
 	bool bInstalled = false;
 	bool bFocusLossPause = false;
+	/** The choice of character that is open is for the practice arena (not the adventure). */
+	bool bArenaIntent = false;
 	bool bConfirmOpen = false;
 	bool bCorruptNoticeDone = false;
 };

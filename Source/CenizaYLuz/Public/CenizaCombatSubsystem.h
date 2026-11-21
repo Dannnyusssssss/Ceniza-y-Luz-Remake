@@ -4,15 +4,18 @@
 #include "Subsystems/WorldSubsystem.h"
 
 #include "CenizaCombo.h"
+#include "CenizaEnemy.h"
 #include "CenizaLogicEvent.h"
 
 #include "CenizaCombatSubsystem.generated.h"
 
 class ACenizaDummy;
+class ACenizaEnemy;
 
 /**
  * Knows the targets of the world: each one registers when it starts and leaves when it ends, so a blow never searches
  * for actors. Resolving a swing offers it to every target (there are only a few); each one decides with the pure rules.
+ * The practice dummy and the enemies of the arena are targets; the blows on enemies go through Ceniza::ApplyStrike.
  */
 UCLASS()
 class CENIZAYLUZ_API UCenizaCombatSubsystem : public UWorldSubsystem
@@ -20,8 +23,17 @@ class CENIZAYLUZ_API UCenizaCombatSubsystem : public UWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	/** An enemy was defeated by a blow (EnemyId is the logic id of the enemy). */
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnEnemyDefeated, int32 /*EnemyId*/);
+
+	/** A defeated enemy dropped sparks (there is no spark object yet: the count is reported and logged). */
+	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnSparksDropped, int32 /*EnemyId*/, int32 /*Count*/);
+
 	void RegisterDummy(ACenizaDummy* Dummy);
 	void UnregisterDummy(ACenizaDummy* Dummy);
+
+	void RegisterEnemy(ACenizaEnemy* Enemy);
+	void UnregisterEnemy(ACenizaEnemy* Enemy);
 
 	/**
 	 * Offers the swing to every target. Returns how many were hit; their events are appended to Events.
@@ -35,6 +47,14 @@ public:
 
 	int32 GetDummyCount() const { return Dummies.Num(); }
 
+	int32 GetEnemyCount() const { return Enemies.Num(); }
+
+	FOnEnemyDefeated OnEnemyDefeated;
+	FOnSparksDropped OnSparksDropped;
+
 private:
 	TArray<TWeakObjectPtr<ACenizaDummy>> Dummies;
+	TArray<TWeakObjectPtr<ACenizaEnemy>> Enemies;
+	/** The logic of the enemies in play, rebuilt for each blow (the capacity stays: no allocation after the first). */
+	TArray<Ceniza::FEnemy*> Targets;
 };

@@ -3,8 +3,11 @@
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "CenizaAnimInstance.h"
+#include "CenizaBalanceReader.h"
+#include "CenizaArenaSubsystem.h"
 #include "CenizaCharacterAssets.h"
 #include "CenizaCombatSubsystem.h"
+#include "CenizaEnemyData.h"
 #include "CenizaFeedbackSubsystem.h"
 #include "CenizaInputTuning.h"
 #include "CenizaSessionSubsystem.h"
@@ -79,6 +82,16 @@ ACenizaPlayerCharacter::ACenizaPlayerCharacter()
 	BladeMesh->SetRenderCustomDepth(true);
 	BladeMesh->SetCustomDepthStencilValue(CharacterStencilValue);
 
+	// The mark over the locked enemy lives in the world, not on the character: its position is set from the enemy's.
+	LockMarker = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LockMarker"));
+	LockMarker->SetupAttachment(GetCapsuleComponent());
+	LockMarker->SetUsingAbsoluteLocation(true);
+	LockMarker->SetUsingAbsoluteRotation(true);
+	LockMarker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	LockMarker->SetGenerateOverlapEvents(false);
+	LockMarker->SetCastShadow(false);
+	LockMarker->SetVisibility(false);
+
 	// The pose comes from the animation instance (no Animation Blueprint): it draws what the selector says.
 	GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
 	GetMesh()->SetAnimInstanceClass(UCenizaAnimInstance::StaticClass());
@@ -118,6 +131,17 @@ void ACenizaPlayerCharacter::BeginPlay()
 
 	LoadCharacterAssets();
 
+	// Health, the lock and the mark over the target: numbers from the data, blows from the arena.
+	CenizaBalance::LoadHealthTuning(HealthTuning);
+	Health.Reset(HealthTuning.Params);
+	if (!CenizaEnemyData::LoadLockParams(CenizaBalance::LoadBalanceTable(), LockParams))
+	{
+		UE_LOG(LogCenizaPlayer, Error, TEXT("The lock-on numbers could not be read from DT_Balance: the target lock stays off."));
+	}
+	CenizaBalance::LoadLockMarkerTuning(LockMarkerTuning);
+	LoadLockMarker();
+	StartTransform = GetActorTransform();
+
 	const double StartYaw = FMath::DegreesToRadians(GetActorRotation().Yaw);
 	Motion.Reset(StartYaw);
 	Rig = MakeCameraRig(StartYaw, Tuning.Camera);
@@ -129,6 +153,10 @@ void ACenizaPlayerCharacter::BeginPlay()
 		FeedbackSubsystem = Instance->GetSubsystem<UCenizaFeedbackSubsystem>();
 	}
 	CombatSubsystem = GetWorld()->GetSubsystem<UCenizaCombatSubsystem>();
+	BindToArena();
+	Events.Reserve(EventReserve);
+	SideEvents.Reserve(EventReserve);
+	LockCandidates.Reserve(EventReserve * 2);
 	if (SettingsSubsystem)
 	{
 		ApplySettings(SettingsSubsystem->GetSettings());
@@ -146,6 +174,7 @@ void ACenizaPlayerCharacter::BeginPlay()
 
 void ACenizaPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	UnbindFromArena();
 	if (SettingsSubsystem && SettingsHandle.IsValid())
 	{
 		SettingsSubsystem->OnSettingsChanged.Remove(SettingsHandle);
@@ -273,11 +302,27 @@ void ACenizaPlayerCharacter::Tick(float DeltaSeconds)
 		return;
 	}
 
+	// A blow that landed freezes the player (and the enemy it hit) for a moment: no steps while it lasts, in real time.
+	PlayerHitStop.Advance(DeltaSeconds);
+	if (PlayerHitStop.IsActive())
+	{
+		GetCharacterMovement()->Velocity.X = 0.0f;
+		GetCharacterMovement()->Velocity.Y = 0.0f;
+		ApplyAnimationFrame(1.0);
+		UpdateShake(DeltaSeconds);
+		UpdateLockMarker(DeltaSeconds);
+		return;
+	}
+
 	// The one place where the logic advances: whole 60 Hz steps, whatever the frame rate.
 	const FFixedStepResult Result = Stepper.Advance(DeltaSeconds);
 	for (int32 Step = 0; Step < Result.Steps; ++Step)
 	{
 		RunLogicStep();
+		if (PlayerHitStop.IsActive())
+		{
+			break;
+		}
 	}
 	if (Result.Steps > 0)
 	{
@@ -287,6 +332,7 @@ void ACenizaPlayerCharacter::Tick(float DeltaSeconds)
 	ApplyFacing(Result.Alpha);
 	ApplyAnimationFrame(Result.Alpha);
 	UpdateShake(DeltaSeconds);
+	UpdateLockMarker(DeltaSeconds);
 }
 
 void ACenizaPlayerCharacter::RunLogicStep()
@@ -298,18 +344,26 @@ void ACenizaPlayerCharacter::RunLogicStep()
 	Intent.bAttack = bAttackQueued;
 	bDodgeQueued = false;
 	bAttackQueued = false;
+	if (Health.IsDefeated())
+	{
+		// Down: nothing the player presses counts any more.
+		Intent = FPlayerIntent();
+	}
 
 	Events.Reset();
-	Motion.Step(Intent, Rig.Yaw, Tuning.Player, ++StepCounter, Events);
+	++StepCounter;
+	StepLock(Intent);
+	Motion.Step(Intent, Rig.Yaw, Tuning.Player, StepCounter, Events);
 	if (Motion.GetCombo().IsHitWindowOpen())
 	{
 		ResolveSwing();
 	}
+	StepHealth();
 	StepAnimation();
 
-	// The engine moves the capsule with this velocity (and slides it along walls and floors).
+	// The engine moves the capsule with this velocity (and slides it along walls and floors); a blow taken pushes on top of it.
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
-	const FVector2D Velocity = Motion.GetVelocity();
+	const FVector2D Velocity = Motion.GetVelocity() + Health.GetKnockbackVelocity(HealthTuning.Params);
 	Movement->Velocity.X = Velocity.X;
 	Movement->Velocity.Y = Velocity.Y;
 }
@@ -354,11 +408,17 @@ void ACenizaPlayerCharacter::ApplyFacing(double Alpha)
 void ACenizaPlayerCharacter::StepAnimation()
 {
 	const bool bGrounded = !GetCharacterMovement()->IsFalling();
-	// Nothing hurts the player yet (Hito 3): no hurt state and no effort from a hit taken.
-	AnimSelector.Step(MakeAnimInput(Motion, bGrounded, false, 0.0), AnimTuning.Anim);
+	// The hurt state lasts as long as its clip; the defeat holds the collapse (A_Fall).
+	const bool bDefeated = Health.IsDefeated();
+	const bool bHurt = !bDefeated && HurtTime < AnimTuning.Anim.ClipLength[static_cast<int32>(EAnimClip::Hurt)];
+	FAnimInput AnimInput = MakeAnimInput(Motion, bGrounded, bHurt, HurtTime);
+	AnimInput.bDefeated = bDefeated;
+	AnimInput.DefeatTime = Health.GetTimeSinceDefeat();
+	AnimSelector.Step(AnimInput, AnimTuning.Anim);
 
 	FFaceInput FaceInput;
 	FaceInput.bHitWindowOpen = Motion.GetCombo().IsHitWindowOpen();
+	FaceInput.bHurt = bHurt;
 	const int32 Expression = static_cast<int32>(Face.Step(FaceInput, AnimTuning.Face, FaceRng));
 	if (Expression != ShownExpression && FaceMaterial)
 	{

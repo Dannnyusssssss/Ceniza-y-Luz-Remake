@@ -13,7 +13,7 @@ class ACenizaDummy;
  * The character does not appear when the level loads: the screens come first and the character appears when the player
  * has chosen one (BeginSession), and goes away when the player leaves for the start screen (EndSession). A development
  * shortcut (-Character=Alba) starts the session at once. While a session runs, the practice dummy stands in front of the
- * character.
+ * character. In the combat arena map (L_Arena) the arena director runs the waves instead of the dummy.
  */
 UCLASS()
 class CENIZAYLUZ_API ACenizaGameMode : public AGameModeBase
@@ -35,7 +35,11 @@ public:
 
 	bool IsSessionActive() const { return bSessionActive; }
 
+	/** True in the combat arena level (L_Arena). */
+	bool IsArenaMap() const;
+
 private:
+	void StartArena(APawn& Hero);
 	void PlaceDummy(const APawn& Hero);
 	void RemoveDummy();
 

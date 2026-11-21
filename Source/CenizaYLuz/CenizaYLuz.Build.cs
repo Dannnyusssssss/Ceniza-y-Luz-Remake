@@ -9,5 +9,7 @@ public class CenizaYLuz : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "ApplicationCore", "CenizaLogic" });
 		// Slate: the screens (built in code) and the application focus events (the game pauses when the window loses the focus).
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
+		// Enemies: walking over the NavMesh; EngineSettings: the project's default map (official modules, no network).
+		PrivateDependencyModuleNames.AddRange(new string[] { "NavigationSystem", "EngineSettings" });
 	}
 }

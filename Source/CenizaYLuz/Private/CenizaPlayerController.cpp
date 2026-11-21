@@ -1,11 +1,14 @@
 #include "CenizaPlayerController.h"
 
 #include "Camera/CameraActor.h"
+#include "CenizaArenaSubsystem.h"
 #include "CenizaCharacterAssets.h"
 #include "CenizaDisplaySettings.h"
+#include "CenizaEnemyAssets.h"
 #include "CenizaGameMode.h"
 #include "CenizaInputSubsystem.h"
 #include "CenizaPlayerCharacter.h"
+#include "UI/CenizaHud.h"
 #include "UI/CenizaScreenHost.h"
 #include "CenizaSessionSubsystem.h"
 #include "CenizaSettingsSubsystem.h"
@@ -16,7 +19,9 @@
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameMapsSettings.h"
 #include "InputAction.h"
+#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 
 #if !UE_BUILD_SHIPPING
@@ -72,9 +77,27 @@ void ACenizaPlayerController::BeginPlay()
 			{
 				CenizaDisplay::ApplyAtStart(Settings->GetSettings());
 			}
-			const UCenizaSessionSubsystem* Session = Instance ? Instance->GetSubsystem<UCenizaSessionSubsystem>() : nullptr;
-			// A development shortcut (-Character=Alba) goes straight into the game.
-			Screens->Begin(Session && Session->WasCharacterForced());
+			UCenizaSessionSubsystem* Session = Instance ? Instance->GetSubsystem<UCenizaSessionSubsystem>() : nullptr;
+			// A development shortcut (-Character=Alba) and the arena entry of the menu go straight into the game; coming back from
+			// the arena the notice was already read, so the start screen comes first.
+			const ECenizaEntry Entry = Session ? Session->GetEntry() : ECenizaEntry::Menus;
+			if (Session)
+			{
+				Session->SetEntry(ECenizaEntry::Menus);
+			}
+			if (Entry == ECenizaEntry::StartScreen)
+			{
+				Screens->BeginAtStart();
+			}
+			else
+			{
+				Screens->Begin((Session && Session->WasCharacterForced()) || Entry == ECenizaEntry::Arena);
+			}
+			Hud = MakeShared<FCenizaHud>(*this);
+			if (!Hud->Install())
+			{
+				Hud.Reset();
+			}
 		}
 		else
 		{
@@ -94,6 +117,7 @@ void ACenizaPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 #if !UE_BUILD_SHIPPING
 	DebugOverlay.Reset();
 #endif
+	Hud.Reset();
 	if (Screens.IsValid())
 	{
 		Screens->Remove();
@@ -113,6 +137,7 @@ void ACenizaPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void ACenizaPlayerController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
+	WatchHero(InPawn);
 	// Automatic camera selection is off, so the view goes to the pawn explicitly (a cut, no blend).
 	SetViewTarget(InPawn);
 }
@@ -236,13 +261,76 @@ void ACenizaPlayerController::StartSession(FName CharacterId)
 	}
 }
 
+void ACenizaPlayerController::WatchHero(APawn* InPawn)
+{
+	if (ACenizaPlayerCharacter* Hero = Cast<ACenizaPlayerCharacter>(InPawn))
+	{
+		Hero->OnDeathScreenDue.RemoveAll(this);
+		Hero->OnDeathScreenDue.AddUObject(this, &ACenizaPlayerController::ShowDeathScreen);
+	}
+}
+
+void ACenizaPlayerController::ShowDeathScreen()
+{
+	if (Screens.IsValid() && IsGameplayActive())
+	{
+		if (ACenizaPlayerCharacter* Hero = Cast<ACenizaPlayerCharacter>(GetPawn()))
+		{
+			Hero->ClearHeldInput();
+		}
+		Screens->ShowDeath();
+	}
+}
+
+void ACenizaPlayerController::RetryAfterDeath()
+{
+	if (Screens.IsValid())
+	{
+		Screens->HideDeath();
+	}
+	if (ACenizaPlayerCharacter* Hero = Cast<ACenizaPlayerCharacter>(GetPawn()))
+	{
+		Hero->Revive();
+	}
+	if (UCenizaArenaSubsystem* Arena = GetWorld()->GetSubsystem<UCenizaArenaSubsystem>())
+	{
+		Arena->RetryWave();
+	}
+}
+
+void ACenizaPlayerController::StartArenaSession(FName CharacterId)
+{
+	UGameInstance* Instance = GetGameInstance();
+	if (UCenizaSessionSubsystem* Session = Instance ? Instance->GetSubsystem<UCenizaSessionSubsystem>() : nullptr)
+	{
+		Session->SetCharacterId(CharacterId);
+		Session->SetEntry(ECenizaEntry::Arena);
+	}
+	UE_LOG(LogCenizaPause, Log, TEXT("Opening the practice arena with %s."), *CharacterId.ToString());
+	UGameplayStatics::OpenLevel(this, FName(CenizaEnemyAssets::ArenaMapPath));
+}
+
 void ACenizaPlayerController::ReturnToStart()
 {
 	PauseState.Resume();
 	SetPause(false);
+	bool bLeftArena = false;
 	if (ACenizaGameMode* Mode = GetWorld()->GetAuthGameMode<ACenizaGameMode>())
 	{
+		bLeftArena = Mode->IsArenaMap();
 		Mode->EndSession(this);
+	}
+	if (bLeftArena)
+	{
+		// The arena is its own level: leaving it opens the adventure's level at the start screen.
+		UGameInstance* Instance = GetGameInstance();
+		if (UCenizaSessionSubsystem* Session = Instance ? Instance->GetSubsystem<UCenizaSessionSubsystem>() : nullptr)
+		{
+			Session->SetEntry(ECenizaEntry::StartScreen);
+		}
+		UE_LOG(LogCenizaPause, Log, TEXT("Leaving the arena for the start screen."));
+		UGameplayStatics::OpenLevel(this, FName(*UGameMapsSettings::GetGameDefaultMap()));
+		return;
 	}
 	if (Screens.IsValid())
 	{

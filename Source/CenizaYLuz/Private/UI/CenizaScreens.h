@@ -25,6 +25,10 @@ struct FCenizaScreenActions
 {
 	TFunction<void()> NoticeAccepted;
 	TFunction<void()> StartPressed;
+	/** The practice arena entry of the start screen: next comes the choice of character. */
+	TFunction<void()> ArenaPressed;
+	/** The death screen's retry. */
+	TFunction<void()> RetryPressed;
 	TFunction<void()> OpenSettings;
 	/** Asks for confirmation first. */
 	TFunction<void()> QuitRequested;
@@ -51,6 +55,9 @@ namespace CenizaScreens
 
 	/** bByFocusLoss: the window lost the focus, so the pause explains it. */
 	TSharedRef<SCenizaScreen> MakePause(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions, bool bByFocusLoss);
+
+	/** The defeat: the text says what happens next (bArena: the wave starts over) and Retry has the focus. */
+	TSharedRef<SCenizaScreen> MakeDeath(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions, bool bArena);
 
 	/** A yes/no dialog. "No" has the focus and is also what Back does. */
 	TSharedRef<SCenizaScreen> MakeConfirm(

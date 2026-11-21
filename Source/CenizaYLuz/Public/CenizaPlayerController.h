@@ -7,6 +7,7 @@
 
 #include "CenizaPlayerController.generated.h"
 
+class FCenizaHud;
 class FCenizaScreenHost;
 #if !UE_BUILD_SHIPPING
 class FCenizaDebugOverlay;
@@ -49,6 +50,15 @@ public:
 	/** The player chose a character: the game starts with it (the character appears in the level). */
 	void StartSession(FName CharacterId);
 
+	/** The player chose the practice arena and a character: the arena level opens and the game starts in it at once. */
+	void StartArenaSession(FName CharacterId);
+
+	/** The death screen's "Retry": full health, the current wave starts over. */
+	void RetryAfterDeath();
+
+	/** True while the game runs behind no menu (the HUD shows only then). */
+	bool IsGameplayActive() const;
+
 	/** From the pause menu to the start screen: the game is left and the character goes away. */
 	void ReturnToStart();
 
@@ -70,11 +80,13 @@ private:
 	void OnPauseKey();
 	void OnApplicationActivationChanged(bool bIsActive);
 	void ApplyPauseState();
-	bool IsGameplayActive() const;
+	void ShowDeathScreen();
+	void WatchHero(APawn* Hero);
 
 	Ceniza::FPauseState PauseState;
 	FDelegateHandle ActivationHandle;
 	TSharedPtr<FCenizaScreenHost> Screens;
+	TSharedPtr<FCenizaHud> Hud;
 #if !UE_BUILD_SHIPPING
 	TSharedPtr<FCenizaDebugOverlay> DebugOverlay;
 #endif

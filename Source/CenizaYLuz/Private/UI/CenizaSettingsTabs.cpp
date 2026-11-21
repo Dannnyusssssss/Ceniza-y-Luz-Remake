@@ -158,6 +158,11 @@ void SCenizaSettingsScreen::BuildAccessibilityTab()
 		Context.T("Settings.ReduceMotion"), Draft.bReduceMotion, [this](bool bValue) { Draft.bReduceMotion = bValue; },
 		TEXT("Settings.Help.ReduceMotion")));
 
+	TArray<FText> Damage = {Context.T("Settings.DamageTaken.Normal"), Context.T("Settings.DamageTaken.Reduced")};
+	AddRow(MakeChoice(
+		Context.T("Settings.DamageTaken"), MoveTemp(Damage), static_cast<int32>(Draft.DamageTaken),
+		[this](int32 Index) { Draft.DamageTaken = static_cast<EDamageTaken>(Index); }, false, TEXT("Settings.Help.DamageTaken")));
+
 	TArray<FText> Sizes = {
 		Context.T("Settings.TextSize.Normal"), Context.T("Settings.TextSize.Large"), Context.T("Settings.TextSize.XLarge")};
 	AddRow(MakeChoice(

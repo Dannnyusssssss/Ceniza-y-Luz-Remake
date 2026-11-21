@@ -160,13 +160,17 @@ namespace CenizaScreens
 								SHorizontalBox::Slot()
 									.AutoWidth()
 									.VAlign(VAlign_Top)
-									.Padding(0.0f, 0.0f, 48.0f, 0.0f)[SNew(SBox).WidthOverride(
-										MenuButtonWidth)[SNew(SVerticalBox) +
-														 SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[Start] +
-														 SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-															 ScreensGap)[MakeButton(Context.T("Menu.Settings"), Actions.OpenSettings)] +
-														 SVerticalBox::Slot()
-															 .AutoHeight()[MakeButton(Context.T("Menu.Quit"), Actions.QuitRequested)]]] +
+									.Padding(0.0f, 0.0f, 48.0f, 0.0f)[SNew(SBox).WidthOverride(MenuButtonWidth)
+											[SNew(SVerticalBox) +
+												SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[Start] +
+												SVerticalBox::Slot().AutoHeight().Padding(
+													0.0f, 0.0f, 0.0f, 6.0f)[MakeButton(Context.T("Menu.Arena"), Actions.ArenaPressed)] +
+												SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[MakeText(
+													Context.T("Menu.Arena.Hint"), CenizaUi::SmallSize, false, CenizaUi::TextDimColor)] +
+												SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
+													ScreensGap)[MakeButton(Context.T("Menu.Settings"), Actions.OpenSettings)] +
+												SVerticalBox::Slot()
+													.AutoHeight()[MakeButton(Context.T("Menu.Quit"), Actions.QuitRequested)]]] +
 								SHorizontalBox::Slot().AutoWidth()[MakeControlsPanel(Context, Context.T("Menu.ControlsTitle"))]]];
 		Screen->SetDefaultFocus(Start);
 		return Screen;
@@ -270,6 +274,25 @@ namespace CenizaScreens
 															 Context.T("Pause.ToStart"), Actions.ToStartRequested)]]] +
 								SHorizontalBox::Slot().AutoWidth()[MakeControlsPanel(Context, Context.T("Pause.Controls"))]]];
 		Screen->SetDefaultFocus(Resume);
+		return Screen;
+	}
+
+	TSharedRef<SCenizaScreen> MakeDeath(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions, bool bArena)
+	{
+		TSharedRef<SCenizaButton> Retry = MakeButton(Context.T("Death.Retry"), Actions.RetryPressed);
+		TSharedRef<SCenizaScreen> Screen =
+			SNew(SCenizaScreen)
+				.MaxWidth(1200.0f)
+					[SNew(SVerticalBox) +
+						SVerticalBox::Slot().AutoHeight().Padding(
+							0.0f, 0.0f, 0.0f, 8.0f)[MakeText(Context.T("Death.Title"), CenizaUi::TitleSize, true)] +
+						SVerticalBox::Slot().AutoHeight().Padding(
+							0.0f, 0.0f, 0.0f, ScreensGap * 2)[MakeText(Context.T(bArena ? TEXT("Death.ArenaText") : TEXT("Death.Text")),
+							CenizaUi::HeadingSize, false, CenizaUi::TextDimColor)] +
+						SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[SNew(SBox).WidthOverride(MenuButtonWidth)
+								[SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[Retry] +
+									SVerticalBox::Slot().AutoHeight()[MakeButton(Context.T("Death.ToStart"), Actions.ToStartRequested)]]]];
+		Screen->SetDefaultFocus(Retry);
 		return Screen;
 	}
 
