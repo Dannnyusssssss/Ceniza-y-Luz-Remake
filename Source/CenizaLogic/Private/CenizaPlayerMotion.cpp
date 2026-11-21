@@ -7,7 +7,7 @@ namespace Ceniza
 	namespace
 	{
 		/** Tolerance when comparing times built by adding many 1/60 s steps. */
-		constexpr double TimeEpsilon = 1e-9;
+		constexpr double PlayerMotionTimeEpsilon = 1e-9;
 	} // namespace
 
 	void FPlayerMotion::Reset(double InYaw)
@@ -86,7 +86,7 @@ namespace Ceniza
 		if (bDodgeBuffered)
 		{
 			DodgeBufferAge += Dt;
-			if (DodgeBufferAge > Params.DodgeInputBuffer + TimeEpsilon)
+			if (DodgeBufferAge > Params.DodgeInputBuffer + PlayerMotionTimeEpsilon)
 			{
 				bDodgeBuffered = false;
 			}

@@ -5,7 +5,7 @@ namespace Ceniza
 	namespace
 	{
 		/** Tolerance when comparing times built by adding many 1/60 s steps. */
-		constexpr double TimeEpsilon = 1e-9;
+		constexpr double ComboTimeEpsilon = 1e-9;
 	} // namespace
 
 	void FCombo::Reset()
@@ -26,14 +26,14 @@ namespace Ceniza
 
 	bool FCombo::HasFreshPress(const FComboParams& Params) const
 	{
-		return bHasPress && Clock - PressedAt <= Params.InputBuffer + TimeEpsilon;
+		return bHasPress && Clock - PressedAt <= Params.InputBuffer + ComboTimeEpsilon;
 	}
 
 	bool FCombo::PressChainsFrom(const FComboParams& Params) const
 	{
 		// A press counts from InputBuffer before the window opens until the swing ends.
 		const double WindowStart = StepStartClock + GetStepParams(Params).ChainFrom - Params.InputBuffer;
-		return bHasPress && PressedAt >= WindowStart - TimeEpsilon;
+		return bHasPress && PressedAt >= WindowStart - ComboTimeEpsilon;
 	}
 
 	void FCombo::StartStep(int32 Index, double Carry, const FComboParams& Params, int64 Step, TArray<FLogicEvent>& Events)
@@ -79,7 +79,7 @@ namespace Ceniza
 			{
 				Time += Dt;
 				const double Duration = GetStepParams(Params).Duration;
-				if (Time >= Duration - TimeEpsilon)
+				if (Time >= Duration - ComboTimeEpsilon)
 				{
 					const double Carry = Time - Duration;
 					if (StepIndex + 1 < ComboStepCount && PressChainsFrom(Params) && bCanAct)
@@ -106,7 +106,7 @@ namespace Ceniza
 			{
 				Time += Dt;
 			}
-			if (Time >= Params.Recovery - TimeEpsilon)
+			if (Time >= Params.Recovery - ComboTimeEpsilon)
 			{
 				const double Carry = Time - Params.Recovery;
 				Phase = EComboPhase::Idle;

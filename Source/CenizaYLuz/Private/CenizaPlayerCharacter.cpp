@@ -2,6 +2,7 @@
 
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
+#include "CenizaAnimInstance.h"
 #include "CenizaCharacterAssets.h"
 #include "CenizaCombatSubsystem.h"
 #include "CenizaFeedbackSubsystem.h"
@@ -10,11 +11,14 @@
 #include "CenizaSettingsSubsystem.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCenizaPlayer, Log, All);
 
@@ -22,16 +26,12 @@ using namespace Ceniza;
 
 namespace
 {
-	/** Index of each locomotion state in the clip array. */
-	int32 ClipIndex(ELocomotion Locomotion)
-	{
-		return static_cast<int32>(Locomotion);
-	}
-
-	/** Idle, Walk, Run, Dodge, Attack1, Attack2, Attack3. */
-	constexpr int32 LocomotionCount = 7;
 	/** Events the logic can report in one step; reserved up front so the hot path never allocates. */
 	constexpr int32 EventReserve = 8;
+	/** Custom stencil value that marks characters: the post-process contour skips them (their own hull draws the outline). */
+	constexpr int32 CharacterStencilValue = 1;
+	/** Scalar parameter of the face material that picks the expression (0 neutral, 1 blink, 2 effort). */
+	constexpr const TCHAR* ExpressionParameterName = TEXT("Expression");
 } // namespace
 
 ACenizaPlayerCharacter::ACenizaPlayerCharacter()
@@ -71,16 +71,23 @@ ACenizaPlayerCharacter::ACenizaPlayerCharacter()
 	Camera->SetupAttachment(CameraArm, USpringArmComponent::SocketName);
 	Camera->bUsePawnControlRotation = false;
 
-	FaceMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Face"));
-	FaceMesh->SetupAttachment(GetMesh());
-	FaceMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BladeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Blade"));
+	// It attaches to the bone once the mesh is set (LoadBlade); until then it hangs from the mesh component.
+	BladeMesh->SetupAttachment(GetMesh());
+	BladeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BladeMesh->SetGenerateOverlapEvents(false);
+	BladeMesh->SetRenderCustomDepth(true);
+	BladeMesh->SetCustomDepthStencilValue(CharacterStencilValue);
 
-	GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	// The pose comes from the animation instance (no Animation Blueprint): it draws what the selector says.
+	GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+	GetMesh()->SetAnimInstanceClass(UCenizaAnimInstance::StaticClass());
 	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-	GetMesh()->SetRelativeRotation(FRotator(0.0f, CenizaInputTuning::ProvisionalMeshYawDegrees, 0.0f));
+	GetMesh()->SetRelativeRotation(FRotator(0.0f, CenizaInputTuning::CharacterMeshYawDegrees, 0.0f));
+	GetMesh()->SetRenderCustomDepth(true);
+	GetMesh()->SetCustomDepthStencilValue(CharacterStencilValue);
 
 	Events.Reserve(EventReserve);
-	Clips.SetNum(LocomotionCount);
 }
 
 void ACenizaPlayerCharacter::BeginPlay()
@@ -92,6 +99,12 @@ void ACenizaPlayerCharacter::BeginPlay()
 		UE_LOG(LogCenizaPlayer, Error, TEXT("The player's numbers could not be read from DT_Balance: the character stays still."));
 		SetActorTickEnabled(false);
 		return;
+	}
+
+	if (!CenizaBalance::LoadAnimTuning(AnimTuning))
+	{
+		// Without the numbers the animation still plays, with cuts instead of fades and the face without blinks.
+		UE_LOG(LogCenizaPlayer, Error, TEXT("The animation numbers could not be read from DT_Balance: no fades, no blinks."));
 	}
 
 	// Resize around the feet: the character does not sink into the ground or hang above it.
@@ -122,7 +135,12 @@ void ACenizaPlayerCharacter::BeginPlay()
 		SettingsHandle = SettingsSubsystem->OnSettingsChanged.AddUObject(this, &ACenizaPlayerCharacter::OnSettingsChanged);
 	}
 	ApplyCameraRig();
-	SetLocomotion(ELocomotion::Idle, false);
+	// The animation reads what the logic did this frame: the actor ticks first.
+	GetMesh()->AddTickPrerequisiteActor(this);
+	AnimSelector.Reset();
+	Face.Reset();
+	StepAnimation();
+	ApplyAnimationFrame(1.0);
 	bReady = true;
 }
 
@@ -150,33 +168,82 @@ void ACenizaPlayerCharacter::LoadCharacterAssets()
 	const FCenizaCharacterAssetPaths Paths = CenizaCharacterAssets::MakePaths(Id);
 
 	USkeletalMesh* Body = LoadObject<USkeletalMesh>(nullptr, *Paths.Body);
-	USkeletalMesh* Face = LoadObject<USkeletalMesh>(nullptr, *Paths.Face);
 	if (!Body)
 	{
-		UE_LOG(LogCenizaPlayer, Error, TEXT("Character %s: body mesh not found (%s)."), *Id.ToString(), *Paths.Body);
+		UE_LOG(LogCenizaPlayer, Error, TEXT("Character %s: mesh not found (%s)."), *Id.ToString(), *Paths.Body);
 		return;
 	}
 	GetMesh()->SetSkeletalMesh(Body);
-	if (Face)
+	// The twins differ in height: the data scales the mesh around the feet (the capsule is the same).
+	GetMesh()->SetRelativeScale3D(FVector(CenizaCharacterAssets::LoadHeightScale(Id)));
+
+	// The face has a material of its own, so its expression changes without touching the body's.
+	const int32 FaceSlot = GetMesh()->GetMaterialIndex(FName(CenizaCharacterAssets::FaceSlotName));
+	if (FaceSlot != INDEX_NONE)
 	{
-		FaceMesh->SetSkeletalMesh(Face);
-		FaceMesh->SetLeaderPoseComponent(GetMesh());
+		FaceMaterial = GetMesh()->CreateAndSetMaterialInstanceDynamic(FaceSlot);
 	}
-	else
+	if (!FaceMaterial)
 	{
-		UE_LOG(LogCenizaPlayer, Warning, TEXT("Character %s: face mesh not found (%s)."), *Id.ToString(), *Paths.Face);
+		UE_LOG(LogCenizaPlayer, Warning, TEXT("Character %s: no material in the slot %s: the face stays neutral."), *Id.ToString(),
+			CenizaCharacterAssets::FaceSlotName);
 	}
 
-	const FString* const ClipPaths[LocomotionCount] = {
-		&Paths.Idle, &Paths.Walk, &Paths.Run, &Paths.Dodge, &Paths.Attack1, &Paths.Attack2, &Paths.Attack3};
-	for (int32 Index = 0; Index < LocomotionCount; ++Index)
+	LoadBlade(Paths, Id);
+	LoadClips();
+}
+
+void ACenizaPlayerCharacter::LoadBlade(const FCenizaCharacterAssetPaths& Paths, FName Id)
+{
+	UStaticMesh* Blade = LoadObject<UStaticMesh>(nullptr, *Paths.Blade);
+	if (!Blade)
 	{
-		Clips[Index] = LoadObject<UAnimSequence>(nullptr, **ClipPaths[Index]);
-		if (!Clips[Index])
-		{
-			UE_LOG(LogCenizaPlayer, Warning, TEXT("Character %s: animation not found (%s)."), *Id.ToString(), **ClipPaths[Index]);
-		}
+		UE_LOG(LogCenizaPlayer, Warning, TEXT("Character %s: the Blade's mesh was not found (%s)."), *Id.ToString(), *Paths.Blade);
+		return;
 	}
+	BladeMesh->SetStaticMesh(Blade);
+	// The Blade's colours are the character's: their own materials in the two slots.
+	UMaterialInterface* const BladeMaterial = LoadObject<UMaterialInterface>(nullptr, *Paths.BladeMaterial);
+	UMaterialInterface* const HiltMaterial = LoadObject<UMaterialInterface>(nullptr, *Paths.HiltMaterial);
+	if (BladeMaterial)
+	{
+		BladeMesh->SetMaterialByName(FName(CenizaCharacterAssets::BladeSlotName), BladeMaterial);
+	}
+	if (HiltMaterial)
+	{
+		BladeMesh->SetMaterialByName(FName(CenizaCharacterAssets::HiltSlotName), HiltMaterial);
+	}
+	if (!BladeMaterial || !HiltMaterial)
+	{
+		UE_LOG(LogCenizaPlayer, Warning, TEXT("Character %s: Blade materials missing (%s, %s)."), *Id.ToString(), *Paths.BladeMaterial,
+			*Paths.HiltMaterial);
+	}
+	// On the socket of the right hand with no offset (the socket's own transform places it), scaled with the mesh.
+	BladeMesh->AttachToComponent(
+		GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, FName(CenizaCharacterAssets::BladeBoneName));
+}
+
+void ACenizaPlayerCharacter::LoadClips()
+{
+	TArray<UAnimSequence*> Clips;
+	for (int32 Index = 0; Index < AnimClipCount; ++Index)
+	{
+		const FString Path = CenizaCharacterAssets::ClipPath(static_cast<EAnimClip>(Index));
+		UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path);
+		if (!Clip)
+		{
+			UE_LOG(LogCenizaPlayer, Warning, TEXT("Animation not found (%s): that clip is skipped."), *Path);
+		}
+		Clips.Add(Clip);
+	}
+	AnimInstance = Cast<UCenizaAnimInstance>(GetMesh()->GetAnimInstance());
+	if (!AnimInstance)
+	{
+		UE_LOG(LogCenizaPlayer, Error, TEXT("The mesh has no animation instance: the character stays in its reference pose."));
+		return;
+	}
+	AnimInstance->SetClips(Clips);
+	AnimInstance->ReadClipLengths(AnimTuning.Anim);
 }
 
 void ACenizaPlayerCharacter::ApplySettings(const FSettings& Settings)
@@ -215,9 +282,10 @@ void ACenizaPlayerCharacter::Tick(float DeltaSeconds)
 	if (Result.Steps > 0)
 	{
 		UpdateCameraDistance(Result.Steps * FixedStepSeconds);
-		SetLocomotion(Motion.GetLocomotion(Tuning.Player), Motion.GetCombo().GetSwingId() != AnimatedSwing);
+		CurrentLocomotion = Motion.GetLocomotion(Tuning.Player);
 	}
 	ApplyFacing(Result.Alpha);
+	ApplyAnimationFrame(Result.Alpha);
 	UpdateShake(DeltaSeconds);
 }
 
@@ -237,6 +305,7 @@ void ACenizaPlayerCharacter::RunLogicStep()
 	{
 		ResolveSwing();
 	}
+	StepAnimation();
 
 	// The engine moves the capsule with this velocity (and slides it along walls and floors).
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
@@ -282,37 +351,28 @@ void ACenizaPlayerCharacter::ApplyFacing(double Alpha)
 	}
 }
 
-void ACenizaPlayerCharacter::SetLocomotion(ELocomotion Locomotion, bool bRestart)
+void ACenizaPlayerCharacter::StepAnimation()
 {
-	const bool bAttack = Locomotion >= ELocomotion::Attack1;
-	if (bAnimationStarted && Locomotion == CurrentLocomotion && !(bAttack && bRestart))
-	{
-		return;
-	}
-	UAnimSequence* Clip = Clips[ClipIndex(Locomotion)];
-	if (!Clip)
-	{
-		return;
-	}
-	CurrentLocomotion = Locomotion;
-	bAnimationStarted = true;
-	if (bAttack)
-	{
-		AnimatedSwing = Motion.GetCombo().GetSwingId();
-	}
+	const bool bGrounded = !GetCharacterMovement()->IsFalling();
+	// Nothing hurts the player yet (Hito 3): no hurt state and no effort from a hit taken.
+	AnimSelector.Step(MakeAnimInput(Motion, bGrounded, false, 0.0), AnimTuning.Anim);
 
-	// Rolls and swings play once, as long as the logic says (whatever the clip's own length); the rest loop.
-	double Duration = 0.0;
-	if (Locomotion == ELocomotion::Dodge)
+	FFaceInput FaceInput;
+	FaceInput.bHitWindowOpen = Motion.GetCombo().IsHitWindowOpen();
+	const int32 Expression = static_cast<int32>(Face.Step(FaceInput, AnimTuning.Face, FaceRng));
+	if (Expression != ShownExpression && FaceMaterial)
 	{
-		Duration = Tuning.Player.Dodge.Duration;
+		ShownExpression = Expression;
+		FaceMaterial->SetScalarParameterValue(ExpressionParameterName, static_cast<float>(Expression));
 	}
-	else if (bAttack)
+}
+
+void ACenizaPlayerCharacter::ApplyAnimationFrame(double Alpha)
+{
+	if (AnimInstance)
 	{
-		Duration = Tuning.Player.Combo.Steps[static_cast<int32>(Locomotion) - static_cast<int32>(ELocomotion::Attack1)].Duration;
+		AnimInstance->SetFrame(AnimSelector.GetPose(), Alpha);
 	}
-	GetMesh()->PlayAnimation(Clip, Duration <= 0.0);
-	GetMesh()->SetPlayRate(Duration > 0.0 ? static_cast<float>(Clip->GetPlayLength() / Duration) : 1.0f);
 }
 
 void ACenizaPlayerCharacter::ClearHeldInput()

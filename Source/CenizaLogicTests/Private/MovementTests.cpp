@@ -9,7 +9,7 @@ using namespace Ceniza;
 
 namespace
 {
-	constexpr double Tolerance = 1e-6;
+	constexpr double MovementTolerance = 1e-6;
 
 	void RunSteps(FMovementState& State, const FMovementIntent& Intent, double CameraYaw, int32 Steps)
 	{
@@ -33,26 +33,26 @@ bool FMovementCameraRelativeTest::RunTest(const FString& Parameters)
 {
 	// Camera looking along +X: forward is +X, right is +Y.
 	const FVector2D Forward = CameraRelativeDirection(FVector2D(0.0, 1.0), 0.0);
-	TestTrue(TEXT("Forward with the camera at yaw 0 is +X"), Forward.Equals(FVector2D(1.0, 0.0), Tolerance));
+	TestTrue(TEXT("Forward with the camera at yaw 0 is +X"), Forward.Equals(FVector2D(1.0, 0.0), MovementTolerance));
 	const FVector2D Right = CameraRelativeDirection(FVector2D(1.0, 0.0), 0.0);
-	TestTrue(TEXT("Right with the camera at yaw 0 is +Y"), Right.Equals(FVector2D(0.0, 1.0), Tolerance));
+	TestTrue(TEXT("Right with the camera at yaw 0 is +Y"), Right.Equals(FVector2D(0.0, 1.0), MovementTolerance));
 
 	// Camera turned a quarter turn: the same input goes another way.
 	const FVector2D Turned = CameraRelativeDirection(FVector2D(0.0, 1.0), UE_DOUBLE_HALF_PI);
-	TestTrue(TEXT("Forward with the camera at yaw 90 degrees is +Y"), Turned.Equals(FVector2D(0.0, 1.0), Tolerance));
+	TestTrue(TEXT("Forward with the camera at yaw 90 degrees is +Y"), Turned.Equals(FVector2D(0.0, 1.0), MovementTolerance));
 	const FVector2D TurnedRight = CameraRelativeDirection(FVector2D(1.0, 0.0), UE_DOUBLE_HALF_PI);
-	TestTrue(TEXT("Right with the camera at yaw 90 degrees is -X"), TurnedRight.Equals(FVector2D(-1.0, 0.0), Tolerance));
+	TestTrue(TEXT("Right with the camera at yaw 90 degrees is -X"), TurnedRight.Equals(FVector2D(-1.0, 0.0), MovementTolerance));
 	const FVector2D Back = CameraRelativeDirection(FVector2D(0.0, -1.0), 0.0);
-	TestTrue(TEXT("Back is -X"), Back.Equals(FVector2D(-1.0, 0.0), Tolerance));
+	TestTrue(TEXT("Back is -X"), Back.Equals(FVector2D(-1.0, 0.0), MovementTolerance));
 
 	// A diagonal (two keys) is no faster than one key.
 	const FVector2D Diagonal = CameraRelativeDirection(FVector2D(1.0, 1.0), 0.3);
-	TestEqual(TEXT("Diagonal has length 1"), Diagonal.Size(), 1.0, Tolerance);
+	TestEqual(TEXT("Diagonal has length 1"), Diagonal.Size(), 1.0, MovementTolerance);
 	// A half-tilted stick is half as long.
 	const FVector2D Half = CameraRelativeDirection(FVector2D(0.0, 0.5), 1.2);
-	TestEqual(TEXT("Half tilt has length 0.5"), Half.Size(), 0.5, Tolerance);
+	TestEqual(TEXT("Half tilt has length 0.5"), Half.Size(), 0.5, MovementTolerance);
 	// An over-tilted vector (a stick corner) is clamped.
-	TestEqual(TEXT("Tilt above 1 is clamped"), CameraRelativeDirection(FVector2D(5.0, 0.0), 0.0).Size(), 1.0, Tolerance);
+	TestEqual(TEXT("Tilt above 1 is clamped"), CameraRelativeDirection(FVector2D(5.0, 0.0), 0.0).Size(), 1.0, MovementTolerance);
 
 	// Nothing or rubbish gives no direction.
 	TestTrue(TEXT("No input"), CameraRelativeDirection(FVector2D::ZeroVector, 0.7).IsZero());
@@ -71,38 +71,38 @@ bool FMovementSpeedsTest::RunTest(const FString& Parameters)
 	FMovementState Run;
 	RunSteps(Run, Forward(), 0.0, 7);
 	TestTrue(TEXT("Still accelerating after 7 steps"), Run.Velocity.Size() < Params.RunSpeed - 1.0);
-	TestTrue(TEXT("Moving along the camera"), Run.Velocity.X > 0.0 && FMath::IsNearlyZero(Run.Velocity.Y, Tolerance));
+	TestTrue(TEXT("Moving along the camera"), Run.Velocity.X > 0.0 && FMath::IsNearlyZero(Run.Velocity.Y, MovementTolerance));
 	RunSteps(Run, Forward(), 0.0, 2);
-	TestEqual(TEXT("Run speed reached"), Run.Velocity.Size(), Params.RunSpeed, Tolerance);
+	TestEqual(TEXT("Run speed reached"), Run.Velocity.Size(), Params.RunSpeed, MovementTolerance);
 	RunSteps(Run, Forward(), 0.0, 60);
-	TestEqual(TEXT("Run speed holds"), Run.Velocity.Size(), Params.RunSpeed, Tolerance);
+	TestEqual(TEXT("Run speed holds"), Run.Velocity.Size(), Params.RunSpeed, MovementTolerance);
 
 	// Walking is slower.
 	FMovementState Walk;
 	FMovementIntent WalkIntent = Forward();
 	WalkIntent.bWalk = true;
 	RunSteps(Walk, WalkIntent, 0.0, 60);
-	TestEqual(TEXT("Walk speed reached"), Walk.Velocity.Size(), Params.WalkSpeed, Tolerance);
+	TestEqual(TEXT("Walk speed reached"), Walk.Velocity.Size(), Params.WalkSpeed, MovementTolerance);
 
 	// Releasing shift while moving speeds up to the run speed; pressing it slows down to the walk speed.
 	RunSteps(Walk, Forward(), 0.0, 60);
-	TestEqual(TEXT("Back to running"), Walk.Velocity.Size(), Params.RunSpeed, Tolerance);
+	TestEqual(TEXT("Back to running"), Walk.Velocity.Size(), Params.RunSpeed, MovementTolerance);
 	RunSteps(Walk, WalkIntent, 0.0, 60);
-	TestEqual(TEXT("Back to walking"), Walk.Velocity.Size(), Params.WalkSpeed, Tolerance);
+	TestEqual(TEXT("Back to walking"), Walk.Velocity.Size(), Params.WalkSpeed, MovementTolerance);
 
 	// A half-tilted stick gives half the speed.
 	FMovementState Half;
 	FMovementIntent HalfIntent;
 	HalfIntent.Move = FVector2D(0.0, 0.5);
 	RunSteps(Half, HalfIntent, 0.0, 60);
-	TestEqual(TEXT("Half tilt: half the run speed"), Half.Velocity.Size(), Params.RunSpeed * 0.5, Tolerance);
+	TestEqual(TEXT("Half tilt: half the run speed"), Half.Velocity.Size(), Params.RunSpeed * 0.5, MovementTolerance);
 
 	// The speed factor scales the top speed (combat slows the character down).
 	FMovementState Slow;
 	FMovementIntent SlowIntent = Forward();
 	SlowIntent.SpeedFactor = 0.25;
 	RunSteps(Slow, SlowIntent, 0.0, 60);
-	TestEqual(TEXT("Speed factor"), Slow.Velocity.Size(), Params.RunSpeed * 0.25, Tolerance);
+	TestEqual(TEXT("Speed factor"), Slow.Velocity.Size(), Params.RunSpeed * 0.25, MovementTolerance);
 	return true;
 }
 
@@ -118,7 +118,7 @@ bool FMovementBrakingTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Still sliding after 5 steps"), State.Velocity.Size() > 1.0);
 	RunSteps(State, FMovementIntent(), 0.0, 2);
 	TestTrue(TEXT("Stopped"), State.Velocity.IsZero());
-	TestEqual(TEXT("Facing kept"), State.Yaw, Yaw, Tolerance);
+	TestEqual(TEXT("Facing kept"), State.Yaw, Yaw, MovementTolerance);
 
 	// The velocity never goes past zero (no backwards drift).
 	RunSteps(State, FMovementIntent(), 0.0, 30);
@@ -137,9 +137,9 @@ bool FMovementTurnTest::RunTest(const FString& Parameters)
 	FMovementIntent Right;
 	Right.Move = FVector2D(1.0, 0.0);
 	RunSteps(State, Right, 0.0, 1);
-	TestEqual(TEXT("One step turns the turn rate at most"), State.Yaw, PerStep, Tolerance);
+	TestEqual(TEXT("One step turns the turn rate at most"), State.Yaw, PerStep, MovementTolerance);
 	RunSteps(State, Right, 0.0, 10);
-	TestEqual(TEXT("Ends facing the movement"), State.Yaw, UE_DOUBLE_HALF_PI, Tolerance);
+	TestEqual(TEXT("Ends facing the movement"), State.Yaw, UE_DOUBLE_HALF_PI, MovementTolerance);
 
 	// The short way across the +-180 degree seam.
 	FMovementState Seam;
@@ -155,7 +155,7 @@ bool FMovementTurnTest::RunTest(const FString& Parameters)
 	FMovementIntent NoTurn = Right;
 	NoTurn.bCanTurn = false;
 	RunSteps(Fixed, NoTurn, 0.0, 30);
-	TestEqual(TEXT("Facing kept"), Fixed.Yaw, 0.0, Tolerance);
+	TestEqual(TEXT("Facing kept"), Fixed.Yaw, 0.0, MovementTolerance);
 	TestTrue(TEXT("Still moves"), Fixed.Velocity.Size() > 0.0);
 	return true;
 }
@@ -176,8 +176,8 @@ bool FMovementRobustTest::RunTest(const FString& Parameters)
 	StepMovement(Still, Forward(), 0.0, -1.0, CenizaTest::MovementParams());
 	TestTrue(TEXT("Zero step does nothing"), Still.Velocity.IsZero());
 
-	TestEqual(TEXT("Wrap 3 PI"), WrapAngle(3.0 * UE_DOUBLE_PI), UE_DOUBLE_PI, Tolerance);
-	TestEqual(TEXT("Wrap -PI becomes PI"), WrapAngle(-UE_DOUBLE_PI), UE_DOUBLE_PI, Tolerance);
+	TestEqual(TEXT("Wrap 3 PI"), WrapAngle(3.0 * UE_DOUBLE_PI), UE_DOUBLE_PI, MovementTolerance);
+	TestEqual(TEXT("Wrap -PI becomes PI"), WrapAngle(-UE_DOUBLE_PI), UE_DOUBLE_PI, MovementTolerance);
 	TestEqual(TEXT("Wrap NaN is 0"), WrapAngle(NAN), 0.0);
 	return true;
 }

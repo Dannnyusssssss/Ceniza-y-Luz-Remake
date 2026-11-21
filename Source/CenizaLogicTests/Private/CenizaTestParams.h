@@ -1,6 +1,8 @@
 #pragma once
 
+#include "CenizaAnimSelector.h"
 #include "CenizaCamera.h"
+#include "CenizaFace.h"
 #include "CenizaPlayerMotion.h"
 
 /** Fixed numbers for the logic tests. They are test data on purpose: the tests must not change when the balance data does. */
@@ -79,6 +81,32 @@ namespace CenizaTest
 		P.InitialPitch = 0.28;
 		P.CollisionMargin = 30.0;
 		P.ZoomOutRate = 4.0;
+		return P;
+	}
+
+	/** Fades as in the data. The clip lengths are test data: the swings and the roll last as long as their logic. */
+	inline Ceniza::FAnimParams AnimParams()
+	{
+		Ceniza::FAnimParams P;
+		P.BlendLocomotion = 0.15;
+		P.BlendAction = 0.08;
+		P.WalkSpeed = 240.0;
+		P.RunSpeed = 600.0;
+		const double Lengths[Ceniza::AnimClipCount] = {2.0, 1.0, 0.6, 0.42, 0.42, 0.42, 0.62, 0.4, 0.5};
+		for (int32 Index = 0; Index < Ceniza::AnimClipCount; ++Index)
+		{
+			P.ClipLength[Index] = Lengths[Index];
+		}
+		return P;
+	}
+
+	inline Ceniza::FFaceParams FaceParams()
+	{
+		Ceniza::FFaceParams P;
+		P.BlinkIntervalMin = 2.5;
+		P.BlinkIntervalMax = 6.0;
+		P.BlinkDuration = 0.12;
+		P.EffortHold = 0.3;
 		return P;
 	}
 } // namespace CenizaTest

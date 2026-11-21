@@ -1,5 +1,7 @@
 #include "CenizaDisplaySettings.h"
 
+#include "CenizaColorVision.h"
+
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/GameUserSettings.h"
@@ -27,16 +29,16 @@ namespace
 	}
 } // namespace
 
-EWindowMode::Type CenizaDisplay::ToEngineWindowMode(Ceniza::EWindowMode Mode)
+::EWindowMode::Type CenizaDisplay::ToEngineWindowMode(Ceniza::EWindowMode Mode)
 {
 	switch (Mode)
 	{
 		case Ceniza::EWindowMode::Fullscreen:
-			return EWindowMode::Fullscreen;
+			return ::EWindowMode::Fullscreen;
 		case Ceniza::EWindowMode::Windowed:
-			return EWindowMode::Windowed;
+			return ::EWindowMode::Windowed;
 		default:
-			return EWindowMode::WindowedFullscreen;
+			return ::EWindowMode::WindowedFullscreen;
 	}
 }
 
@@ -79,11 +81,17 @@ bool CenizaDisplay::ApplyAtStart(const Ceniza::FSettings& Settings)
 		return false;
 	}
 	bAppliedAtStart = true;
+	bool bApplied = false;
 	if (CommandLineOverrides())
 	{
 		UE_LOG(LogCenizaDisplay, Log, TEXT("The command line sets the window: the saved graphics settings are not applied at start."));
-		return false;
 	}
-	Apply(Settings);
-	return true;
+	else
+	{
+		Apply(Settings);
+		bApplied = true;
+	}
+	// The colour filter is not a window setting. Last, so that in development builds `-ColorBlind=` wins over the saved mode.
+	CenizaColorVision::Apply(CenizaColorVision::ResolveStartMode(Ceniza::SanitizeSettings(Settings).Colorblind));
+	return bApplied;
 }

@@ -26,7 +26,7 @@ FText FCenizaUiContext::Keys(const TCHAR* Key) const
 namespace
 {
 	/** Space between blocks of a screen, in design pixels. */
-	constexpr float Gap = 18.0f;
+	constexpr float ScreensGap = 18.0f;
 	constexpr int32 GameTitleSize = 78;
 	constexpr float CardWidth = 420.0f;
 	constexpr float ControlsWidth = 640.0f;
@@ -122,17 +122,17 @@ namespace CenizaScreens
 		TSharedRef<SCenizaScreen> Screen =
 			SNew(SCenizaScreen)[SNew(SVerticalBox) +
 								SVerticalBox::Slot().AutoHeight().Padding(
-									0.0f, 0.0f, 0.0f, Gap * 2)[MakeText(Context.T("Notice.Title"), CenizaUi::TitleSize, true)] +
+									0.0f, 0.0f, 0.0f, ScreensGap * 2)[MakeText(Context.T("Notice.Title"), CenizaUi::TitleSize, true)] +
 								SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
 									6.0f)[MakeText(Context.T("Notice.ContentTitle"), CenizaUi::HeadingSize, true, CenizaUi::AccentColor)] +
 								SVerticalBox::Slot().AutoHeight().Padding(
-									0.0f, 0.0f, 0.0f, Gap * 1.5f)[MakeText(Context.T("Notice.Content"), CenizaUi::BodySize)] +
+									0.0f, 0.0f, 0.0f, ScreensGap * 1.5f)[MakeText(Context.T("Notice.Content"), CenizaUi::BodySize)] +
 								SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
 									6.0f)[MakeText(Context.T("Notice.LightTitle"), CenizaUi::HeadingSize, true, CenizaUi::AccentColor)] +
 								SVerticalBox::Slot().AutoHeight().Padding(
-									0.0f, 0.0f, 0.0f, Gap * 1.5f)[MakeText(Context.T("Notice.Light"), CenizaUi::BodySize)] +
-								SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-									Gap * 1.5f)[MakeText(Context.T("Notice.NoTimer"), CenizaUi::SmallSize, false, CenizaUi::TextDimColor)] +
+									0.0f, 0.0f, 0.0f, ScreensGap * 1.5f)[MakeText(Context.T("Notice.Light"), CenizaUi::BodySize)] +
+								SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap * 1.5f)[MakeText(
+									Context.T("Notice.NoTimer"), CenizaUi::SmallSize, false, CenizaUi::TextDimColor)] +
 								SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[SNew(SBox).WidthOverride(MenuButtonWidth)[Continue]]];
 		Screen->SetDefaultFocus(Continue);
 		return Screen;
@@ -144,30 +144,30 @@ namespace CenizaScreens
 		TSharedRef<SVerticalBox> Banner = SNew(SVerticalBox);
 		if (bShowCorruptNotice)
 		{
-			Banner->AddSlot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, Gap)[MakeNoticeBanner(Context.T("Settings.Corrupt"))];
+			Banner->AddSlot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[MakeNoticeBanner(Context.T("Settings.Corrupt"))];
 		}
 
 		TSharedRef<SCenizaScreen> Screen =
 			SNew(SCenizaScreen)
-				.MaxWidth(
-					1600.0f)[SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Banner] +
-							 SVerticalBox::Slot().AutoHeight().Padding(
-								 0.0f, 0.0f, 0.0f, 8.0f)[MakeText(Context.T("Game.Title"), GameTitleSize, true)] +
-							 SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-								 Gap * 2)[MakeText(Context.T("Menu.Subtitle"), CenizaUi::HeadingSize, false, CenizaUi::TextDimColor)] +
-							 SVerticalBox::Slot().AutoHeight()
-								 [SNew(SHorizontalBox) +
-									 SHorizontalBox::Slot()
-										 .AutoWidth()
-										 .VAlign(VAlign_Top)
-										 .Padding(0.0f, 0.0f, 48.0f, 0.0f)[SNew(SBox).WidthOverride(
-											 MenuButtonWidth)[SNew(SVerticalBox) +
-															  SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, Gap)[Start] +
-															  SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-																  Gap)[MakeButton(Context.T("Menu.Settings"), Actions.OpenSettings)] +
-															  SVerticalBox::Slot().AutoHeight()[MakeButton(
-																  Context.T("Menu.Quit"), Actions.QuitRequested)]]] +
-									 SHorizontalBox::Slot().AutoWidth()[MakeControlsPanel(Context, Context.T("Menu.ControlsTitle"))]]];
+				.MaxWidth(1600.0f)
+					[SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Banner] +
+						SVerticalBox::Slot().AutoHeight().Padding(
+							0.0f, 0.0f, 0.0f, 8.0f)[MakeText(Context.T("Game.Title"), GameTitleSize, true)] +
+						SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
+							ScreensGap * 2)[MakeText(Context.T("Menu.Subtitle"), CenizaUi::HeadingSize, false, CenizaUi::TextDimColor)] +
+						SVerticalBox::Slot().AutoHeight()
+							[SNew(SHorizontalBox) +
+								SHorizontalBox::Slot()
+									.AutoWidth()
+									.VAlign(VAlign_Top)
+									.Padding(0.0f, 0.0f, 48.0f, 0.0f)[SNew(SBox).WidthOverride(
+										MenuButtonWidth)[SNew(SVerticalBox) +
+														 SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[Start] +
+														 SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
+															 ScreensGap)[MakeButton(Context.T("Menu.Settings"), Actions.OpenSettings)] +
+														 SVerticalBox::Slot()
+															 .AutoHeight()[MakeButton(Context.T("Menu.Quit"), Actions.QuitRequested)]]] +
+								SHorizontalBox::Slot().AutoWidth()[MakeControlsPanel(Context, Context.T("Menu.ControlsTitle"))]]];
 		Screen->SetDefaultFocus(Start);
 		return Screen;
 	}
@@ -209,7 +209,7 @@ namespace CenizaScreens
 																	 SHorizontalBox::Slot().AutoWidth()[MakeSwatch(Row->AccentColor)]] +
 														  SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
 															  4.0f)[MakeText(Play, CenizaUi::BodySize, true, CenizaUi::AccentColor)]]];
-				Cards->AddSlot().AutoWidth().Padding(0.0f, 0.0f, Gap * 2, 0.0f)[Card];
+				Cards->AddSlot().AutoWidth().Padding(0.0f, 0.0f, ScreensGap * 2, 0.0f)[Card];
 				if (!First.IsValid())
 				{
 					First = Card;
@@ -232,8 +232,8 @@ namespace CenizaScreens
 						SVerticalBox::Slot().AutoHeight().Padding(
 							0.0f, 0.0f, 0.0f, 8.0f)[MakeText(Context.T("Select.Title"), CenizaUi::TitleSize, true)] +
 						SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-							Gap * 2)[MakeText(Context.T("Select.Hint"), CenizaUi::HeadingSize, false, CenizaUi::TextDimColor)] +
-						SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, Gap * 2)[Cards] +
+							ScreensGap * 2)[MakeText(Context.T("Select.Hint"), CenizaUi::HeadingSize, false, CenizaUi::TextDimColor)] +
+						SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap * 2)[Cards] +
 						SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[SNew(SBox).WidthOverride(
 							MenuButtonWidth)[MakeButton(Context.T("Select.Back"), Actions.SelectBack)]]];
 		Screen->SetDefaultFocus(Current.IsValid() ? Current : First);
@@ -253,20 +253,21 @@ namespace CenizaScreens
 					}))[SNew(SVerticalBox) +
 						SVerticalBox::Slot().AutoHeight().Padding(
 							0.0f, 0.0f, 0.0f, 8.0f)[MakeText(Context.T("Pause.Title"), CenizaUi::TitleSize, true)] +
-						SVerticalBox::Slot().AutoHeight().Padding(
-							0.0f, 0.0f, 0.0f, Gap * 2)[MakeText(Context.T(bByFocusLoss ? TEXT("Pause.FocusLost") : TEXT("Pause.Paused")),
+						SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
+							ScreensGap * 2)[MakeText(Context.T(bByFocusLoss ? TEXT("Pause.FocusLost") : TEXT("Pause.Paused")),
 							CenizaUi::HeadingSize, false, CenizaUi::TextDimColor)] +
 						SVerticalBox::Slot().AutoHeight()
 							[SNew(SHorizontalBox) +
 								SHorizontalBox::Slot()
 									.AutoWidth()
 									.VAlign(VAlign_Top)
-									.Padding(0.0f, 0.0f, 48.0f, 0.0f)[SNew(SBox).WidthOverride(MenuButtonWidth)
-											[SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, Gap)[Resume] +
-												SVerticalBox::Slot().AutoHeight().Padding(
-													0.0f, 0.0f, 0.0f, Gap)[MakeButton(Context.T("Pause.Settings"), Actions.OpenSettings)] +
-												SVerticalBox::Slot()
-													.AutoHeight()[MakeButton(Context.T("Pause.ToStart"), Actions.ToStartRequested)]]] +
+									.Padding(0.0f, 0.0f, 48.0f, 0.0f)[SNew(SBox).WidthOverride(
+										MenuButtonWidth)[SNew(SVerticalBox) +
+														 SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[Resume] +
+														 SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
+															 ScreensGap)[MakeButton(Context.T("Pause.Settings"), Actions.OpenSettings)] +
+														 SVerticalBox::Slot().AutoHeight()[MakeButton(
+															 Context.T("Pause.ToStart"), Actions.ToStartRequested)]]] +
 								SHorizontalBox::Slot().AutoWidth()[MakeControlsPanel(Context, Context.T("Pause.Controls"))]]];
 		Screen->SetDefaultFocus(Resume);
 		return Screen;
@@ -286,11 +287,11 @@ namespace CenizaScreens
 						.Padding(FMargin(40.0f,
 							32.0f))[SNew(SVerticalBox) +
 									SVerticalBox::Slot().AutoHeight().Padding(
-										0.0f, 0.0f, 0.0f, Gap * 2)[MakeText(Message, CenizaUi::HeadingSize, true)] +
-									SVerticalBox::Slot()
-										.AutoHeight()[SNew(SHorizontalBox) +
-													  SHorizontalBox::Slot().FillWidth(1.0f).Padding(0.0f, 0.0f, Gap, 0.0f)[NoButton] +
-													  SHorizontalBox::Slot().FillWidth(1.0f)[MakeButton(Yes, OnYes)]]]];
+										0.0f, 0.0f, 0.0f, ScreensGap * 2)[MakeText(Message, CenizaUi::HeadingSize, true)] +
+									SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox) +
+																	  SHorizontalBox::Slot().FillWidth(1.0f).Padding(
+																		  0.0f, 0.0f, ScreensGap, 0.0f)[NoButton] +
+																	  SHorizontalBox::Slot().FillWidth(1.0f)[MakeButton(Yes, OnYes)]]]];
 		Screen->SetDefaultFocus(NoButton);
 		return Screen;
 	}

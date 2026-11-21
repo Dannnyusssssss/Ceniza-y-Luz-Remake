@@ -12,23 +12,23 @@ DEFINE_LOG_CATEGORY_STATIC(LogCenizaText, Log, All);
 
 namespace
 {
-	const TCHAR* const TextsPath = TEXT("/Game/Data/ST_Texts.ST_Texts");
+	const TCHAR* const SubsystemTextsPath = TEXT("/Game/Data/ST_Texts.ST_Texts");
 	const TCHAR* const KeyPrefix = TEXT("Key.");
 	const TCHAR* const UnboundKey = TEXT("Settings.Rebind.Unbound");
 } // namespace
 
 const TCHAR* UCenizaTextSubsystem::GetTablePath()
 {
-	return TextsPath;
+	return SubsystemTextsPath;
 }
 
 void UCenizaTextSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	Table = LoadObject<UStringTable>(nullptr, TextsPath);
+	Table = LoadObject<UStringTable>(nullptr, SubsystemTextsPath);
 	if (!Table)
 	{
-		UE_LOG(LogCenizaText, Error, TEXT("Could not load the texts table %s: screens will show the text keys."), TextsPath);
+		UE_LOG(LogCenizaText, Error, TEXT("Could not load the texts table %s: screens will show the text keys."), SubsystemTextsPath);
 	}
 }
 

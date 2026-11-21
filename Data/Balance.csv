@@ -82,3 +82,9 @@ DynamicRes.MinScale,DynamicRes,0.6,0.25,1,factor
 DynamicRes.MaxFrameSeconds,DynamicRes,0.5,0.05,5,s
 DynamicRes.LimitMargin,DynamicRes,0.83,0.5,1,factor
 DynamicRes.MaxScaling,DynamicRes,2,1,4,factor
+Anim.BlendLocomotion,Anim,0.15,0,1,s
+Anim.BlendAction,Anim,0.08,0,1,s
+Face.BlinkIntervalMin,Face,2.5,0.5,20,s
+Face.BlinkIntervalMax,Face,6,0.5,30,s
+Face.BlinkDuration,Face,0.12,0.03,1,s
+Face.EffortHold,Face,0.3,0,2,s

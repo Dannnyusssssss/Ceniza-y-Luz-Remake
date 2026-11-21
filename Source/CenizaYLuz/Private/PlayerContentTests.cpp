@@ -1,10 +1,9 @@
-#include "Animation/AnimSequence.h"
 #include "CenizaBalance.h"
 #include "CenizaCharacterAssets.h"
+#include "CenizaColorVision.h"
 #include "CenizaDataRows.h"
 #include "CenizaInputBindings.h"
 #include "Engine/DataTable.h"
-#include "Engine/SkeletalMesh.h"
 #include "InputCoreTypes.h"
 #include "Misc/AutomationTest.h"
 
@@ -63,6 +62,67 @@ bool FCenizaPlayerBalanceTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaAnimBalanceTest, "CenizaYLuz.Data.Balance.AnimAndFaceRows", PlayerTestFlags)
+
+bool FCenizaAnimBalanceTest::RunTest(const FString& Parameters)
+{
+	const UDataTable* Table = LoadObject<UDataTable>(nullptr, CenizaBalance::BalanceTablePath);
+	if (!TestNotNull(TEXT("DT_Balance loads"), Table))
+	{
+		return false;
+	}
+	for (const TCHAR* Row : CenizaBalance::GetRequiredAnimRows())
+	{
+		TestNotNull(
+			*FString::Printf(TEXT("Row %s exists"), Row), Table->FindRow<FCenizaBalanceRow>(FName(Row), TEXT("AnimBalance"), false));
+	}
+
+	FCenizaAnimTuning Tuning;
+	TArray<FName> Missing;
+	TestTrue(TEXT("The animation tuning loads with no missing rows"), CenizaBalance::LoadAnimTuning(Table, Tuning, &Missing));
+	TestEqual(TEXT("Nothing is missing"), Missing.Num(), 0);
+
+	TestTrue(TEXT("Fades are not negative and stay short"), Tuning.Anim.BlendLocomotion >= 0.0 && Tuning.Anim.BlendLocomotion <= 1.0 &&
+																Tuning.Anim.BlendAction >= 0.0 && Tuning.Anim.BlendAction <= 1.0);
+	TestTrue(TEXT("The action fade is not longer than the locomotion fade"), Tuning.Anim.BlendAction <= Tuning.Anim.BlendLocomotion);
+	TestTrue(TEXT("Walking is slower than running"), Tuning.Anim.WalkSpeed > 0.0 && Tuning.Anim.WalkSpeed < Tuning.Anim.RunSpeed);
+	TestTrue(TEXT("The blink interval is ordered"),
+		Tuning.Face.BlinkIntervalMin > 0.0 && Tuning.Face.BlinkIntervalMin <= Tuning.Face.BlinkIntervalMax);
+	TestTrue(TEXT("A blink is shorter than the wait between blinks"),
+		Tuning.Face.BlinkDuration > 0.0 && Tuning.Face.BlinkDuration < Tuning.Face.BlinkIntervalMin);
+	TestTrue(TEXT("Blinks stay under the 3 per second limit"), 1.0 / (Tuning.Face.BlinkIntervalMin + Tuning.Face.BlinkDuration) < 3.0);
+	TestTrue(TEXT("The effort face is held a while"), Tuning.Face.EffortHold >= 0.0);
+
+	UDataTable* Empty = NewObject<UDataTable>(GetTransientPackage());
+	Empty->RowStruct = FCenizaBalanceRow::StaticStruct();
+	FCenizaAnimTuning Unused;
+	TArray<FName> AllMissing;
+	TestFalse(TEXT("An empty table fails"), CenizaBalance::LoadAnimTuning(Empty, Unused, &AllMissing));
+	TestEqual(TEXT("Every required row is reported missing"), AllMissing.Num(), CenizaBalance::GetRequiredAnimRows().Num());
+	TestFalse(TEXT("No table fails"), CenizaBalance::LoadAnimTuning(nullptr, Unused));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaColorVisionTest, "CenizaYLuz.Player.Accessibility.ColorBlindFilter", PlayerTestFlags)
+
+bool FCenizaColorVisionTest::RunTest(const FString& Parameters)
+{
+	using Ceniza::EColorblindMode;
+	TestTrue(
+		TEXT("Off is normal vision"), CenizaColorVision::ToEngineDeficiency(EColorblindMode::Off) == EColorVisionDeficiency::NormalVision);
+	TestTrue(
+		TEXT("Deuteranopia"), CenizaColorVision::ToEngineDeficiency(EColorblindMode::Deuteranopia) == EColorVisionDeficiency::Deuteranope);
+	TestTrue(TEXT("Protanopia"), CenizaColorVision::ToEngineDeficiency(EColorblindMode::Protanopia) == EColorVisionDeficiency::Protanope);
+	TestTrue(TEXT("Tritanopia"), CenizaColorVision::ToEngineDeficiency(EColorblindMode::Tritanopia) == EColorVisionDeficiency::Tritanope);
+	TestTrue(TEXT("A value out of range is normal vision"),
+		CenizaColorVision::ToEngineDeficiency(static_cast<EColorblindMode>(99)) == EColorVisionDeficiency::NormalVision);
+	TestTrue(TEXT("The severity is inside the renderer's scale"),
+		CenizaColorVision::DefaultSeverity >= 1 && CenizaColorVision::DefaultSeverity <= 10);
+	// With no game window (tests, the editor) the filter is left alone and nothing crashes.
+	TestFalse(TEXT("Nothing is applied without a game window"), CenizaColorVision::Apply(EColorblindMode::Deuteranopia));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaBindingKeysTest, "CenizaYLuz.Player.Input.KnownKeysAreEngineKeys", PlayerTestFlags)
 
 bool FCenizaBindingKeysTest::RunTest(const FString& Parameters)
@@ -98,20 +158,17 @@ bool FCenizaCharacterAssetsTest::RunTest(const FString& Parameters)
 		TestFalse(*FString::Printf(TEXT("'%s' is not a character"), Bad), CenizaCharacterAssets::ResolveCharacterId(FName(Bad), Canonical));
 	}
 
-	// Both characters have all the provisional assets the player needs.
-	for (const TCHAR* Id : {TEXT("Alba"), TEXT("Ciro")})
-	{
-		const FCenizaCharacterAssetPaths Paths = CenizaCharacterAssets::MakePaths(FName(Id));
-		TestNotNull(*FString::Printf(TEXT("%s body"), Id), LoadObject<USkeletalMesh>(nullptr, *Paths.Body));
-		TestNotNull(*FString::Printf(TEXT("%s face"), Id), LoadObject<USkeletalMesh>(nullptr, *Paths.Face));
-		TestNotNull(*FString::Printf(TEXT("%s idle"), Id), LoadObject<UAnimSequence>(nullptr, *Paths.Idle));
-		TestNotNull(*FString::Printf(TEXT("%s walk"), Id), LoadObject<UAnimSequence>(nullptr, *Paths.Walk));
-		TestNotNull(*FString::Printf(TEXT("%s run"), Id), LoadObject<UAnimSequence>(nullptr, *Paths.Run));
-		TestNotNull(*FString::Printf(TEXT("%s dodge"), Id), LoadObject<UAnimSequence>(nullptr, *Paths.Dodge));
-		TestNotNull(*FString::Printf(TEXT("%s attack 1"), Id), LoadObject<UAnimSequence>(nullptr, *Paths.Attack1));
-		TestNotNull(*FString::Printf(TEXT("%s attack 2"), Id), LoadObject<UAnimSequence>(nullptr, *Paths.Attack2));
-		TestNotNull(*FString::Printf(TEXT("%s attack 3"), Id), LoadObject<UAnimSequence>(nullptr, *Paths.Attack3));
-	}
+	// The paths follow the character's id; the assets themselves are checked by CenizaYLuz.Character.Assets.*.
+	const FCenizaCharacterAssetPaths Alba = CenizaCharacterAssets::MakePaths(TEXT("Alba"));
+	TestEqual(TEXT("Alba's mesh"), Alba.Body, FString(TEXT("/Game/Characters/Alba/SK_Alba.SK_Alba")));
+	TestEqual(TEXT("Alba's Blade material"), Alba.BladeMaterial, FString(TEXT("/Game/Materials/MI_Alba_Blade.MI_Alba_Blade")));
+	TestEqual(TEXT("Ciro's hilt material"), CenizaCharacterAssets::MakePaths(TEXT("Ciro")).HiltMaterial,
+		FString(TEXT("/Game/Materials/MI_Ciro_Hilt.MI_Ciro_Hilt")));
+	TestEqual(TEXT("A shared clip"), CenizaCharacterAssets::ClipPath(Ceniza::EAnimClip::Attack2),
+		FString(TEXT("/Game/Characters/Shared/Anims/A_Attack2.A_Attack2")));
+	TestTrue(TEXT("Ciro is taller than Alba"),
+		CenizaCharacterAssets::LoadHeightScale(TEXT("Ciro")) > CenizaCharacterAssets::LoadHeightScale(TEXT("Alba")));
+	TestEqual(TEXT("A character that is not in the table has no scale"), CenizaCharacterAssets::LoadHeightScale(TEXT("Nobody")), 1.0f);
 	return true;
 }
 

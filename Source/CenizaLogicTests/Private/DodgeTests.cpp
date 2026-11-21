@@ -9,7 +9,7 @@ using namespace Ceniza;
 
 namespace
 {
-	constexpr double Tolerance = 1e-6;
+	constexpr double DodgeTolerance = 1e-6;
 	const FVector2D Ahead(1.0, 0.0);
 
 	/** Advances n steps, counting steps from StartStep. */
@@ -48,8 +48,8 @@ bool FDodgeStartTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("Starts toward a direction"), Dodge.TryStart(FVector2D(3.0, 4.0), 7, Events));
 	TestEqual(TEXT("Rolling"), Dodge.GetPhase(), EDodgePhase::Dodging);
-	TestEqual(TEXT("Direction is normalized"), Dodge.GetDirection().Size(), 1.0, Tolerance);
-	TestEqual(TEXT("Direction X"), Dodge.GetDirection().X, 0.6, Tolerance);
+	TestEqual(TEXT("Direction is normalized"), Dodge.GetDirection().Size(), 1.0, DodgeTolerance);
+	TestEqual(TEXT("Direction X"), Dodge.GetDirection().X, 0.6, DodgeTolerance);
 	TestFalse(TEXT("Cannot start again while rolling"), Dodge.TryStart(Ahead, 8, Events));
 
 	TestEqual(TEXT("One started event"), CountEvents(Events, ELogicEventType::DodgeStarted), 1);
@@ -64,8 +64,8 @@ bool FDodgeSpeedTest::RunTest(const FString& Parameters)
 	TArray<FLogicEvent> Events;
 	FDodge Dodge;
 	Dodge.TryStart(Ahead, 0, Events);
-	TestEqual(TEXT("Starts at the start speed"), Dodge.GetSpeed(Params), Params.StartSpeed, Tolerance);
-	TestEqual(TEXT("Progress 0"), Dodge.GetProgress(Params), 0.0, Tolerance);
+	TestEqual(TEXT("Starts at the start speed"), Dodge.GetSpeed(Params), Params.StartSpeed, DodgeTolerance);
+	TestEqual(TEXT("Progress 0"), Dodge.GetProgress(Params), 0.0, DodgeTolerance);
 
 	double Previous = Dodge.GetSpeed(Params);
 	bool bNeverFaster = true;
@@ -73,7 +73,7 @@ bool FDodgeSpeedTest::RunTest(const FString& Parameters)
 	{
 		Advance(Dodge, 1, Events, Step);
 		const double Speed = Dodge.GetSpeed(Params);
-		bNeverFaster = bNeverFaster && Speed <= Previous + Tolerance && Speed >= Params.EndSpeed - Tolerance;
+		bNeverFaster = bNeverFaster && Speed <= Previous + DodgeTolerance && Speed >= Params.EndSpeed - DodgeTolerance;
 		Previous = Speed;
 		if (Step == 10)
 		{

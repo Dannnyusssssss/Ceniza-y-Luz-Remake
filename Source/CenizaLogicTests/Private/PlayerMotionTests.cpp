@@ -10,7 +10,7 @@ using namespace Ceniza;
 
 namespace
 {
-	constexpr double Tolerance = 1e-6;
+	constexpr double PlayerMotionTolerance = 1e-6;
 
 	struct FRun
 	{
@@ -78,7 +78,7 @@ bool FPlayerDodgeDirectionTest::RunTest(const FString& Parameters)
 
 	// Camera turned 90 degrees, pushing forward: the roll goes toward +Y and the character faces it at once.
 	Run.Step(PressDodge(0.0, 1.0), UE_DOUBLE_HALF_PI);
-	TestEqual(TEXT("Faces the roll at once"), Run.Motion.GetYaw(), UE_DOUBLE_HALF_PI, Tolerance);
+	TestEqual(TEXT("Faces the roll at once"), Run.Motion.GetYaw(), UE_DOUBLE_HALF_PI, PlayerMotionTolerance);
 	TestTrue(TEXT("Rolls toward +Y"), Run.Motion.GetVelocity().Y > 1000.0 && FMath::IsNearlyZero(Run.Motion.GetVelocity().X, 1e-6));
 
 	// During the roll the player cannot steer it.
@@ -141,10 +141,11 @@ bool FPlayerInterpolationTest::RunTest(const FString& Parameters)
 	FRun Run;
 	Run.Motion.Reset(0.0);
 	Run.Step(Push(1.0, 0.0));
-	TestEqual(TEXT("Alpha 0 is the previous facing"), Run.Motion.GetInterpolatedYaw(0.0), Run.Motion.GetPreviousYaw(), Tolerance);
-	TestEqual(TEXT("Alpha 1 is the current facing"), Run.Motion.GetInterpolatedYaw(1.0), Run.Motion.GetYaw(), Tolerance);
-	TestEqual(TEXT("Alpha 0.5 is in the middle"), Run.Motion.GetInterpolatedYaw(0.5), 0.5 * Run.Motion.GetYaw(), Tolerance);
-	TestEqual(TEXT("Alpha out of range is clamped"), Run.Motion.GetInterpolatedYaw(9.0), Run.Motion.GetYaw(), Tolerance);
+	TestEqual(
+		TEXT("Alpha 0 is the previous facing"), Run.Motion.GetInterpolatedYaw(0.0), Run.Motion.GetPreviousYaw(), PlayerMotionTolerance);
+	TestEqual(TEXT("Alpha 1 is the current facing"), Run.Motion.GetInterpolatedYaw(1.0), Run.Motion.GetYaw(), PlayerMotionTolerance);
+	TestEqual(TEXT("Alpha 0.5 is in the middle"), Run.Motion.GetInterpolatedYaw(0.5), 0.5 * Run.Motion.GetYaw(), PlayerMotionTolerance);
+	TestEqual(TEXT("Alpha out of range is clamped"), Run.Motion.GetInterpolatedYaw(9.0), Run.Motion.GetYaw(), PlayerMotionTolerance);
 
 	// Across the +-180 seam it goes the short way.
 	FRun Seam;

@@ -10,7 +10,7 @@ using namespace Ceniza;
 
 namespace
 {
-	constexpr double Tolerance = 1e-9;
+	constexpr double CameraTolerance = 1e-9;
 	const FLookSettings DefaultLook;
 } // namespace
 
@@ -19,29 +19,29 @@ bool FCameraLookTest::RunTest(const FString& Parameters)
 {
 	const FCameraParams Params = CenizaTest::CameraParams();
 	FCameraRig Rig = MakeCameraRig(0.5, Params);
-	TestEqual(TEXT("Starts at the initial pitch"), Rig.Pitch, Params.InitialPitch, Tolerance);
-	TestEqual(TEXT("Starts at the wanted distance"), Rig.Distance, Params.Distance, Tolerance);
-	TestEqual(TEXT("Starts at the given yaw"), Rig.Yaw, 0.5, Tolerance);
+	TestEqual(TEXT("Starts at the initial pitch"), Rig.Pitch, Params.InitialPitch, CameraTolerance);
+	TestEqual(TEXT("Starts at the wanted distance"), Rig.Distance, Params.Distance, CameraTolerance);
+	TestEqual(TEXT("Starts at the given yaw"), Rig.Yaw, 0.5, CameraTolerance);
 
 	// Right turns the yaw up; looking up lowers the camera (pitch down).
 	ApplyLook(Rig, 0.1, 0.0, DefaultLook, Params);
-	TestEqual(TEXT("Yaw after turning right"), Rig.Yaw, 0.6, Tolerance);
+	TestEqual(TEXT("Yaw after turning right"), Rig.Yaw, 0.6, CameraTolerance);
 	ApplyLook(Rig, 0.0, 0.1, DefaultLook, Params);
-	TestEqual(TEXT("Pitch after looking up"), Rig.Pitch, Params.InitialPitch - 0.1, Tolerance);
+	TestEqual(TEXT("Pitch after looking up"), Rig.Pitch, Params.InitialPitch - 0.1, CameraTolerance);
 
 	// Sensitivity multiplies, inversion flips.
 	FCameraRig Sensitive = MakeCameraRig(0.0, Params);
 	FLookSettings Fast;
 	Fast.Sensitivity = 2.0;
 	ApplyLook(Sensitive, 0.1, 0.0, Fast, Params);
-	TestEqual(TEXT("Sensitivity 2 doubles the turn"), Sensitive.Yaw, 0.2, Tolerance);
+	TestEqual(TEXT("Sensitivity 2 doubles the turn"), Sensitive.Yaw, 0.2, CameraTolerance);
 	FCameraRig Inverted = MakeCameraRig(0.0, Params);
 	FLookSettings Flip;
 	Flip.bInvertX = true;
 	Flip.bInvertY = true;
 	ApplyLook(Inverted, 0.1, 0.1, Flip, Params);
-	TestEqual(TEXT("Inverted X turns the other way"), Inverted.Yaw, -0.1, Tolerance);
-	TestEqual(TEXT("Inverted Y looks down"), Inverted.Pitch, Params.InitialPitch + 0.1, Tolerance);
+	TestEqual(TEXT("Inverted X turns the other way"), Inverted.Yaw, -0.1, CameraTolerance);
+	TestEqual(TEXT("Inverted Y looks down"), Inverted.Pitch, Params.InitialPitch + 0.1, CameraTolerance);
 
 	// Rubbish input does nothing.
 	const FCameraRig Before = Rig;
@@ -58,9 +58,9 @@ bool FCameraLimitsTest::RunTest(const FString& Parameters)
 	FCameraRig Rig = MakeCameraRig(0.0, Params);
 
 	ApplyLook(Rig, 0.0, 100.0, DefaultLook, Params);
-	TestEqual(TEXT("Looking up stops at the lowest camera"), Rig.Pitch, Params.MinPitch, Tolerance);
+	TestEqual(TEXT("Looking up stops at the lowest camera"), Rig.Pitch, Params.MinPitch, CameraTolerance);
 	ApplyLook(Rig, 0.0, -100.0, DefaultLook, Params);
-	TestEqual(TEXT("Looking down stops at the highest camera"), Rig.Pitch, Params.MaxPitch, Tolerance);
+	TestEqual(TEXT("Looking down stops at the highest camera"), Rig.Pitch, Params.MaxPitch, CameraTolerance);
 
 	// Many small turns never leave the limits.
 	for (int32 Index = 0; Index < 1000; ++Index)
@@ -88,7 +88,7 @@ bool FCameraLimitsTest::RunTest(const FString& Parameters)
 	// An initial pitch outside the limits is brought inside.
 	FCameraParams Narrow = Params;
 	Narrow.InitialPitch = 3.0;
-	TestEqual(TEXT("Initial pitch is clamped"), MakeCameraRig(0.0, Narrow).Pitch, Params.MaxPitch, Tolerance);
+	TestEqual(TEXT("Initial pitch is clamped"), MakeCameraRig(0.0, Narrow).Pitch, Params.MaxPitch, CameraTolerance);
 	return true;
 }
 
@@ -125,9 +125,9 @@ bool FCameraDistanceTest::RunTest(const FString& Parameters)
 
 	// Closer: immediate cut in a single step.
 	UpdateCameraDistance(Rig, 300.0, FixedStepSeconds, Params);
-	TestEqual(TEXT("Cuts in at once"), Rig.Distance, 270.0, Tolerance);
+	TestEqual(TEXT("Cuts in at once"), Rig.Distance, 270.0, CameraTolerance);
 	UpdateCameraDistance(Rig, 150.0, FixedStepSeconds, Params);
-	TestEqual(TEXT("Cuts in again"), Rig.Distance, 120.0, Tolerance);
+	TestEqual(TEXT("Cuts in again"), Rig.Distance, 120.0, CameraTolerance);
 
 	// Clear: moves out smoothly, never overshoots, never faster than the exponential allows.
 	double Previous = Rig.Distance;

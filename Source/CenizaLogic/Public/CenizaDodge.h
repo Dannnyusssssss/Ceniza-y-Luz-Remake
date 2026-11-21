@@ -60,6 +60,9 @@ namespace Ceniza
 		/** Progress of the roll in [0, 1] (for animation). 0 if not rolling. */
 		double GetProgress(const FDodgeParams& Params) const;
 
+		/** Seconds into the current phase (into the roll while dodging; for the animation to start its clip at the same time). */
+		double GetTime() const { return Time; }
+
 		/** Fraction of the normal cooldown (a charm shortens it). Clamped to [0, 1]. */
 		void SetCooldownFactor(double Factor);
 

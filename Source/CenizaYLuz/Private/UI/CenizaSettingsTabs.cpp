@@ -11,7 +11,7 @@ using namespace Ceniza;
 
 namespace
 {
-	constexpr float RowGap = 10.0f;
+	constexpr float TabsRowGap = 10.0f;
 
 	/** Builds the labels of a list of values, one text each. */
 	template<typename TValue, typename TLabel>
@@ -29,7 +29,7 @@ namespace
 
 void SCenizaSettingsScreen::AddRow(const TSharedRef<SWidget>& Row)
 {
-	Rows->AddSlot().Padding(0.0f, 0.0f, 0.0f, RowGap)[Row];
+	Rows->AddSlot().Padding(0.0f, 0.0f, 0.0f, TabsRowGap)[Row];
 }
 
 void SCenizaSettingsScreen::SetHelp(const TCHAR* HelpKey)

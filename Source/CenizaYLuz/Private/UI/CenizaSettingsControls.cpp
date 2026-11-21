@@ -16,7 +16,7 @@ using namespace Ceniza;
 
 namespace
 {
-	constexpr float RowGap = 10.0f;
+	constexpr float ControlsRowGap = 10.0f;
 	constexpr float SlotGap = 8.0f;
 	constexpr float ActionLabelWidth = 420.0f;
 	/** Font size of the key buttons: smaller than the rows, so four of them fit next to the action's name. */

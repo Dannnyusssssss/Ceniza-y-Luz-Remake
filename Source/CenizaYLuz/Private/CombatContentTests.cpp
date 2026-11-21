@@ -1,5 +1,6 @@
 #include "CenizaBalance.h"
 #include "CenizaDataRows.h"
+#include "CenizaCharacterAssets.h"
 #include "CenizaDisplaySettings.h"
 #include "CenizaTextFormat.h"
 #include "Engine/DataTable.h"
@@ -15,7 +16,7 @@ namespace
 {
 	constexpr EAutomationTestFlags CombatTestFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter;
 
-	const TCHAR* const TextsPath = TEXT("/Game/Data/ST_Texts.ST_Texts");
+	const TCHAR* const CombatTestTextsPath = TEXT("/Game/Data/ST_Texts.ST_Texts");
 
 	/** Every key of the String Table the screens and the debug panel ask for. */
 	constexpr const TCHAR* ScreenTextKeys[] = {TEXT("Action.Attack"), TEXT("Action.Back"), TEXT("Action.CamDown"), TEXT("Action.CamLeft"),
@@ -135,7 +136,7 @@ bool FCenizaCombatBalanceTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaScreenTextsTest, "CenizaYLuz.Combat.Texts.ScreensAndKeyHints", CombatTestFlags)
 bool FCenizaScreenTextsTest::RunTest(const FString& Parameters)
 {
-	const UStringTable* Texts = LoadObject<UStringTable>(nullptr, TextsPath);
+	const UStringTable* Texts = LoadObject<UStringTable>(nullptr, CombatTestTextsPath);
 	if (!TestNotNull(TEXT("ST_Texts loads"), Texts))
 	{
 		return false;
@@ -181,7 +182,7 @@ bool FCenizaScreenTextsTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaDummyAssetsTest, "CenizaYLuz.Combat.Assets.DummyMeshHasHitFlash", CombatTestFlags)
 bool FCenizaDummyAssetsTest::RunTest(const FString& Parameters)
 {
-	const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Props/Provisional/dummy/dummy/StaticMeshes/dummy.dummy"));
+	const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, CenizaCharacterAssets::DummyMeshPath);
 	if (!TestNotNull(TEXT("The dummy mesh loads"), Mesh))
 	{
 		return false;
@@ -211,10 +212,10 @@ bool FCenizaDummyAssetsTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaDisplayModeTest, "CenizaYLuz.Combat.Settings.WindowModeMapping", CombatTestFlags)
 bool FCenizaDisplayModeTest::RunTest(const FString& Parameters)
 {
-	TestEqual(TEXT("Fullscreen"), CenizaDisplay::ToEngineWindowMode(Ceniza::EWindowMode::Fullscreen), EWindowMode::Fullscreen);
+	TestEqual(TEXT("Fullscreen"), CenizaDisplay::ToEngineWindowMode(Ceniza::EWindowMode::Fullscreen), ::EWindowMode::Fullscreen);
 	TestEqual(TEXT("Borderless window is the engine's windowed fullscreen"),
-		CenizaDisplay::ToEngineWindowMode(Ceniza::EWindowMode::Borderless), EWindowMode::WindowedFullscreen);
-	TestEqual(TEXT("Windowed"), CenizaDisplay::ToEngineWindowMode(Ceniza::EWindowMode::Windowed), EWindowMode::Windowed);
+		CenizaDisplay::ToEngineWindowMode(Ceniza::EWindowMode::Borderless), ::EWindowMode::WindowedFullscreen);
+	TestEqual(TEXT("Windowed"), CenizaDisplay::ToEngineWindowMode(Ceniza::EWindowMode::Windowed), ::EWindowMode::Windowed);
 
 	// Applying the settings with no game window (tests, the editor) does nothing and does not crash.
 	CenizaDisplay::Apply(Ceniza::FSettings());

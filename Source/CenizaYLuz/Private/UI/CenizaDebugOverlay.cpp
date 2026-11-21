@@ -25,7 +25,7 @@ namespace
 	constexpr int32 OverlayZOrder = 100;
 	/** How often the text is refreshed, in seconds: the panel does not rebuild its text every frame. */
 	constexpr float RefreshSeconds = 0.25f;
-	constexpr int32 FontSize = 16;
+	constexpr int32 OverlayFontSize = 16;
 
 	const TCHAR* LocomotionName(ELocomotion Locomotion)
 	{
@@ -91,7 +91,7 @@ public:
 				.BorderImage(CenizaUi::Solid())
 				.BorderBackgroundColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.82f))
 				.Padding(FMargin(
-					12.0f, 8.0f))[SAssignNew(Text, STextBlock).Font(CenizaUi::Font(FontSize)).ColorAndOpacity(FLinearColor::White)]];
+					12.0f, 8.0f))[SAssignNew(Text, STextBlock).Font(CenizaUi::Font(OverlayFontSize)).ColorAndOpacity(FLinearColor::White)]];
 		Refresh(0.0, 0.0f);
 		RegisterActiveTimer(RefreshSeconds, FWidgetActiveTimerDelegate::CreateSP(this, &SCenizaDebugPanel::Refresh));
 	}

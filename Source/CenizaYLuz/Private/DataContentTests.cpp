@@ -13,7 +13,7 @@ namespace
 	const TCHAR* const BalancePath = TEXT("/Game/Data/DT_Balance.DT_Balance");
 	const TCHAR* const CharactersPath = TEXT("/Game/Data/DT_Characters.DT_Characters");
 	const TCHAR* const QualityPath = TEXT("/Game/Data/DT_Quality.DT_Quality");
-	const TCHAR* const TextsPath = TEXT("/Game/Data/ST_Texts.ST_Texts");
+	const TCHAR* const ContentTestTextsPath = TEXT("/Game/Data/ST_Texts.ST_Texts");
 
 	constexpr int32 QualityLevelCount = 4;
 	constexpr float MaxFlashesPerSecond = 3.0f;
@@ -58,7 +58,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaDataCharactersContentTest, "CenizaYLuz.D
 bool FCenizaDataCharactersContentTest::RunTest(const FString& Parameters)
 {
 	const UDataTable* Table = LoadObject<UDataTable>(nullptr, CharactersPath);
-	const UStringTable* Texts = LoadObject<UStringTable>(nullptr, TextsPath);
+	const UStringTable* Texts = LoadObject<UStringTable>(nullptr, ContentTestTextsPath);
 	if (!TestNotNull(TEXT("DT_Characters loads"), Table) || !TestNotNull(TEXT("ST_Texts loads"), Texts))
 	{
 		return false;
@@ -107,7 +107,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaDataTextsContentTest, "CenizaYLuz.Data.C
 
 bool FCenizaDataTextsContentTest::RunTest(const FString& Parameters)
 {
-	const UStringTable* Texts = LoadObject<UStringTable>(nullptr, TextsPath);
+	const UStringTable* Texts = LoadObject<UStringTable>(nullptr, ContentTestTextsPath);
 	if (!TestNotNull(TEXT("ST_Texts loads"), Texts))
 	{
 		return false;

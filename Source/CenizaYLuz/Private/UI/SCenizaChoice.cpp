@@ -10,7 +10,7 @@
 
 namespace
 {
-	constexpr float FrameWidth = 4.0f;
+	constexpr float ChoiceFrameWidth = 4.0f;
 	constexpr float ValueWidth = 330.0f;
 	constexpr float ArrowWidth = 44.0f;
 } // namespace
@@ -51,7 +51,7 @@ void SCenizaChoice::Construct(const FArguments& InArgs)
 			.BorderImage(CenizaUi::Solid())
 			.BorderBackgroundColor_Lambda(
 				[this]() { return HasKeyboardFocus() ? FSlateColor(CenizaUi::FrameColor) : FSlateColor(CenizaUi::Clear); })
-			.Padding(FrameWidth)[SNew(SBorder)
+			.Padding(ChoiceFrameWidth)[SNew(SBorder)
 					.BorderImage(CenizaUi::Solid())
 					.BorderBackgroundColor_Lambda([this]() { return GetFillColor(); })
 					.Padding(FMargin(16.0f,

@@ -30,5 +30,5 @@ namespace CenizaDisplay
 	CENIZAYLUZ_API TArray<FIntPoint> GetAvailableResolutions();
 
 	/** The engine's window mode for ours. */
-	CENIZAYLUZ_API EWindowMode::Type ToEngineWindowMode(Ceniza::EWindowMode Mode);
+	CENIZAYLUZ_API ::EWindowMode::Type ToEngineWindowMode(Ceniza::EWindowMode Mode);
 } // namespace CenizaDisplay

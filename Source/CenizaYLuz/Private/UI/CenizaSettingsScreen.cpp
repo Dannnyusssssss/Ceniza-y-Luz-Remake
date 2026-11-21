@@ -1,3 +1,4 @@
+#include "CenizaColorVision.h"
 #include "CenizaDisplaySettings.h"
 #include "CenizaSettingsChoices.h"
 #include "CenizaSettingsSubsystem.h"
@@ -17,7 +18,7 @@ using namespace Ceniza;
 
 namespace
 {
-	constexpr float Gap = 14.0f;
+	constexpr float SettingsGap = 14.0f;
 	constexpr float SettingsWidth = 1500.0f;
 	/** Height reserved for the line of help under the list (two lines of small text). */
 	constexpr float HelpHeight = 64.0f;
@@ -55,7 +56,7 @@ void SCenizaSettingsScreen::Construct(
 										}
 									}));
 		Tabs->AddSlot().FillWidth(1.0f).Padding(
-			0.0f, 0.0f, Index + 1 < static_cast<int32>(ETab::Count) ? Gap : 0.0f, 0.0f)[TabButtons[Index].ToSharedRef()];
+			0.0f, 0.0f, Index + 1 < static_cast<int32>(ETab::Count) ? SettingsGap : 0.0f, 0.0f)[TabButtons[Index].ToSharedRef()];
 	}
 
 	Rows = SNew(SScrollBox).ScrollBarAlwaysVisible(false);
@@ -84,28 +85,29 @@ void SCenizaSettingsScreen::Construct(
 			{
 				Close();
 			}))[SNew(SVerticalBox) +
-				SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, Gap)[SNew(STextBlock)
+				SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(STextBlock)
 						.Text(Context.T("Settings.Title"))
 						.Font(CenizaUi::Font(CenizaUi::TitleSize, true))
 						.ColorAndOpacity(CenizaUi::TextColor)] +
 				SVerticalBox::Slot().AutoHeight().Padding(
-					0.0f, 0.0f, 0.0f, Gap)[MakeBanner(TEXT("Settings.Corrupt"), [this]() { return bShowCorrupt; })] +
+					0.0f, 0.0f, 0.0f, SettingsGap)[MakeBanner(TEXT("Settings.Corrupt"), [this]() { return bShowCorrupt; })] +
 				SVerticalBox::Slot().AutoHeight().Padding(
-					0.0f, 0.0f, 0.0f, Gap)[MakeBanner(TEXT("Settings.SaveFailed"), [this]() { return bSaveFailed; })] +
-				SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, Gap)[Tabs] +
-				SVerticalBox::Slot().FillHeight(1.0f).Padding(0.0f, 0.0f, 0.0f, Gap)[SNew(SBorder)
+					0.0f, 0.0f, 0.0f, SettingsGap)[MakeBanner(TEXT("Settings.SaveFailed"), [this]() { return bSaveFailed; })] +
+				SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[Tabs] +
+				SVerticalBox::Slot().FillHeight(1.0f).Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBorder)
 						.BorderImage(CenizaUi::Solid())
 						.BorderBackgroundColor(CenizaUi::PanelColor)
 						.Padding(FMargin(12.0f))[Rows.ToSharedRef()]] +
-				SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, Gap)[SNew(SBox).HeightOverride(HelpHeight)[SNew(STextBlock)
+				SVerticalBox::Slot().AutoHeight().Padding(
+					0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBox).HeightOverride(HelpHeight)[SNew(STextBlock)
 						.Text_Lambda([this]() { return HelpText; })
 						.Font(CenizaUi::Font(CenizaUi::SmallSize))
 						.ColorAndOpacity(CenizaUi::TextDimColor)
 						.AutoWrapText(true)]] +
 				SVerticalBox::Slot().AutoHeight()
-					[SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1.0f).Padding(0.0f, 0.0f, Gap, 0.0f)[Apply] +
-						SHorizontalBox::Slot().FillWidth(1.0f).Padding(
-							0.0f, 0.0f, Gap, 0.0f)[MakeFooterButton(Context.T("Settings.Reset"), [this]() { ResetDraft(); })] +
+					[SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1.0f).Padding(0.0f, 0.0f, SettingsGap, 0.0f)[Apply] +
+						SHorizontalBox::Slot().FillWidth(1.0f).Padding(0.0f, 0.0f, SettingsGap,
+							0.0f)[MakeFooterButton(Context.T("Settings.Reset"), [this]() { ResetDraft(); })] +
 						SHorizontalBox::Slot().FillWidth(1.0f)[MakeFooterButton(Context.T("Settings.Back"), [this]() { Close(); })]]];
 
 	ChildSlot[Frame.ToSharedRef()];
@@ -173,6 +175,10 @@ void SCenizaSettingsScreen::ApplyDraft()
 	if (NeedsDisplayApply(Before, After))
 	{
 		CenizaDisplay::Apply(After);
+	}
+	if (Before.Colorblind != After.Colorblind)
+	{
+		CenizaColorVision::Apply(After.Colorblind);
 	}
 	if (Before.TextSize != After.TextSize && Actions.TextScaleChanged)
 	{

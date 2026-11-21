@@ -35,7 +35,7 @@ namespace Ceniza
 
 	/**
 	 * Ranges and defaults of every setting, in one place.
-	 * TODO(Hito 1 C): provisional values in code; move them to Data/ if the data importer ends up covering settings.
+	 * TODO(Hito 1 C): values kept in code for now; move them to Data/ if the data importer ends up covering settings.
 	 */
 	namespace SettingsLimits
 	{

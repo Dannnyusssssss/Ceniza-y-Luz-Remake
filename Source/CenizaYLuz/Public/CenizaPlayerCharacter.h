@@ -4,18 +4,24 @@
 #include "CollisionQueryParams.h"
 #include "GameFramework/Character.h"
 
+#include "CenizaAnimSelector.h"
 #include "CenizaBalance.h"
 #include "CenizaCamera.h"
 #include "CenizaCameraShake.h"
+#include "CenizaFace.h"
 #include "CenizaFixedStep.h"
 #include "CenizaLogicEvent.h"
 #include "CenizaPlayerMotion.h"
+#include "CenizaRng.h"
 #include "CenizaSettings.h"
 
 #include "CenizaPlayerCharacter.generated.h"
 
-class UAnimSequence;
 class UCameraComponent;
+struct FCenizaCharacterAssetPaths;
+class UCenizaAnimInstance;
+class UMaterialInstanceDynamic;
+class UStaticMeshComponent;
 class USpringArmComponent;
 class UCenizaCombatSubsystem;
 class UCenizaFeedbackSubsystem;
@@ -29,8 +35,9 @@ struct FInputActionValue;
  * blows offered to the targets, the small hit shake of the camera).
  *
  * The camera only turns when the player turns it; the only other thing that moves it is the short hit shake, which
- * "Reduce motion" removes. The animation is a single clip per state played from code; the
- * Animation Blueprint with blends comes with the final skeleton (Hito 2).
+ * "Reduce motion" removes. The animation is Ceniza::FAnimSelector (which clips, at what time, with what weight) drawn by
+ * UCenizaAnimInstance; the face expression is Ceniza::FFace driving a parameter of the face material; the Blade of Light is a
+ * static mesh on the socket weapon_r of the right hand.
  */
 UCLASS()
 class CENIZAYLUZ_API ACenizaPlayerCharacter : public ACharacter
@@ -77,13 +84,18 @@ private:
 	void OnSettingsChanged(const Ceniza::FSettings& Settings);
 
 	void LoadCharacterAssets();
+	void LoadBlade(const FCenizaCharacterAssetPaths& Paths, FName Id);
+	void LoadClips();
 	void ApplySettings(const Ceniza::FSettings& Settings);
 	void RunLogicStep();
 	void UpdateCameraDistance(double Dt);
 	void ApplyLook(double RightRadians, double UpRadians);
 	void ApplyCameraRig();
 	void ApplyFacing(double Alpha);
-	void SetLocomotion(Ceniza::ELocomotion Locomotion, bool bRestart);
+	/** One logic step of the animation selector and of the face (after the motion's step). */
+	void StepAnimation();
+	/** Hands the selector's pose to the animation instance, with the render offset of Alpha. */
+	void ApplyAnimationFrame(double Alpha);
 
 	/** Offers the open swing to the targets of the world and reacts to the blows that landed (CenizaPlayerCharacterCombat.cpp). */
 	void ResolveSwing();
@@ -96,13 +108,16 @@ private:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UCameraComponent> Camera;
 
-	/** Face mesh: a second skeletal mesh that copies the body's pose. */
+	/** The Blade of Light, on the socket of the right hand. */
 	UPROPERTY(VisibleAnywhere)
-	TObjectPtr<USkeletalMeshComponent> FaceMesh;
+	TObjectPtr<UStaticMeshComponent> BladeMesh;
 
-	/** One clip per Ceniza::ELocomotion (Idle, Walk, Run, Dodge, Attack1 to Attack3). */
+	/** The face's own material (the slot Face of the mesh): the code sets its parameter Expression. */
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UAnimSequence>> Clips;
+	TObjectPtr<UMaterialInstanceDynamic> FaceMaterial;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCenizaAnimInstance> AnimInstance;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UCenizaSettingsSubsystem> SettingsSubsystem;
@@ -119,6 +134,11 @@ private:
 	Ceniza::FLookSettings LookSettings;
 	Ceniza::FCameraShake Shake;
 	FCenizaPlayerTuning Tuning;
+	FCenizaAnimTuning AnimTuning;
+	Ceniza::FAnimSelector AnimSelector;
+	Ceniza::FFace Face;
+	/** Seeded generator of the face's blinks: the same blinks in every run. */
+	Ceniza::FRng FaceRng;
 
 	/** Events of the last logic step; reused every step. */
 	TArray<Ceniza::FLogicEvent> Events;
@@ -127,7 +147,7 @@ private:
 
 	FVector2D MoveInput = FVector2D::ZeroVector;
 	int64 StepCounter = 0;
-	int32 AnimatedSwing = 0;
+	int32 ShownExpression = -1;
 	FName CharacterId;
 	float LastAppliedYaw = 0.0f;
 	Ceniza::ELocomotion CurrentLocomotion = Ceniza::ELocomotion::Idle;
@@ -135,5 +155,4 @@ private:
 	bool bDodgeQueued = false;
 	bool bAttackQueued = false;
 	bool bReady = false;
-	bool bAnimationStarted = false;
 };

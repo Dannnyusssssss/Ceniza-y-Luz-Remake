@@ -2,8 +2,10 @@
 
 #include "CoreMinimal.h"
 
+#include "CenizaAnimSelector.h"
 #include "CenizaCamera.h"
 #include "CenizaCameraShake.h"
+#include "CenizaFace.h"
 #include "CenizaHit.h"
 #include "CenizaPlayerMotion.h"
 
@@ -47,6 +49,14 @@ struct CENIZAYLUZ_API FCenizaFeedbackTuning
 	double HitStop = 0.0;
 };
 
+/** Animation and face numbers from DT_Balance (groups Anim, Face and the speeds of Player). */
+struct CENIZAYLUZ_API FCenizaAnimTuning
+{
+	/** Fades and speeds; the game layer fills ClipLength from the clips. */
+	Ceniza::FAnimParams Anim;
+	Ceniza::FFaceParams Face;
+};
+
 namespace CenizaBalance
 {
 	/** Where DT_Balance lives. */
@@ -70,9 +80,13 @@ namespace CenizaBalance
 	CENIZAYLUZ_API bool LoadFeedbackTuning(const UDataTable* Table, FCenizaFeedbackTuning& Out, TArray<FName>* OutMissing = nullptr);
 	CENIZAYLUZ_API bool LoadFeedbackTuning(FCenizaFeedbackTuning& Out);
 
+	CENIZAYLUZ_API bool LoadAnimTuning(const UDataTable* Table, FCenizaAnimTuning& Out, TArray<FName>* OutMissing = nullptr);
+	CENIZAYLUZ_API bool LoadAnimTuning(FCenizaAnimTuning& Out);
+
 	/** Names of every DT_Balance row each loader needs (for the data tests). */
 	CENIZAYLUZ_API TConstArrayView<const TCHAR*> GetRequiredPlayerRows();
 	CENIZAYLUZ_API TConstArrayView<const TCHAR*> GetRequiredInputRows();
 	CENIZAYLUZ_API TConstArrayView<const TCHAR*> GetRequiredDummyRows();
 	CENIZAYLUZ_API TConstArrayView<const TCHAR*> GetRequiredFeedbackRows();
+	CENIZAYLUZ_API TConstArrayView<const TCHAR*> GetRequiredAnimRows();
 } // namespace CenizaBalance

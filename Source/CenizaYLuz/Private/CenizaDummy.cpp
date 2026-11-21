@@ -1,6 +1,7 @@
 #include "CenizaDummy.h"
 
 #include "CenizaBalance.h"
+#include "CenizaCharacterAssets.h"
 #include "CenizaCombatSubsystem.h"
 #include "CenizaFeedbackSubsystem.h"
 #include "Components/CapsuleComponent.h"
@@ -18,10 +19,9 @@ using namespace Ceniza;
 
 namespace
 {
-	const TCHAR* const DummyMeshPath = TEXT("/Game/Props/Provisional/dummy/dummy/StaticMeshes/dummy.dummy");
 	const FName HitFlashParameter(TEXT("HitFlash"));
-	/** Yaw in degrees between the provisional mesh's front and the actor's +X. TODO(Hito 2): the final dummy model has no offset. */
-	constexpr float ProvisionalMeshYawDegrees = 0.0f;
+	/** The dummy's mesh (exported from Blender) faces +X, as the actor, which the game turns toward the player: no yaw offset. */
+	constexpr float DummyMeshYawDegrees = 0.0f;
 } // namespace
 
 ACenizaDummy::ACenizaDummy()
@@ -40,7 +40,7 @@ ACenizaDummy::ACenizaDummy()
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	Mesh->SetupAttachment(Root);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Mesh->SetRelativeRotation(FRotator(0.0f, ProvisionalMeshYawDegrees, 0.0f));
+	Mesh->SetRelativeRotation(FRotator(0.0f, DummyMeshYawDegrees, 0.0f));
 }
 
 void ACenizaDummy::BeginPlay()
@@ -60,21 +60,25 @@ void ACenizaDummy::BeginPlay()
 		}
 	}
 
-	UStaticMesh* Shape = LoadObject<UStaticMesh>(nullptr, DummyMeshPath);
+	UStaticMesh* Shape = LoadObject<UStaticMesh>(nullptr, CenizaCharacterAssets::DummyMeshPath);
 	if (!Shape)
 	{
-		UE_LOG(LogCenizaDummy, Error, TEXT("The dummy's mesh was not found (%s)."), DummyMeshPath);
+		UE_LOG(LogCenizaDummy, Error, TEXT("The dummy's mesh was not found (%s)."), CenizaCharacterAssets::DummyMeshPath);
 	}
 	else
 	{
 		Mesh->SetStaticMesh(Shape);
+		// The mesh's lowest point stands on the actor's origin whatever its own origin is.
+		const FBoxSphereBounds Bounds = Shape->GetBounds();
+		Mesh->SetRelativeLocation(FVector(0.0f, 0.0f, -(Bounds.Origin.Z - Bounds.BoxExtent.Z)));
 		for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
 		{
 			Materials.Add(Mesh->CreateAndSetMaterialInstanceDynamic(Slot));
 		}
 	}
 
-	// The capsule is as tall as the mesh and as wide as the data says.
+	// The capsule is as tall as the mesh and as wide as the data says. The mesh itself has no collision: its arms are wider
+	// than the strike zone, and the blows are resolved against this capsule only.
 	const float HalfHeight = Shape ? Shape->GetBounds().BoxExtent.Z : static_cast<float>(Params.Radius);
 	Body->SetCapsuleSize(static_cast<float>(Params.Radius), FMath::Max(HalfHeight, static_cast<float>(Params.Radius)));
 	Body->SetRelativeLocation(FVector(0.0f, 0.0f, Body->GetScaledCapsuleHalfHeight()));

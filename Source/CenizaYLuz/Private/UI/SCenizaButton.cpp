@@ -13,7 +13,7 @@ namespace
 	const FLinearColor CardFocusColor(0.300f, 0.250f, 0.370f, 1.0f);
 	const FLinearColor DisabledColor(0.140f, 0.120f, 0.170f, 1.0f);
 	const FLinearColor DisabledTextColor(0.700f, 0.670f, 0.630f, 1.0f);
-	constexpr float FrameWidth = 4.0f;
+	constexpr float ButtonFrameWidth = 4.0f;
 	constexpr float BarHeight = 5.0f;
 } // namespace
 
@@ -44,7 +44,7 @@ void SCenizaButton::Construct(const FArguments& InArgs)
 			.BorderImage(CenizaUi::Solid())
 			.BorderBackgroundColor_Lambda(
 				[this]() { return HasKeyboardFocus() ? FSlateColor(CenizaUi::FrameColor) : FSlateColor(CenizaUi::Clear); })
-			.Padding(FrameWidth)[SNew(SBorder)
+			.Padding(ButtonFrameWidth)[SNew(SBorder)
 					.BorderImage(CenizaUi::Solid())
 					.BorderBackgroundColor_Lambda([this]() { return GetFillColor(); })
 					.Padding(FMargin(16.0f, 10.0f, 16.0f, 6.0f))
