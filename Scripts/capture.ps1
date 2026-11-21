@@ -5,6 +5,7 @@
 #   ./Scripts/capture.ps1 -Quality Epic -Route 1 -Camera Twins    fixed map camera by tag (Cam_<Camera>; Hero = default camera, no switch)
 #   ./Scripts/capture.ps1 -Camera CiroFace -Pose Ciro:A_Attack3@0.2 -Expression Alba:1 -Prefix D_   freeze a clip time / face cell
 #   ./Scripts/capture.ps1 -Quality Epic -Route Both -Profile -Width 2560 -Height 1440
+#   ./Scripts/capture.ps1 -Quality Epic -Enemies -Prefix H3_    enemies, projectile and lock-on marker spawned at run time on L_LookTest (needs ./Scripts/import.ps1 -Script build_enemy_shots.py first; no definitive map is touched): <Prefix>Enemies_<Quality>_lineup|windup|dissolve|hit.png
 param(
 	[ValidateSet('Low', 'Medium', 'High', 'Epic')][string]$Quality = 'Epic',
 	[ValidateSet('1', '2', 'Both')][string]$Route = 'Both',
@@ -17,7 +18,8 @@ param(
 	[ValidatePattern('^$|^[A-Za-z]+:A_[A-Za-z0-9]+@[0-9.]+$')][string]$Pose = '',
 	[ValidatePattern('^$|^[A-Za-z]+:[0-9]$')][string]$Expression = '',
 	[ValidatePattern('^[A-Za-z0-9_]*$')][string]$Prefix = '',
-	[ValidateSet('Alba', 'Ciro')][string]$Character = 'Alba'
+	[ValidateSet('Alba', 'Ciro')][string]$Character = 'Alba',
+	[switch]$Enemies
 )
 . "$PSScriptRoot/Common.ps1"
 
@@ -27,8 +29,9 @@ $outDir = Get-OutputDir 'Captures'
 $logDir = Get-OutputDir 'Logs'
 $level = @{ Low = 0; Medium = 1; High = 2; Epic = 3 }[$Quality]
 $resQuality = @(67, 77, 87, 100)[$level]
-$maps = @{ '1' = 'L_LookTest'; '2' = 'L_LookTest_Mat' }
-$routes = if ($Route -eq 'Both') { @('1', '2') } else { @($Route) }
+$maps = @{ '1' = 'L_LookTest'; '2' = 'L_LookTest_Mat'; 'E' = 'L_EnemyShots' }
+$mapDirs = @{ '1' = '/Game/Maps'; '2' = '/Game/Maps'; 'E' = '/Game/Developers/EnemyShots' }
+$routes = if ($Enemies) { @('E') } elseif ($Route -eq 'Both') { @('1', '2') } else { @($Route) }
 
 # Quality groups of the engine (sg.*); the map and the camera come from the project.
 $groups = 'ViewDistance', 'AntiAliasing', 'Shadow', 'GlobalIllumination', 'Reflection', 'PostProcess', 'Texture', 'Effects', 'Foliage', 'Shading'
@@ -36,14 +39,17 @@ $quals = ($groups | ForEach-Object { "sg.${_}Quality $level" }) -join ','
 
 foreach ($r in $routes)
 {
-	$name = if ($Camera -eq 'Hero') { "${Prefix}Route${r}_$Quality" } else { "${Prefix}Route${r}_${Quality}_$Camera" }
+	$name = if ($Enemies) { "${Prefix}Enemies_$Quality" } elseif ($Camera -eq 'Hero') { "${Prefix}Route${r}_$Quality" } else { "${Prefix}Route${r}_${Quality}_$Camera" }
 	$shot = Join-Path $outDir "$name.png"
+	if ($Enemies) { $shot = Join-Path $outDir "${name}_lineup.png" }
 	$log = Join-Path $logDir "capture_$name.log"
 	Remove-Item $shot -ErrorAction SilentlyContinue
 	$prof = if ($Profile) { $ProfileSeconds } else { 0 }
-	$pyArgs = "$((Join-Path $RepoRoot 'Content\Python\capture_shots.py').Replace('\','/')) $($shot.Replace('\','/')) $Width $Height $WarmupSeconds $prof /Game/Maps/$($maps[$r]).$($maps[$r])$(if ($Camera -ne 'Hero') { " Cam_$Camera" })$(if ($Expression) { " expr=$Expression" })$(if ($Pose) { " pose=$Pose" })"
+	$script = if ($Enemies) { 'capture_enemies.py' } else { 'capture_shots.py' }
+	$shotArg = if ($Enemies) { (Join-Path $outDir $name) } else { $shot }
+	$pyArgs = "$((Join-Path $RepoRoot "Content\Python\$script").Replace('\','/')) $($shotArg.Replace('\','/')) $Width $Height $WarmupSeconds $prof $($mapDirs[$r])/$($maps[$r]).$($maps[$r])$(if ($Camera -ne 'Hero') { " Cam_$Camera" })$(if ($Expression) { " expr=$Expression" })$(if ($Pose) { " pose=$Pose" })"
 	$execCmds = "$quals,sg.ResolutionQuality $resQuality,r.ScreenPercentage $resQuality,py $pyArgs"
-	$args = @($ProjectFile, "/Game/Maps/$($maps[$r])", '-game', '-windowed', "-ResX=$Width", "-ResY=$Height", '-ForceRes',
+	$args = @($ProjectFile, "$($mapDirs[$r])/$($maps[$r])", '-game', '-windowed', "-ResX=$Width", "-ResY=$Height", '-ForceRes',
 		'-nosplash', '-NoSound', '-unattended', '-nohmd', "-Character=$Character", "-abslog=$log", "-ExecCmds=$execCmds")
 
 	Write-Host "Capturando $name ($Width x $Height, ruta $r)..."

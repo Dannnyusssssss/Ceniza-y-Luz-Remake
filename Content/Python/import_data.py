@@ -4,10 +4,12 @@ Run by ./Scripts/import.ps1 -DataOnly (inside the editor). The validation is pla
 nothing is created if any check fails. The data folder can be replaced with the CENIZA_DATA_DIR
 environment variable (used to test the validation with broken files).
 
-Creates in /Game/Data: DT_Balance, DT_Characters, DT_Quality (row structs in CenizaDataRows.h) and ST_Texts.
+Creates in /Game/Data: DT_Balance, DT_Characters, DT_Quality, DT_Enemies, DT_Waves (row structs in CenizaDataRows.h)
+and ST_Texts. Data/Arena.json is only validated (the map assembly reads it; it is not an asset).
 """
 import csv
 import io
+import json
 import os
 import re
 
@@ -30,6 +32,16 @@ QUALITY_COLS = ["Name", "Level", "HardwareScaling", "MaxRenderHeight", "ShadowMa
                 "MsaaSamples", "Fxaa", "LightShafts"]
 QUALITY_NAMES = ["Low", "Medium", "High", "Epic"]
 TEXT_COLS = ["Key", "SourceString"]
+BEHAVIORS = ("Charger", "Circler", "Brute", "Shooter")
+ENEMY_COLS = ["Name", "NameKey", "Behavior", "MaxHealth", "Radius", "Speed", "DetectRange", "AttackRange", "Windup", "Active",
+              "Recover", "Damage", "HitRadius", "Staggerable", "KnockbackTaken", "SparksMin", "SparksMax", "LungeSpeed",
+              "CircleRadius", "CircleTimeMin", "CircleTimeMax", "DashSpeed", "SlamReach", "PreferredRangeMin",
+              "PreferredRangeMax", "ProjectileSpeed", "ProjectileRadius", "ProjectileLifetime", "BodyColor", "AccentColor",
+              "GlowColor"]
+ENEMY_INT_COLS = ("Damage", "SparksMin", "SparksMax")
+ENEMY_BOOL_COLS = ("Staggerable",)
+ENEMY_TEXT_COLS = ("Name", "NameKey", "Behavior", "BodyColor", "AccentColor", "GlowColor")
+WAVE_COLS = ["Name", "Wave", "Kind", "Count"]
 
 
 class Report:
@@ -175,12 +187,110 @@ def validate_quality(rep):
                 rep.add(f, i, col, f"'{r[col]}' debe ser true o false")
 
 
+def validate_enemies(rep, text_keys):
+    """Returns the set of enemy names (for the waves)."""
+    f = "Enemies.csv"
+    rows = read_csv(f, ENEMY_COLS, rep)
+    if rows is None:
+        return set()
+    unique(rep, f, rows)
+    for i, r in rows:
+        if r["NameKey"] not in text_keys:
+            rep.add(f, i, "NameKey", f"la clave '{r['NameKey']}' no existe en Texts.csv")
+        if r["Behavior"] not in BEHAVIORS:
+            rep.add(f, i, "Behavior", f"'{r['Behavior']}' no es uno de {'|'.join(BEHAVIORS)}")
+        for col in ENEMY_COLS:
+            if col in ENEMY_TEXT_COLS:
+                continue
+            if col in ENEMY_BOOL_COLS:
+                if r[col] not in BOOLS:
+                    rep.add(f, i, col, f"'{r[col]}' debe ser true o false")
+                continue
+            v = number(rep, f, i, col, r[col], integer=col in ENEMY_INT_COLS)
+            if v is not None and v < 0:
+                rep.add(f, i, col, f"{v} no puede ser negativo")
+        for col in ("BodyColor", "AccentColor", "GlowColor"):
+            if not COLOR.match(r[col]):
+                rep.add(f, i, col, f"'{r[col]}' no tiene el formato #RRGGBB")
+        for lo, hi in (("SparksMin", "SparksMax"), ("CircleTimeMin", "CircleTimeMax"), ("PreferredRangeMin", "PreferredRangeMax")):
+            a, b = number(rep, f, i, lo, r[lo]), number(rep, f, i, hi, r[hi])
+            if a is not None and b is not None and a > b:
+                rep.add(f, i, lo, f"{lo} ({a}) es mayor que {hi} ({b})")
+        mh = number(rep, f, i, "MaxHealth", r["MaxHealth"])
+        if mh is not None and mh <= 0:
+            rep.add(f, i, "MaxHealth", "debe ser mayor que 0")
+    return {r["Name"] for _, r in rows}
+
+
+def validate_waves(rep, enemies):
+    f = "Waves.csv"
+    rows = read_csv(f, WAVE_COLS, rep)
+    if rows is None:
+        return
+    unique(rep, f, rows)
+    for i, r in rows:
+        if r["Kind"] not in enemies:
+            rep.add(f, i, "Kind", f"'{r['Kind']}' no es un enemigo de Enemies.csv")
+        w = number(rep, f, i, "Wave", r["Wave"], integer=True)
+        if w is not None and w < 1:
+            rep.add(f, i, "Wave", f"{w} debe ser 1 o mayor")
+        c = number(rep, f, i, "Count", r["Count"], integer=True)
+        if c is not None and c < 1:
+            rep.add(f, i, "Count", f"{c} debe ser 1 o mayor")
+
+
+def validate_arena(rep):
+    """Data/Arena.json: valid JSON with blocks (id, X, Y, halfX, halfY, height) and spawn points (id, X, Y)."""
+    f = "Arena.json"
+    path = os.path.join(DATA_DIR, f)
+    if not os.path.isfile(path):
+        rep.add(f, None, None, f"no existe ({path})")
+        return
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            data = json.load(fh)
+    except ValueError as e:
+        rep.add(f, None, None, f"no es JSON valido: {e}")
+        return
+    if not isinstance(data, dict):
+        rep.add(f, None, None, "la raiz debe ser un objeto")
+        return
+
+    def is_num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+    for key, fields in (("blocks", ("X", "Y", "halfX", "halfY", "height")), ("spawnPoints", ("X", "Y"))):
+        items = data.get(key)
+        if not isinstance(items, list) or not items:
+            rep.add(f, None, key, "debe ser una lista no vacia")
+            continue
+        ids = set()
+        for n, it in enumerate(items):
+            if not isinstance(it, dict) or not isinstance(it.get("id"), str) or it["id"] in ids:
+                rep.add(f, None, key, f"elemento {n}: falta 'id' de texto o esta repetido")
+                continue
+            ids.add(it["id"])
+            for fld in fields:
+                if not is_num(it.get(fld)):
+                    rep.add(f, None, key, f"{it['id']}: '{fld}' debe ser un numero")
+            for fld in ("halfX", "halfY", "height"):
+                if fld in it and is_num(it[fld]) and it[fld] <= 0:
+                    rep.add(f, None, key, f"{it['id']}: '{fld}' debe ser positivo")
+    if not is_num(data.get("halfSize")) or data.get("halfSize", 0) <= 0:
+        rep.add(f, None, "halfSize", "debe ser un numero positivo")
+    ps = data.get("playerStart")
+    if not isinstance(ps, dict) or not is_num(ps.get("X")) or not is_num(ps.get("Y")):
+        rep.add(f, None, "playerStart", "debe tener X e Y numericos")
+
+
 def validate_all():
     rep = Report()
     keys = validate_texts(rep)
     validate_balance(rep)
     validate_characters(rep, keys)
     validate_quality(rep)
+    validate_waves(rep, validate_enemies(rep, keys))
+    validate_arena(rep)
     return rep.errors
 
 
@@ -247,6 +357,8 @@ def main():
     import_data_table(unreal, "DT_Balance", "Balance.csv", "/Script/CenizaYLuz.CenizaBalanceRow")
     import_data_table(unreal, "DT_Characters", "Characters.csv", "/Script/CenizaYLuz.CenizaCharacterRow")
     import_data_table(unreal, "DT_Quality", "Quality.csv", "/Script/CenizaYLuz.CenizaQualityRow")
+    import_data_table(unreal, "DT_Enemies", "Enemies.csv", "/Script/CenizaYLuz.CenizaEnemyRow")
+    import_data_table(unreal, "DT_Waves", "Waves.csv", "/Script/CenizaYLuz.CenizaWaveRow")
     import_string_table(unreal)
     log("Datos importados.")
 
