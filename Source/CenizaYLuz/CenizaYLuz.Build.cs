@@ -6,6 +6,8 @@ public class CenizaYLuz : ModuleRules
 	public CenizaYLuz(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		// Each file compiles on its own: file-local names never collide, whatever files are being edited.
+		bUseUnity = false;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "ApplicationCore", "CenizaLogic" });
 		// Slate: the screens (built in code) and the application focus events (the game pauses when the window loses the focus).
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });

@@ -6,6 +6,8 @@ public class CenizaLogic : ModuleRules
 	public CenizaLogic(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		// Each file compiles on its own: file-local names never collide, whatever files are being edited.
+		bUseUnity = false;
 		PublicDependencyModuleNames.Add("Core");
 	}
 }

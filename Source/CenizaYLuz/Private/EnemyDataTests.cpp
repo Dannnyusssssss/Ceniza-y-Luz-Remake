@@ -46,13 +46,13 @@ namespace
 		return Row;
 	}
 
-	struct FColumn
+	struct FEnemyColumn
 	{
 		const TCHAR* Name;
 		FFieldClass* Type;
 	};
 
-	void CheckEnemyColumns(FAutomationTestBase& Test, const UScriptStruct* Struct, const TArray<FColumn>& Columns)
+	void CheckEnemyColumns(FAutomationTestBase& Test, const UScriptStruct* Struct, const TArray<FEnemyColumn>& Columns)
 	{
 		int32 PropertyCount = 0;
 		for (TFieldIterator<FProperty> It(Struct, EFieldIteratorFlags::ExcludeSuper); It; ++It)
@@ -60,7 +60,7 @@ namespace
 			++PropertyCount;
 		}
 		Test.TestEqual(*FString::Printf(TEXT("%s: number of columns"), *Struct->GetName()), PropertyCount, Columns.Num());
-		for (const FColumn& Column : Columns)
+		for (const FEnemyColumn& Column : Columns)
 		{
 			const FProperty* Property = Struct->FindPropertyByName(Column.Name);
 			if (Test.TestNotNull(*FString::Printf(TEXT("%s: column %s exists"), *Struct->GetName(), Column.Name), Property))
