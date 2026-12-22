@@ -1,25 +1,37 @@
 """Alba: modelo completo (cuerpo, cabeza con cara, pelo largo, ropa y capa), esqueleto común y postura de combate.
 
 Salida (espacio de exportación): una malla `SK_Alba` con las ranuras Body, Hair y Face, y el esqueleto
-`Armature`. Los colores no van horneados: región en el canal R del color de vértice (ver common.py).
+`Armature`. Alba lleva texturas pintadas en las tres ranuras (`T_Alba_Body`, `T_Alba_Hair`, `T_Alba_Face`) y conserva
+en el color de vértice la región (canal R, ver common.py) y el tono con la oclusión ya calculada (canal G), así que
+también se ve bien con el material de colores planos. `assemble` es la unión de Ciro, que sigue con colores planos.
 """
 
 import math
 import os
 
+import bmesh
 import bpy
+import numpy as np
 from mathutils import Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
+import alba_cloth_paint
+import alba_face
+import alba_hair
+import alba_hair_paint
+import alba_head
+import alba_outfit
+import alba_rose
 import body as bd
 import common as c
 import facepaint
-import hair
 import head as hd
-import outfit
 import skeleton as sk
 
 MESH_NAME = "SK_Alba"
 FACE_TEXTURE = "T_Alba_Face"
+BODY_TEXTURE = "T_Alba_Body"
+HAIR_TEXTURE = "T_Alba_Hair"
 MATERIALS = ("Body", "Hair", "Face")
 GRIP_TILT = 12.0  # grados que la hoja se inclina hacia los dedos respecto a la línea de los nudillos
 
@@ -39,13 +51,165 @@ def _materials():
 
 
 def build(ctx):
+    """Alba: cuerpo vestido, cabeza esculpida y pelo de mechones, con sus tres texturas."""
+    palette = ctx["palette"]
     p = bd.alba_params()
-    body_obj, joints = bd.build_body(p)
+    body_obj, joints = alba_outfit.base_body(p)
+    bare = alba_outfit.dress_body(body_obj, p)
+    skin = alba_outfit.Skin(body_obj)
+    clothes = alba_outfit.pieces(p, skin)
+    head_obj = alba_head.build()
+    guard = alba_outfit.Guard([body_obj, *clothes])
+    hair_obj = alba_hair.build(push=guard.push, rest=guard.under, extras=alba_rose.hair_ornament)
+    fringe = alba_hair.build.front
 
-    def pieces(_layout):
-        return [outfit.collar(p), outfit.sleeves_and_trims(p), outfit.belt(p), outfit.skirt(p), *outfit.cape(p)]
+    mats = _materials()
+    bare = set(bare)
+    for obj in [body_obj, head_obj, hair_obj, *clothes]:
+        c.ensure_attributes(obj)
+        obj.data.materials.clear()
+        for m in mats:
+            obj.data.materials.append(m)
+        for poly in obj.data.polygons:
+            poly.material_index = 1 if obj is hair_obj else 2 if obj is head_obj or (obj is body_obj and poly.index in bare) else 0
+    mesh = c.join([body_obj, head_obj, hair_obj, *clothes], MESH_NAME)
+    shade = _occlusion(mesh)
+    _soft_normals(mesh)
+    c.transform_to_export(mesh)
 
-    return assemble(ctx, MESH_NAME, FACE_TEXTURE, "Alba", p, body_obj, joints, hair.alba_hair, pieces)
+    grip = grip_frame(p)
+    layout = sk.bone_layout(p, joints, grip)
+    armature = sk.create_armature(layout, grip[1])
+    for name in sk.BONE_NAMES:
+        if name not in sk.NON_DEFORM and mesh.vertex_groups.get(name) is None:
+            mesh.vertex_groups.new(name=name)
+    _limit_weights(mesh)
+    sk.bind(mesh, armature)
+    c.write_region_colors(mesh)
+    _multiply_tone(mesh, shade)
+
+    path = lambda name: os.path.join(ctx["export_dir"], f"{name}.png")
+    face = alba_face.draw_atlas(path(FACE_TEXTURE), FACE_TEXTURE, palette, alba_head.contour_table(), alba_face.fringe_shadow(fringe))
+    body = alba_cloth_paint.paint_texture(path(BODY_TEXTURE), BODY_TEXTURE, palette[c.SKIN])
+    hair = alba_hair_paint.paint_texture(path(HAIR_TEXTURE), HAIR_TEXTURE)
+    _painted_materials(mats, body, hair, face)
+    return {
+        "mesh": mesh,
+        "armature": armature,
+        "export_objects": [armature, mesh],
+        "textures": [path(FACE_TEXTURE), path(BODY_TEXTURE), path(HAIR_TEXTURE)],
+        "layout": layout,
+        "grip": grip,
+        "params": p,
+        "face_material": mats[2],
+        "face_image": face,
+    }
+
+
+def _occlusion(mesh, rays=28, reach=0.085, strength=0.62):
+    """Oclusión ambiental por vértice con la pose de reposo: 1 al aire libre, menos en huecos y solapes."""
+    me = mesh.data
+    tree = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(q.vertices) for q in me.polygons])
+    # Direcciones repartidas en la semiesfera (espiral de Fibonacci con peso de coseno).
+    dirs = []
+    for k in range(rays):
+        r, a = math.sqrt((k + 0.5) / rays), k * 2.399963
+        dirs.append((r * math.cos(a), r * math.sin(a), math.sqrt(max(1 - r * r, 0.0))))
+    out = np.ones(len(me.vertices), np.float32)
+    for v in me.vertices:
+        n = v.normal
+        x = n.orthogonal().normalized()
+        y = n.cross(x)
+        o = v.co + n * 0.0022
+        hit = 0.0
+        for dx, dy, dz in dirs:
+            loc, _n, _i, d = tree.ray_cast(o, x * dx + y * dy + n * dz, reach)
+            if loc is not None:
+                hit += 1 - d / reach
+        out[v.index] = 1 - strength * min(hit / rays * 1.25, 1.0)
+    # Se suaviza entre vecinos: sin motas en los pétalos y las láminas que casi se tocan.
+    pairs = np.zeros(len(me.edges) * 2, np.int32)
+    me.edges.foreach_get("vertices", pairs)
+    a, b = pairs[0::2], pairs[1::2]
+    links = np.maximum(np.bincount(pairs, minlength=len(out)), 1)
+    for _ in range(3):
+        mean = (np.bincount(a, out[b], len(out)) + np.bincount(b, out[a], len(out))) / links
+        out = 0.45 * out + 0.55 * mean
+    return out.astype(np.float32)
+
+
+def _multiply_tone(mesh, shade):
+    """Multiplica el canal G (tono) por la oclusión de cada vértice."""
+    me = mesh.data
+    col = me.color_attributes[c.COLOR_ATTRIBUTE]
+    values = np.zeros(len(col.data) * 4, np.float32)
+    col.data.foreach_get("color_srgb", values)
+    values = values.reshape(-1, 4)
+    loops = np.zeros(len(me.loops), np.int32)
+    me.loops.foreach_get("vertex_index", loops)
+    values[:, 1] = np.round(np.clip(values[:, 1] * shade[loops], 0, 1) * 255) / 255
+    col.data.foreach_set("color_srgb", values.ravel())
+
+
+def _soft_normals(mesh):
+    """Normales suaves. Las de la cara miran algo más hacia delante (la cara no lleva luz: solo cuentan en el contorno) y las
+    del pelo se mezclan con las del volumen del peinado: la luz lo recorre en zonas amplias, no hebra a hebra."""
+    me = mesh.data
+    count = len(me.vertices)
+    face = np.zeros(count, bool)
+    for q in me.polygons:
+        if q.material_index == 2:
+            for i in q.vertices:
+                face[i] = True
+    lock = np.zeros(count, np.float32)
+    mark = me.attributes.get(alba_hair.LOCK)
+    mark.data.foreach_get("value", lock)
+    forward = Vector((0.0, -1.0, 0.05)).normalized()
+    normals = []
+    for v in me.vertices:
+        n = me.vertex_normals[v.index].vector.copy()
+        if face[v.index]:
+            k = 0.55 * min(max((-n.y - 0.05) / 0.60, 0.0), 1.0)
+            n = (n * (1 - k) + forward * k).normalized()
+        elif lock[v.index] > 0.5:
+            volume = alba_hair.volume_normal(v.co)
+            k = 0.60 * min(max((n.dot(volume) + 0.10) / 0.50, 0.0), 1.0)
+            n = (n * (1 - k) + volume * k).normalized()
+        normals.append(tuple(n))
+    me.normals_split_custom_set_from_vertices(normals)
+    me.attributes.remove(me.attributes[alba_hair.LOCK])
+
+
+def _limit_weights(mesh, max_influences=4):
+    """Como `_clean_weights`, directamente sobre la capa de deformación (la malla de Alba tiene más vértices)."""
+    bm = bmesh.new()
+    bm.from_mesh(mesh.data)
+    layer = bm.verts.layers.deform.verify()
+    for v in bm.verts:
+        dv = v[layer]
+        keep = sorted(((w, g) for g, w in dv.items() if w > 1e-4), reverse=True)[:max_influences]
+        total = sum(w for w, _g in keep) or 1.0
+        dv.clear()
+        for w, g in keep:
+            dv[g] = w / total
+    normals = np.zeros(len(mesh.data.loops) * 3, np.float32)
+    mesh.data.corner_normals.foreach_get("vector", normals)
+    bm.to_mesh(mesh.data)
+    bm.free()
+    mesh.data.normals_split_custom_set(normals.reshape(-1, 3).tolist())
+
+
+def _painted_materials(mats, body, hair, face):
+    """Materiales del .blend con las texturas (los reales están en Unreal)."""
+    for m, image in zip(mats, (body, hair, face)):
+        nt = m.node_tree
+        nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        bsdf = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = image
+        nt.links.new(tex.outputs["Color"], bsdf.inputs["Color"])
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
 
 def assemble(ctx, mesh_name, face_texture, character, p, body_obj, joints, hair_fn, pieces_fn, hair_body=()):

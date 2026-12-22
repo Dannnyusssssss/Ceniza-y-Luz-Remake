@@ -1,8 +1,9 @@
 """Materials of the Blender Alba and the Light Blade, assigned to the imported meshes (run after import_alba.py and
 build_materials.py). Colours are read from Data/Characters.csv (row Alba), the same source as DT_Characters.
 
-Creates in /Game/Materials: M_FaceAtlas (master) and the instances MI_Alba_Body, MI_Alba_Hair, MI_Alba_Face,
-MI_Alba_Blade, MI_Alba_Hilt and MI_Alba_Outline. Assigns the slots of SK_Alba (Body, Hair, Face), of SM_Blade
+Creates in /Game/Materials: M_FaceAtlas, M_CharPainted (masters) and the instances MI_Alba_Body, MI_Alba_Hair,
+MI_Alba_Face, MI_Alba_Blade, MI_Alba_Hilt and MI_Alba_Outline. Body and Hair use the painted textures T_<Name>_Body and
+T_<Name>_Hair when both exist (Alba); without them, the flat colours by region of M_CharBody (Ciro). Assigns the slots of SK_Alba (Body, Hair, Face), of SM_Blade
 (Blade, Hilt) and the contour (inverted hull) as the overlay material of SK_Alba.
 """
 import csv
@@ -101,6 +102,85 @@ def build_face_master():
     link(lit, em, "A")
     link(hit, em, "B")
     mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(m)
+    return m
+
+
+def custom(mat, code, inputs, x, y, desc):
+    c = node(mat, unreal.MaterialExpressionCustom, x, y, code=code, description=desc,
+             output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    ins = []
+    for nm in inputs:
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", nm)
+        ins.append(ci)
+    c.set_editor_property("inputs", ins)
+    return c
+
+
+def scalar(mat, name, value, x, y):
+    return node(mat, unreal.MaterialExpressionScalarParameter, x, y, parameter_name=name, default_value=value)
+
+
+def build_painted_master():
+    """Painted body and hair: texture x tone of the vertex colour (G: baked occlusion and inner sides of the cloth).
+    Default Lit like M_CharBody, so the bands and the contour of M_PP_Anime still apply. Lift emits part of the colour
+    (no black shadows) and Rim adds a soft coloured backlight on the silhouette, weaker inside the folds."""
+    path = MAT_DIR + "/M_CharPainted"
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        m = unreal.load_asset(path)
+        mel.delete_all_material_expressions(m)
+    else:
+        m = tools.create_asset("M_CharPainted", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_skeletal_mesh", True)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+    t = node(m, unreal.MaterialExpressionTextureSampleParameter2D, -1300, -100, parameter_name="PaintTexture",
+             sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    vc = node(m, unreal.MaterialExpressionVertexColor, -1300, 250)
+    srgb = scalar(m, "VCSrgb", 0.0, -1300, 400)  # 1 if the importer stores the vertex colours gamma-encoded
+    tone = custom(m, "float g = VC.g; if (VCSrgb > 0.5) g = pow(saturate(g), 0.4545); return lerp(1.0, g, ToneAmount);",
+                  ["VC", "VCSrgb", "ToneAmount"], -950, 250, "ToneMul")
+    link(vc, tone, "VC")
+    link(srgb, tone, "VCSrgb")
+    link(scalar(m, "ToneAmount", 0.8, -1300, 520), tone, "ToneAmount")
+    shaded = node(m, unreal.MaterialExpressionMultiply, -650, 0)
+    mel.connect_material_expressions(t, "RGB", shaded, "A")
+    link(tone, shaded, "B")
+    mel.connect_material_property(shaded, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(scalar(m, "Roughness", 0.8, -650, -150), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    lift = node(m, unreal.MaterialExpressionMultiply, -400, 150)
+    link(shaded, lift, "A")
+    link(scalar(m, "Lift", 0.35, -650, 200), lift, "B")
+    # Backlight: strongest on the silhouette, squared by the tone so the folds and the inner hair stay calm.
+    rim = custom(m, "float g = VC.g; if (VCSrgb > 0.5) g = pow(saturate(g), 0.4545);"
+                    " float f = pow(saturate(1.0 - saturate(dot(normalize(N), normalize(V)))), RimPower); return f * g * g * RimAmount;",
+                 ["VC", "VCSrgb", "N", "V", "RimPower", "RimAmount"], -650, 500, "Rim")
+    link(vc, rim, "VC")
+    link(srgb, rim, "VCSrgb")
+    link(node(m, unreal.MaterialExpressionPixelNormalWS, -950, 600), rim, "N")
+    link(node(m, unreal.MaterialExpressionCameraVectorWS, -950, 700), rim, "V")
+    link(scalar(m, "RimPower", 4.0, -950, 800), rim, "RimPower")
+    link(scalar(m, "RimAmount", 0.4, -950, 900), rim, "RimAmount")
+    color = node(m, unreal.MaterialExpressionVectorParameter, -650, 750, parameter_name="RimColor",
+                 default_value=unreal.LinearColor(0.60, 0.05, 0.17, 1))
+    glow = node(m, unreal.MaterialExpressionMultiply, -400, 550)
+    link(rim, glow, "A")
+    link(color, glow, "B")
+    # Soft hit tint like the other character materials (the code animates HitFlash, capped at 45 %).
+    k = node(m, unreal.MaterialExpressionMultiply, -650, 950, const_b=0.45)
+    link(scalar(m, "HitFlash", 0.0, -950, 1000), k, "A")
+    hit_color = node(m, unreal.MaterialExpressionVectorParameter, -650, 1050, parameter_name="HitColor",
+                     default_value=unreal.LinearColor(1.0, 0.93, 0.8, 1))
+    hit = node(m, unreal.MaterialExpressionMultiply, -400, 950)
+    link(k, hit, "A")
+    link(hit_color, hit, "B")
+    a1 = node(m, unreal.MaterialExpressionAdd, -200, 300)
+    link(lift, a1, "A")
+    link(glow, a1, "B")
+    a2 = node(m, unreal.MaterialExpressionAdd, -50, 400)
+    link(a1, a2, "A")
+    link(hit, a2, "B")
+    mel.connect_material_property(a2, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.recompile_material(m)
     return m
 
@@ -250,8 +330,16 @@ def build_character(name):
     if tex is None:
         raise RuntimeError("Falta T_%s_Face: ejecuta import_twins.py primero" % name)
     pre = "MI_%s_" % name
-    body = make_instance(pre + "Body", "M_CharBody", {"Lift": 0.35, "ToneAmount": 0.6}, region_colors)
-    hair = make_instance(pre + "Hair", "M_CharBody", {"Lift": 1.0, "ToneAmount": 0.35}, region_colors)
+    paint = {slot: folder + "T_%s_%s" % (name, slot) for slot in ("Body", "Hair")}
+    if all(unreal.EditorAssetLibrary.does_asset_exist(p) for p in paint.values()):
+        rim = {"RimColor": (0.60, 0.05, 0.17, 1.0)}
+        body = make_instance(pre + "Body", "M_CharPainted", {"Lift": 0.35, "ToneAmount": 0.85, "RimAmount": 0.35}, rim,
+                             {"PaintTexture": unreal.load_asset(paint["Body"])})
+        hair = make_instance(pre + "Hair", "M_CharPainted", {"Lift": 0.90, "ToneAmount": 0.65, "RimAmount": 0.60}, rim,
+                             {"PaintTexture": unreal.load_asset(paint["Hair"])})
+    else:
+        body = make_instance(pre + "Body", "M_CharBody", {"Lift": 0.35, "ToneAmount": 0.6}, region_colors)
+        hair = make_instance(pre + "Hair", "M_CharBody", {"Lift": 1.0, "ToneAmount": 0.35}, region_colors)
     face = make_instance(pre + "Face", "M_FaceAtlas", {"AtlasFrames": float(ATLAS_FRAMES), "Expression": 0.0, "FaceBright": 3.0},
                          {"SkinColor": region_colors["Skin"]}, {"FaceTexture": tex})
     blade = make_instance(pre + "Blade", "M_Blade", vectors={"BladeColor": region_colors["Blade"]})
@@ -263,6 +351,7 @@ def build_character(name):
 
 def run():
     build_face_master()
+    build_painted_master()
     build_outline_master()
     blade, hilt = build_character("Alba")
     build_character("Ciro")

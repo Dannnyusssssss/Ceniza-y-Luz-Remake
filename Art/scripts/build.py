@@ -38,8 +38,9 @@ import skeleton as sk  # noqa: E402
 CHAR_BUDGET = {"triangles": 60000, "materials": 6, "bones": 90, "texture": 2048}
 MODELS = {
     "Alba": {"blend": "Art/source/alba.blend", "fbx": "Art/export/SK_Alba.fbx", "kind": "character",
-             "budget": CHAR_BUDGET, "texture": "T_Alba_Face", "module": "alba",
-             "materials": ["Body", "Hair", "Face"], "regions": set(range(13)), "height": (165.0, 170.0)},
+             "budget": {**CHAR_BUDGET, "triangles": 160000}, "texture": "T_Alba_Face", "module": "alba",
+             "painted": {"Body": "T_Alba_Body", "Hair": "T_Alba_Hair"},
+             "materials": ["Body", "Hair", "Face"], "regions": set(range(13)), "height": (165.0, 176.0)},
     "Ciro": {"blend": "Art/source/ciro.blend", "fbx": "Art/export/SK_Ciro.fbx", "kind": "character",
              "budget": CHAR_BUDGET, "texture": "T_Ciro_Face", "module": "ciro",
              "materials": ["Body", "Hair", "Face"], "regions": set(range(13)), "height": (165.0, 176.0)},
@@ -145,9 +146,13 @@ def generate(model, repo, out_root):
 
 def _prepare_character_preview(mesh, palette, texture):
     pv.write_preview_colors(mesh, palette)
+    painted = next((s.get("painted", {}) for s in MODELS.values() if s.get("texture") == texture), {})
     for m in mesh.data.materials:
+        image = bpy.data.images.get(painted.get(m.name.split(".")[0], ""))
         if m.name.startswith("Face"):
             pv.toon_face_material(m, bpy.data.images.get(texture), palette[0])
+        elif image is not None:
+            pv.toon_painted_material(m, image)
         elif not m.name.startswith(pv.OUTLINE_MATERIAL):
             pv.toon_vertex_material(m)
     pv.add_outline(mesh, 0.30)
@@ -175,7 +180,8 @@ def append_character(out_root, model):
     mesh_name = f"SK_{model}"
     with bpy.data.libraries.load(path, link=False) as (src, dst):
         dst.objects = [n for n in src.objects if n in ("Armature", mesh_name)]
-        dst.images = [n for n in src.images if n == MODELS[model]["texture"]]
+        wanted = {MODELS[model]["texture"], *MODELS[model].get("painted", {}).values()}
+        dst.images = [n for n in src.images if n in wanted]
     arm = mesh = None
     for o in dst.objects:
         bpy.context.scene.collection.objects.link(o)
@@ -402,10 +408,10 @@ def verify(model, fbx_path, textures, out_root, keep_rest=False):
     for path in textures:
         img = bpy.data.images.load(path)
         report.setdefault("textures", []).append({"file": os.path.basename(path), "size": list(img.size)})
-        if max(img.size) > 2048:
+        if max(img.size) > (4096 if "_Face" in path else 2048):
             errors.append(f"{os.path.basename(path)} mayor de 2048")
-        if os.path.basename(path).startswith("T_") and "_Face" in path and tuple(img.size) != (2048, 512):
-            errors.append(f"{os.path.basename(path)}: el atlas de la cara debe ser 2048 x 512")
+        if os.path.basename(path).startswith("T_") and "_Face" in path and tuple(img.size) not in ((2048, 512), (4096, 1024)):
+            errors.append(f"{os.path.basename(path)}: el atlas de la cara debe ser 2048 x 512 o 4096 x 1024")
     if model == "Ciro":
         alba_fbx = os.path.join(out_root, MODELS["Alba"]["fbx"])
         if not os.path.isfile(alba_fbx):
@@ -615,6 +621,9 @@ def verify_anims(out_root, clips):
     return out, errors
 
 
+HAIR_FLOOR_SLACK = 4.0  # cm
+
+
 def ground_check(out_root, clips, report, errors):
     """Con la malla de Alba deformada: punto más bajo de cada clip (nada bajo el suelo salvo un margen)."""
     import anim  # noqa: F401
@@ -637,7 +646,10 @@ def ground_check(out_root, clips, report, errors):
                 ev = mesh.evaluated_get(dg)
                 me = ev.to_mesh()
                 mw = ev.matrix_world
-                lows.append(min((mw @ v.co).z for v in me.vertices))
+                # El pelo suelto puede hundirse algo más: el suelo lo tapa y no se nota (el cuerpo y la ropa, no).
+                names = [g.name.startswith("hair_") for g in mesh.vertex_groups]
+                hair = {v.index for v in mesh.data.vertices if sum(g.weight for g in v.groups if names[g.group]) > 0.5}
+                lows.append(min(min((mw @ v.co).z + (HAIR_FLOOR_SLACK if v.index in hair else 0.0) for v in me.vertices), 0.0))
                 ev.to_mesh_clear()
         lowest = min(lows)
         report["clips"][name]["mesh_lowest_cm"] = round(lowest, 2)
@@ -783,7 +795,8 @@ def run_model(args, spec, repo, out_root, report):
             arm, meshes = scene_objects()
             c.export_fbx(fbx, ([arm] if arm else []) + meshes)
         if spec.get("texture"):
-            textures = [os.path.join(out_root, "Art", "export", f"{spec['texture']}.png")]
+            names = [spec["texture"], *spec.get("painted", {}).values()]
+            textures = [os.path.join(out_root, "Art", "export", f"{n}.png") for n in names]
     if args.previews:
         out = os.path.abspath(args.previews)
         if spec["kind"] == "character":

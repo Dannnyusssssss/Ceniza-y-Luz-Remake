@@ -37,7 +37,7 @@ acción `A_*` de `anims.blend`).
 
 | Fuente | Salida | Contenido |
 |---|---|---|
-| `Art/scripts/characters/alba.py` | `SK_Alba.fbx`, `T_Alba_Face.png` | Alba |
+| `Art/scripts/characters/alba.py` | `SK_Alba.fbx`, `T_Alba_Face.png`, `T_Alba_Body.png`, `T_Alba_Hair.png` | Alba |
 | `Art/scripts/characters/ciro.py` | `SK_Ciro.fbx`, `T_Ciro_Face.png` | Ciro |
 | `Art/scripts/props/blade.py` | `SM_Blade.fbx` | La Hoja de Luz |
 | `Art/scripts/props/dummy.py` | `SM_Dummy.fbx` | Muñeco de práctica |
@@ -53,7 +53,11 @@ Los `.blend` de los enemigos son `Art/source/<nombre>.blend` (el proyectil, `tir
 Piezas comunes: `characters/body.py` (cuerpo), `head.py` (cabeza), `hair.py` (peinados), `outfit.py` y
 `outfit_ciro.py` (ropa), `lib/skeleton.py` (esqueleto y posturas), `lib/rig.py` (rig de animación por código),
 `lib/secondary.py` (movimiento secundario horneado), `lib/facepaint.py` (atlas de la cara), `lib/preview.py`
-(vistas previas), `build.py` (punto de entrada y comprobaciones). Para los enemigos: `enemies/enemy_kit.py`
+(vistas previas), `build.py` (punto de entrada y comprobaciones). Alba tiene sus propias piezas, `alba_*.py`: cabeza
+esculpida (`alba_head`), cara pintada (`alba_face`), manos (`alba_hands`), peinado por masas que se apoyan unas en otras
+(`alba_hair`) con su textura (`alba_hair_paint`), rosas (`alba_rose`), traje (`alba_outfit`) y pintura de la ropa
+(`alba_cloth_paint`); pintan con `lib/paint.py` (trazos, degradados y manchas) y reparten la textura con `lib/atlas.py`.
+Para los enemigos: `enemies/enemy_kit.py`
 (paleta, pesos por pieza, esqueleto, poses, horneado de clips, exportación y comprobaciones) y `lib/creature.py`
 (cuerpos de revolución, tubos con punta, ojos, cejas, bocas y piedras). Herramientas de vista previa que no
 exportan nada: `enemies/brumilla_variants.py` (las variantes de diseño de la Brumilla) y `enemies/lineup.py`
@@ -69,7 +73,7 @@ exportan nada: `enemies/brumilla_variants.py` (las variantes de diseño de la Br
 - **Materiales (ranuras):** personajes `Body`, `Hair` y `Face`; la Hoja `Blade` y `Hilt`; el muñeco `Body`;
   enemigos y proyectil `Body` y `Glow` (`Glow` lleva todo lo que brilla: ojos, brasas y su brillo blanco; es la
   ranura que se enciende como aviso de ataque). Los colores no van horneados: los pone el material del motor
-  según la región.
+  según la región. La excepción es Alba, que lleva texturas pintadas (ver «Texturas de Alba»).
 
 ### Regiones en el color de vértice
 
@@ -125,6 +129,18 @@ En los enemigos y el proyectil, los colores salen de las tres columnas de su fil
 cerrados (parpadeo), 2 esfuerzo o daño, 3 libre (copia de la neutra). RGB es el color del rasgo y A su
 cobertura: el material mezcla la piel con RGB según A. Las caras del material `Face` tienen una UV plana que
 apunta a la celda 0; para cambiar de expresión se desplaza U en `celda / 4`.
+
+La celda de Alba mide 1024 (4096 × 1024 en total). La franja de arriba de cada celda, que siempre tapa el pelo,
+lleva pintados el cuello y el escote: van en la ranura `Face` para que la piel tenga el mismo tono que la cara.
+
+### Texturas de Alba
+
+`T_Alba_Body.png` y `T_Alba_Hair.png`, 2048 × 2048, sRGB: ropa, brazos y botas, y pelo con rosas y hojas. Cada prenda
+tiene su recorte (`ATLAS` en `alba_cloth_paint.py`) y cada masa de pelo usa una tira pintada de la raíz a la punta, con el
+brillo en anillo siempre a la misma altura. Las normales del pelo mezclan las de la malla con las del volumen del peinado
+(la luz lo recorre en zonas amplias), así que al importar hay que conservar las del FBX. El canal **G** del color de vértice lleva además la oclusión ambiental
+calculada en reposo: el material (`M_CharPainted`) multiplica la textura por ese tono. La región sigue en **R**: la usa
+el contorno y permite ver a Alba con colores planos (`M_CharBody`) si faltan las texturas.
 
 ### Esqueleto común
 
@@ -217,7 +233,8 @@ CSV. Si cambian esos tiempos, se vuelven a generar los clips.
 
 | Modelo | Triángulos | Materiales | Huesos | Texturas |
 |---|---|---|---|---|
-| Protagonistas (`SK_Alba`, `SK_Ciro`) | ≤ 60 000 | ≤ 6 | ≤ 90 | ≤ 2048² |
+| `SK_Alba` | ≤ 160 000 | ≤ 6 | ≤ 90 | ≤ 2048² (la cara, 4096 × 1024) |
+| `SK_Ciro` | ≤ 60 000 | ≤ 6 | ≤ 90 | ≤ 2048² |
 | Objetos (`SM_Blade`, `SM_Dummy`, `SM_TiradorProjectile`) | ≤ 5 000 | ≤ 2 | 0 | — |
 | Enemigos (`SK_Brumilla`, `SK_Acechador`, `SK_Coloso`, `SK_Tirador`) | ≤ 25 000 | ≤ 4 | ≤ 40 | ≤ 2048² |
 
@@ -225,7 +242,8 @@ Los LOD se generan en Unreal. `./Scripts/art.ps1` reimporta cada FBX y comprueba
 huesos (lista y orden idénticos en los dos gemelos y en cada clip), regiones válidas, todos los vértices con
 peso y como mucho 4 influencias, altura, que el modelo mire a +X y que las normales de la cara miren adelante.
 En los clips: duración frente a `Data/Balance.csv` (±1 fotograma), raíz quieta, pies que no atraviesan el suelo
-ni patinan, punto más bajo de la malla deformada y que en el fotograma de impacto la Hoja esté delante.
+ni patinan, punto más bajo de la malla deformada (con 4 cm de margen para el pelo suelto) y que en el fotograma de
+impacto la Hoja esté delante.
 En los enemigos: ranuras `Body` y `Glow` (cada cara en la suya según su región), huesos del módulo, pesos,
 alto, que los ojos miren a +X y, en cada clip, duración frente a los CSV (±1 fotograma), raíz quieta y que la
 malla deformada no baje del suelo.

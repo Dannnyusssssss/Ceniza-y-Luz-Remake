@@ -1,8 +1,8 @@
-"""Imports the final art exported from Blender (Art/export/*.fbx, T_*_Face.png) with Interchange.
+"""Imports the final art exported from Blender (Art/export/*.fbx, T_*.png) with Interchange.
 
 Result (reproducible: running it again replaces the same assets, nothing is duplicated):
   /Game/Characters/Shared/SKEL_Twins        shared skeleton of Alba and Ciro (79 bones)
-  /Game/Characters/Alba/SK_Alba, T_Alba_Face
+  /Game/Characters/Alba/SK_Alba, T_Alba_Face, T_Alba_Body, T_Alba_Hair (painted clothes and hair)
   /Game/Characters/Ciro/SK_Ciro, T_Ciro_Face
   /Game/Characters/Shared/Anims/A_*         the 9 clips, once, on SKEL_Twins (30 fps, no root motion)
   /Game/Props/Blade/SM_Blade, /Game/Props/Dummy/SM_Dummy (simple collision)
@@ -25,6 +25,7 @@ SKEL_PATH = SHARED_DIR + "/SKEL_Twins"
 EXPECTED_BONES = 79
 CLIPS = ("A_Idle", "A_Walk", "A_Run", "A_Dodge", "A_Attack1", "A_Attack2", "A_Attack3", "A_Hurt", "A_Fall")
 LOD_COUNT = 3
+PAINTED = {"Alba": ("Body", "Hair")}  # slots with their own painted texture T_<Name>_<Slot>
 
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 eal = unreal.EditorAssetLibrary
@@ -176,15 +177,20 @@ def make_lods(mesh):
     unreal.log("ART_LOD %s ok=%s lods=%d" % (mesh.get_name(), ok, sub.get_lod_count(mesh)))
 
 
-def import_texture(name, folder):
+def import_texture(name, folder, painted=False):
     import_file(os.path.join(export_dir(), name + ".png"), folder, None)
     tex = unreal.load_asset(folder + "/" + name)
     tex.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
     tex.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
     tex.set_editor_property("srgb", True)
-    # Thin lines (mouth, nose, lashes) must not vanish: no mip chain, so the cells of the atlas never bleed either.
-    tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
-    tex.set_editor_property("never_stream", True)
+    if painted:
+        # Wide painted surfaces, also seen from far away: mip chain (no shimmer) and BC7 (clean gradients).
+        tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP)
+        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_BC7)
+    else:
+        # Thin lines (mouth, nose, lashes) must not vanish: no mip chain, so the cells of the atlas never bleed either.
+        tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+        tex.set_editor_property("never_stream", True)
     unreal.log("ART_TEXTURE %s %dx%d" % (name, tex.blueprint_get_size_x(), tex.blueprint_get_size_y()))
     eal.save_loaded_asset(tex, only_if_is_dirty=False)
 
@@ -215,6 +221,8 @@ def import_characters():
         check_socket(mesh)
         eal.save_loaded_asset(mesh, only_if_is_dirty=False)
         import_texture("T_%s_Face" % name, folder)
+        for slot in PAINTED.get(name, ()):
+            import_texture("T_%s_%s" % (name, slot), folder, painted=True)
 
 
 def import_anims():

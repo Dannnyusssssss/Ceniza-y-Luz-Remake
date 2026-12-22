@@ -1,3 +1,3 @@
 Name,NameKey,TaglineKey,SiblingId,HairStyle,Accessory,HeightScale,SkinColor,HairColor,EyesColor,IrisColor,OutfitColor,OutfitDarkColor,AccentColor,ClothColor,PantsColor,BootsColor,BladeColor,HiltColor,GuardColor
-Alba,Character.Alba.Name,Character.Alba.Tagline,Ciro,LongLoose,Cape,1.0,#f1c6a4,#8a3a2c,#2b1d2e,#c9782f,#e8734f,#a8452f,#f4bd4f,#f2a93b,#4a3a5c,#5b3a29,#fff1b8,#6b4b2e,#e8c25a
+Alba,Character.Alba.Name,Character.Alba.Tagline,Ciro,LongLoose,Cape,1.0,#fce2da,#c4163a,#2c2a36,#ff5a78,#33203c,#22122a,#e2b155,#9c1740,#64187f,#2a1a33,#fff1b8,#6b4b2e,#e8c25a
 Ciro,Character.Ciro.Name,Character.Ciro.Tagline,Alba,ShortSpiky,Scarf,1.04,#f1c6a4,#222a44,#1d2230,#3a86c4,#2fa39a,#2b3f78,#a6e6dc,#4058b8,#2e2a3a,#4a3426,#fff1b8,#6b4b2e,#e8c25a

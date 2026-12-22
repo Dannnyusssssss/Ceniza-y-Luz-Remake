@@ -66,6 +66,33 @@ def toon_vertex_material(mat, emission=0.0):
     _toon_nodes(mat, _attribute_color, emission)
 
 
+def toon_painted_material(mat, image):
+    """Textura pintada x tono del color de vértice (canal G: oclusión y revés de las telas)."""
+
+    def color(nt, socket):
+        uv = nt.nodes.new("ShaderNodeUVMap")
+        uv.uv_map = c.UV_NAME
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = image
+        attr = nt.nodes.new("ShaderNodeAttribute")
+        attr.attribute_name = c.COLOR_ATTRIBUTE
+        split = nt.nodes.new("ShaderNodeSeparateColor")
+        gamma = nt.nodes.new("ShaderNodeGamma")                 # el tono está guardado en sRGB
+        gamma.inputs["Gamma"].default_value = 1.0 / 2.2
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        _mix_socket(mix, "Factor", "VALUE").default_value = 0.6
+        nt.links.new(uv.outputs["UV"], tex.inputs["Vector"])
+        nt.links.new(attr.outputs["Color"], gamma.inputs["Color"])
+        nt.links.new(gamma.outputs["Color"], split.inputs["Color"])
+        nt.links.new(tex.outputs["Color"], _mix_socket(mix, "A"))
+        nt.links.new(split.outputs["Green"], _mix_socket(mix, "B"))
+        nt.links.new(_mix_socket(mix, "Result", output=True), socket)
+
+    _toon_nodes(mat, color)
+
+
 def toon_face_material(mat, image, skin_hex, cells=4):
     """Cara: mezcla piel (dato) con la textura según su alfa; `mapping` elige la expresión."""
 
