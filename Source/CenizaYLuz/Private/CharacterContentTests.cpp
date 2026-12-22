@@ -22,7 +22,7 @@ namespace
 	constexpr int32 CharacterBoneCount = 79;
 	constexpr int32 CharacterMaxTriangles = 60000;
 	/** Alba is modelled lock by lock and petal by petal (docs/ART.md); the engine's LODs take care of the distance. */
-	constexpr int32 AlbaMaxTriangles = 160000;
+	constexpr int32 AlbaMaxTriangles = 280000;
 	constexpr int32 CharacterMaxMaterials = 6;
 	constexpr int32 DummyMaxTriangles = 5000;
 	const TCHAR* const CharacterIds[] = {TEXT("Alba"), TEXT("Ciro")};

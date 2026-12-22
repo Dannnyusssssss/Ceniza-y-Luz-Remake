@@ -125,7 +125,8 @@ def scalar(mat, name, value, x, y):
 def build_painted_master():
     """Painted body and hair: texture x tone of the vertex colour (G: baked occlusion and inner sides of the cloth).
     Default Lit like M_CharBody, so the bands and the contour of M_PP_Anime still apply. Lift emits part of the colour
-    (no black shadows) and Rim adds a soft coloured backlight on the silhouette, weaker inside the folds."""
+    (no black shadows), Rim adds a soft coloured backlight on the silhouette, weaker inside the folds, and Edge a crisp
+    bright one that always comes from behind, upper left of the screen (EdgeAmount 0 turns it off)."""
     path = MAT_DIR + "/M_CharPainted"
     if unreal.EditorAssetLibrary.does_asset_exist(path):
         m = unreal.load_asset(path)
@@ -174,9 +175,30 @@ def build_painted_master():
     hit = node(m, unreal.MaterialExpressionMultiply, -400, 950)
     link(k, hit, "A")
     link(hit_color, hit, "B")
+    # Crisp edge light. The screen axes come from the camera vector and the world up, so it needs no extra nodes.
+    edge = custom(m, "float g = VC.g; if (VCSrgb > 0.5) g = pow(saturate(g), 0.4545);"
+                     " float3 n = normalize(N); float3 v = normalize(V);"
+                     " float3 r = normalize(cross(v, float3(0.0, 0.0, 1.0)) + float3(0.0001, 0.0, 0.0)); float3 u = cross(r, v);"
+                     " float3 l = normalize(-0.74 * r + 0.40 * u - 0.50 * v); float nv = dot(n, v);"
+                     " float e = smoothstep(0.68, 0.82, 1.0 - saturate(nv)) * smoothstep(0.14, 0.42, dot(n, l)) * smoothstep(-0.02, 0.12, nv);"
+                     " return e * smoothstep(0.42, 0.84, g) * EdgeAmount;",
+                  ["VC", "VCSrgb", "N", "V", "EdgeAmount"], -650, 1250, "Edge")
+    link(vc, edge, "VC")
+    link(srgb, edge, "VCSrgb")
+    link(node(m, unreal.MaterialExpressionPixelNormalWS, -950, 1200), edge, "N")
+    link(node(m, unreal.MaterialExpressionCameraVectorWS, -950, 1300), edge, "V")
+    link(scalar(m, "EdgeAmount", 0.0, -950, 1400), edge, "EdgeAmount")
+    edge_color = node(m, unreal.MaterialExpressionVectorParameter, -650, 1450, parameter_name="EdgeColor",
+                      default_value=unreal.LinearColor(3.0, 2.35, 2.5, 1))
+    edge_light = node(m, unreal.MaterialExpressionMultiply, -400, 1250)
+    link(edge, edge_light, "A")
+    link(edge_color, edge_light, "B")
+    back = node(m, unreal.MaterialExpressionAdd, -300, 700)
+    link(glow, back, "A")
+    link(edge_light, back, "B")
     a1 = node(m, unreal.MaterialExpressionAdd, -200, 300)
     link(lift, a1, "A")
-    link(glow, a1, "B")
+    link(back, a1, "B")
     a2 = node(m, unreal.MaterialExpressionAdd, -50, 400)
     link(a1, a2, "A")
     link(hit, a2, "B")
@@ -198,7 +220,7 @@ return c;
 def build_outline_master():
     """Inverted-hull contour for characters (overlay material): thinner than M_Outline, warm dark colour by region
     (skin brown, hair garnet, cloth dark garnet, trims dark gold) and pushed back in depth so it never pokes through
-    sleeves and seams of the body."""
+    sleeves and seams of the body. Faces with B = 1 in the vertex colour (eyeballs and lashes) have no contour."""
     path = MAT_DIR + "/M_OutlineChar"
     if unreal.EditorAssetLibrary.does_asset_exist(path):
         m = unreal.load_asset(path)
@@ -232,7 +254,10 @@ def build_outline_master():
     link(sign, neg, "A")
     sat = node(m, unreal.MaterialExpressionSaturate, -400, 300)
     link(neg, sat, "")
-    mel.connect_material_property(sat, "", unreal.MaterialProperty.MP_OPACITY_MASK)
+    drawn = custom(m, "return Back * (1.0 - step(0.5, VC.b));", ["Back", "VC"], -200, 300, "ContourMask")
+    link(sat, drawn, "Back")
+    link(vc, drawn, "VC")
+    mel.connect_material_property(drawn, "", unreal.MaterialProperty.MP_OPACITY_MASK)
     # width in cm along the normal grows with the distance to the camera, with a tight clamp
     vn = node(m, unreal.MaterialExpressionVertexNormalWS, -900, 500)
     cam = node(m, unreal.MaterialExpressionCameraPositionWS, -1100, 650)
@@ -333,9 +358,9 @@ def build_character(name):
     paint = {slot: folder + "T_%s_%s" % (name, slot) for slot in ("Body", "Hair")}
     if all(unreal.EditorAssetLibrary.does_asset_exist(p) for p in paint.values()):
         rim = {"RimColor": (0.60, 0.05, 0.17, 1.0)}
-        body = make_instance(pre + "Body", "M_CharPainted", {"Lift": 0.35, "ToneAmount": 0.85, "RimAmount": 0.35}, rim,
+        body = make_instance(pre + "Body", "M_CharPainted", {"Lift": 0.35, "ToneAmount": 0.85, "RimAmount": 0.35, "EdgeAmount": 0.40}, rim,
                              {"PaintTexture": unreal.load_asset(paint["Body"])})
-        hair = make_instance(pre + "Hair", "M_CharPainted", {"Lift": 0.90, "ToneAmount": 0.65, "RimAmount": 0.60}, rim,
+        hair = make_instance(pre + "Hair", "M_CharPainted", {"Lift": 0.90, "ToneAmount": 0.65, "RimAmount": 0.60, "EdgeAmount": 0.55}, rim,
                              {"PaintTexture": unreal.load_asset(paint["Hair"])})
     else:
         body = make_instance(pre + "Body", "M_CharBody", {"Lift": 0.35, "ToneAmount": 0.6}, region_colors)

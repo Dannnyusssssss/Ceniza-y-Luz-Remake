@@ -3,7 +3,8 @@
 Salida (espacio de exportación): una malla `SK_Alba` con las ranuras Body, Hair y Face, y el esqueleto
 `Armature`. Alba lleva texturas pintadas en las tres ranuras (`T_Alba_Body`, `T_Alba_Hair`, `T_Alba_Face`) y conserva
 en el color de vértice la región (canal R, ver common.py) y el tono con la oclusión ya calculada (canal G), así que
-también se ve bien con el material de colores planos. `assemble` es la unión de Ciro, que sigue con colores planos.
+también se ve bien con el material de colores planos. El canal B marca lo que no lleva contorno (globo del ojo y
+pestañas). `assemble` es la unión de Ciro, que sigue con colores planos.
 """
 
 import math
@@ -86,10 +87,10 @@ def build(ctx):
     _limit_weights(mesh)
     sk.bind(mesh, armature)
     c.write_region_colors(mesh)
-    _multiply_tone(mesh, shade)
+    _finish_colors(mesh, shade)
 
     path = lambda name: os.path.join(ctx["export_dir"], f"{name}.png")
-    face = alba_face.draw_atlas(path(FACE_TEXTURE), FACE_TEXTURE, palette, alba_head.contour_table(), alba_face.fringe_shadow(fringe))
+    face = alba_face.draw_atlas(path(FACE_TEXTURE), FACE_TEXTURE, palette, alba_head.facing_table(), alba_face.fringe_shadow(fringe))
     body = alba_cloth_paint.paint_texture(path(BODY_TEXTURE), BODY_TEXTURE, palette[c.SKIN])
     hair = alba_hair_paint.paint_texture(path(HAIR_TEXTURE), HAIR_TEXTURE)
     _painted_materials(mats, body, hair, face)
@@ -138,8 +139,8 @@ def _occlusion(mesh, rays=28, reach=0.085, strength=0.62):
     return out.astype(np.float32)
 
 
-def _multiply_tone(mesh, shade):
-    """Multiplica el canal G (tono) por la oclusión de cada vértice."""
+def _finish_colors(mesh, shade):
+    """Multiplica el canal G (tono) por la oclusión de cada vértice y pone B = 1 donde no va contorno."""
     me = mesh.data
     col = me.color_attributes[c.COLOR_ATTRIBUTE]
     values = np.zeros(len(col.data) * 4, np.float32)
@@ -148,30 +149,23 @@ def _multiply_tone(mesh, shade):
     loops = np.zeros(len(me.loops), np.int32)
     me.loops.foreach_get("vertex_index", loops)
     values[:, 1] = np.round(np.clip(values[:, 1] * shade[loops], 0, 1) * 255) / 255
+    regions = c.face_values(mesh, c.REGION_ATTRIBUTE)
+    for q in me.polygons:
+        if q.material_index == 2 and regions[q.index] in (c.IRIS, c.EYES):
+            values[q.loop_start:q.loop_start + q.loop_total, 2] = 1.0
     col.data.foreach_set("color_srgb", values.ravel())
 
 
 def _soft_normals(mesh):
-    """Normales suaves. Las de la cara miran algo más hacia delante (la cara no lleva luz: solo cuentan en el contorno) y las
-    del pelo se mezclan con las del volumen del peinado: la luz lo recorre en zonas amplias, no hebra a hebra."""
+    """Normales suaves; las del pelo se mezclan con las del volumen del peinado: la luz lo recorre en zonas amplias, no hebra a
+    hebra."""
     me = mesh.data
-    count = len(me.vertices)
-    face = np.zeros(count, bool)
-    for q in me.polygons:
-        if q.material_index == 2:
-            for i in q.vertices:
-                face[i] = True
-    lock = np.zeros(count, np.float32)
-    mark = me.attributes.get(alba_hair.LOCK)
-    mark.data.foreach_get("value", lock)
-    forward = Vector((0.0, -1.0, 0.05)).normalized()
+    lock = np.zeros(len(me.vertices), np.float32)
+    me.attributes[alba_hair.LOCK].data.foreach_get("value", lock)
     normals = []
     for v in me.vertices:
         n = me.vertex_normals[v.index].vector.copy()
-        if face[v.index]:
-            k = 0.55 * min(max((-n.y - 0.05) / 0.60, 0.0), 1.0)
-            n = (n * (1 - k) + forward * k).normalized()
-        elif lock[v.index] > 0.5:
+        if lock[v.index] > 0.5:
             volume = alba_hair.volume_normal(v.co)
             k = 0.60 * min(max((n.dot(volume) + 0.10) / 0.50, 0.0), 1.0)
             n = (n * (1 - k) + volume * k).normalized()

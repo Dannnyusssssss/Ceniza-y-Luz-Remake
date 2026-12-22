@@ -38,7 +38,7 @@ import skeleton as sk  # noqa: E402
 CHAR_BUDGET = {"triangles": 60000, "materials": 6, "bones": 90, "texture": 2048}
 MODELS = {
     "Alba": {"blend": "Art/source/alba.blend", "fbx": "Art/export/SK_Alba.fbx", "kind": "character",
-             "budget": {**CHAR_BUDGET, "triangles": 160000}, "texture": "T_Alba_Face", "module": "alba",
+             "budget": {**CHAR_BUDGET, "triangles": 280000}, "texture": "T_Alba_Face", "module": "alba",
              "painted": {"Body": "T_Alba_Body", "Hair": "T_Alba_Hair"},
              "materials": ["Body", "Hair", "Face"], "regions": set(range(13)), "height": (165.0, 176.0)},
     "Ciro": {"blend": "Art/source/ciro.blend", "fbx": "Art/export/SK_Ciro.fbx", "kind": "character",

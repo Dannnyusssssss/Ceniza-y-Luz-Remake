@@ -1,9 +1,9 @@
-"""Pelo de Alba: masas de malla con textura pintada (`alba_hair_paint.py`) que nacen de un remolino en la coronilla.
+"""Pelo de Alba: masas de malla con textura pintada (`alba_hair_paint.py`) que nacen de un remolino adelantado.
 
-Cada masa (`Hair.clump`) sigue una curva guía: arriba es una lámina lisa y continua y abajo se abre en puntas curvas de
-distinto largo. Flequillo en "U" entre los ojos, mechones laterales que giran hacia la mejilla, oreja
-izquierda a la vista, rizos largos sobre el pecho y melena en capas: carmesí por fuera, púrpura y ceniza por dentro.
-Usa las cadenas de huesos de siempre (hair_side_*, hair_back_*, hair_top_01).
+Los mechones de delante (`Hair.leaf`) son hojas dadas por sus dos bordes (tabla en `alba_hair_front.py`): arcos que barren la frente
+de izquierda a derecha, puntas entre los ojos y mechones que se curvan en "C" hacia las mejillas. La melena (`Hair.clump`)
+sigue curvas guía: arriba es una lámina lisa y abajo se abre en puntas de distinto largo; carmesí por fuera, púrpura y
+ceniza por dentro, con hebras finas sueltas. Usa las cadenas de huesos de siempre (hair_side_*, hair_back_*, hair_top_01).
 """
 
 import math
@@ -13,14 +13,15 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+import alba_hair_front as front_locks
 import alba_head as ah
 import alba_hair_paint as hp
 import cage as cg
 import common as c
 
-WHORL = Vector((-0.004, -0.002, 1.6960))
-REGION = {"crimson": c.HAIR, "violet": c.PANTS, "ash": c.EYES}
-RING_Z = 1.660          # altura del anillo de brillo en la cabeza
+HEART = Vector((0.0, 0.020, 1.570))          # centro del peinado
+REGION = {"crimson": c.HAIR, "violet": c.PANTS, "ash": c.EYES, "fade": c.HAIR}
+RING_Z = 1.634          # altura del anillo de brillo en la cabeza
 LOCK = "hairLock"       # atributo que marca los vértices de los mechones
 
 
@@ -40,9 +41,46 @@ def on_head(phi, z, off=0.0):
     return p + n * off
 
 
+class _Shell:
+    """Radio de la cabeza visto desde el centro del peinado, por dirección: ángulo (0 delante, + hacia su izquierda) y elevación."""
+
+    A, E = np.linspace(-180, 180, 181), np.linspace(-66, 90, 121)
+
+    def __init__(self):
+        zs = np.linspace(ah.CHIN_Z, ah.TOP_Z - 1e-5, 900)
+        self.t = np.zeros((len(self.E), len(self.A)))
+        for j, a in enumerate(self.A):
+            p = np.array([tuple(ah._surface(float(a), float(z)) - HEART) for z in zs])
+            el = np.degrees(np.arctan2(p[:, 2], np.hypot(p[:, 0], p[:, 1])))
+            self.t[:, j] = np.interp(self.E, el, np.linalg.norm(p, axis=1))
+        self.t[-1] = ah.TOP_Z - HEART.z
+
+    def radius(self, d):
+        a = math.degrees(math.atan2(d.x, -d.y))
+        e = math.degrees(math.asin(max(min(d.z / d.length, 1.0), -1.0)))
+        x, y = (a + 180) / 2.0, min(max((e + 66) / 1.3, 0.0), 119.999)
+        i, j = int(y), min(int(x), 179)
+        fy, fx = y - i, x - j
+        t = self.t
+        return (t[i, j] * (1 - fx) + t[i, j + 1] * fx) * (1 - fy) + (t[i + 1, j] * (1 - fx) + t[i + 1, j + 1] * fx) * fy
+
+
+_shell = _Shell()
+
+
+def shell(a, e, off=0.0):
+    """Punto a `off` de la cabeza en una dirección: ángulo y elevación en grados."""
+    a, e = math.radians(a), math.radians(e)
+    d = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+    return HEART + d * (_shell.radius(d) + off)
+
+
+WHORL = shell(4.0, 57.0, 0.011)              # remolino: adelantado, de ahí salen todos los mechones
+
+
 FALL = [  # (z, y del centro, semiancho, fondo detrás)
-    (1.560, 0.0220, 0.1290, 0.1480), (1.500, 0.0280, 0.1330, 0.1460), (1.420, 0.0460, 0.1390, 0.1290), (1.340, 0.0680, 0.1540, 0.1040),
-    (1.260, 0.0820, 0.1690, 0.0930), (1.180, 0.0900, 0.1800, 0.0920), (1.100, 0.0960, 0.1890, 0.0960), (1.020, 0.1000, 0.1960, 0.1030), (0.920, 0.1040, 0.2020, 0.1110),
+    (1.560, 0.0220, 0.1300, 0.1490), (1.500, 0.0280, 0.1390, 0.1490), (1.420, 0.0460, 0.1500, 0.1340), (1.340, 0.0660, 0.1670, 0.1110),
+    (1.260, 0.0800, 0.1830, 0.1010), (1.180, 0.0880, 0.1950, 0.1000), (1.100, 0.0940, 0.2050, 0.1040), (1.020, 0.0980, 0.2130, 0.1110), (0.920, 0.1020, 0.2200, 0.1190),
 ]
 
 
@@ -179,7 +217,7 @@ class Hair:
         opens = np.concatenate([[hold[0] or T0 + 0.02], rng.uniform(split, split + 0.30 * (1 - split), max(n - 1, 0)), [hold[1] or T0 + 0.02]])
         phase = rng.uniform(0, 6.28)
         drift = rng.uniform(-0.9, 0.9, n)
-        raise_ = np.array([0.0010 * (i % 2) + 0.0006 * rng.uniform(0, 1) for i in range(n)]) if n > 1 else np.zeros(1)
+        raise_ = np.array([0.0012 * i + 0.0006 * rng.uniform(0, 1) for i in range(n)]) if n > 1 else np.zeros(1)
 
         def frame(t):
             tan = at(min(t + 0.02, 1.0)) - at(max(t - 0.02, 0.0))
@@ -254,7 +292,7 @@ class Hair:
         # Pesos por punta y fila, suavizados a lo largo: la masa se dobla en curva, sin codos.
         rows = len(ts)
         bind = [[weights(Vector(q)) for q in Q[i]] for i in range(n)]
-        for _ in range(4):
+        for _ in range(12):
             bind = [[_mix((w[max(r - 1, 0)], 0.25), (w[r], 0.5), (w[min(r + 1, rows - 1)], 0.25)) for r in range(rows)] for w in bind]
 
         def bones(i, r, j):
@@ -325,6 +363,17 @@ class Hair:
             for j in range(cols):
                 pts = [Vector(q) for q in P[i, :, j]]
                 D[i, :, j] = np.array([tuple(q) for q in self.push(pts, clear, behind)]) - P[i, :, j]
+        # El mechón se aparta casi entero, no solo el borde que toca: así no se dobla sobre sí mismo al pasar por el hombro.
+        size = np.linalg.norm(D, axis=3)
+        for r in range(rows):
+            for i in range(n):
+                who = (np.unravel_index(size[:, r].argmax(), (n, cols)) if r <= k0 else (i, size[i, r].argmax()))
+                D[i, r] = D[i, r] * 0.25 + D[who[0], r, who[1]] * 0.75 if r > k0 else D[i, r]
+            if r <= k0:
+                D[:, r] = D[:, r] * 0.25 + D[who[0], r, who[1]].copy() * 0.75
+        for _ in range(8):                           # y a lo largo: el empuje entra y sale poco a poco, sin escalones en el borde
+            B = np.concatenate([D[:, :1], D[:, :-1]], 1) * 0.25 + D * 0.5 + np.concatenate([D[:, 1:], D[:, -1:]], 1) * 0.25
+            D = np.where((np.linalg.norm(B, axis=3) > np.linalg.norm(D, axis=3))[..., None], B, D)
         for _ in range(2):
             for i in range(n - 1):
                 mean = (D[i, :k0 + 1, -1] + D[i + 1, :k0 + 1, 0]) / 2
@@ -358,7 +407,7 @@ class Hair:
                         continue
                     # La holgura grande de los rizos es para el pecho; en la cabeza van pegados como los demás.
                     low = cg.smoothstep(1.560, 1.470, p.z)
-                    air, far = 0.0009 + (clear - 0.0009) * low, 0.018 + (window - 0.018) * low
+                    air, far = 0.0017 + (max(clear, 0.0017) - 0.0017) * low, 0.020 + (window - 0.020) * low
                     hit = tree.ray_cast(p + d * far, -d, far + air)[0]
                     if hit is not None:
                         D[r, i * cols + j] = max(0.0, (hit - p).dot(d) + air) * k
@@ -382,7 +431,48 @@ class Hair:
                     a, b = i * cols + lo, i * cols + hi
                     P[i, r, j] += N[r, a] * E[r, a] * (1 - (f - lo)) + N[r, b] * E[r, b] * (f - lo)
 
-    def strand(self, guide, half, kind="crimson", weights=None, outward=None, steps=20, thick=0.0026, grow=0.22, fall=0.45, shadow=False, v=None, curve=None):
+    def leaf(self, left, right, off, thick, kind="crimson", tone=1.0, steps=26, across=6, weights=None, shadow=True, gap=0.0008, v=None):
+        """Mechón con forma de hoja dado por sus dos bordes, [(ángulo, elevación)] de la raíz a la punta, y su separación de la
+        cabeza en cada punto: sigue la curva del cráneo, algo abombado, y acaba en punta."""
+        b, weights = self.b, weights or HEAD
+        A, B = ([shell(a, e, o) for (a, e), o in zip(q, off)] for q in (left, right))
+        gaps = [Vector((o, 0, 0)) for o in off]
+        ts = _samples(lambda t: (_catmull(A, t) + _catmull(B, t)) / 2, steps)
+        S = [-1 + 2 * k / across for k in range(across + 1)] + [1 - k for k in range(3)]
+        m, rows = len(S), len(ts)
+        P, Q = np.zeros((1, rows, m, 3)), np.zeros((1, rows, 3))
+        for r, t in enumerate(ts):
+            pl, pr, o = _catmull(A, t), _catmull(B, t), _catmull(gaps, t).x
+            w = (pr - pl).length / 2
+            full = min(thick, 0.45 * w)
+            for j, s in enumerate(S):
+                d = pl.lerp(pr, (s + 1) / 2) - HEART
+                h = full * (1 - abs(s) ** 2.3) if j <= across else -0.0006 - 0.30 * full * (1 - s * s)
+                d.normalize()
+                P[0, r, j] = tuple(HEART + d * (_shell.radius(d) + o + h))
+            Q[0, r] = P[0, r, across // 2]
+        self._stack(P, Q, across, gap, _radial, 0.018)
+        strip, reg = self.strip(kind), REGION[kind]
+        fv = v or self._ring(ts, [Vector(q) for q in Q[0]])
+        turn = -1 if self.count[kind] % 2 else 1
+        w = [weights(Vector(q)) for q in Q[0]]
+        V = [[b.vert(Vector(P[0, r, j]), w[r]) for j in range(m)] for r in range(rows - 1)]
+        tip = b.vert(Vector(Q[0, -1]), w[-1])
+        uv = lambda j, r: hp.strip_uv(strip, turn * S[j], fv(ts[r]))
+        for r in range(rows - 1):
+            for j in range(m):
+                k = (j + 1) % m
+                sh = tone if j < across else (0.80 if j in (across, m - 1) else 0.58) * tone
+                if r == rows - 2:
+                    if j not in (across, m - 1):
+                        b.face((V[r][j], V[r][k], tip), reg, sh, uvs=[uv(j, r), uv(k, r), hp.strip_uv(strip, 0, fv(1.0))])
+                    continue
+                b.face((V[r][j], V[r][k], V[r + 1][k], V[r + 1][j]), reg, sh, uvs=[uv(j, r), uv(k, r), uv(k, r + 1), uv(j, r + 1)])
+        b.face(V[0][::-1], reg, 0.5 * tone, uvs=[hp.strip_uv(strip, 0, 0.0)] * m)
+        if shadow:
+            self.front.append([Vector(q) for q in P[0, :, 0]] + [Vector(q) for q in P[0, ::-1, across]])
+
+    def strand(self, guide, half, kind="crimson", weights=None, outward=None, steps=20, thick=0.0026, grow=0.22, fall=0.45, shadow=False, v=None, curve=None, window=0.018):
         """Hebra fina suelta: se ensancha al nacer y acaba en punta larga."""
         b = self.b
         G = [Vector(q) for q in guide]
@@ -397,27 +487,32 @@ class Hair:
         lift = np.zeros(len(pts))
         for i, p in enumerate(pts):
             d = _radial(p)
-            hit = tree.ray_cast(p + d * 0.018, -d, 0.0195)[0]
+            hit = tree.ray_cast(p + d * window, -d, window + 0.0015)[0]
             if hit is not None:
                 lift[i] = max(0.0, (hit - p).dot(d) + 0.0015)
         for _ in range(8):
             lift = np.maximum(lift, np.convolve(np.pad(lift, 1, mode="edge"), [0.25, 0.5, 0.25], mode="valid"))
-        pts = [p + _radial(p) * float(k) for p, k in zip(pts, lift)]
+        # Las hebras de la melena nacen metidas en el pelo y salen poco a poco: sin punta suelta en la raíz.
+        sink = [0.0075 * (1 - cg.smoothstep(0.0, 0.14, t)) if window > 0.02 else 0.0 for t in ts]
+        pts = [p + _radial(p) * float(k - s) for p, k, s in zip(pts, lift, sink)]
         strip, reg = self.strip(kind), REGION[kind]
         fv = v or self._ring(ts, pts)
         S = (-1, 0, 1, 0)
+        bind = [weights(p) for p in pts]
+        for _ in range(6):                              # pesos suaves a lo largo: la hebra se dobla en curva
+            bind = [_mix((bind[max(i - 1, 0)], 0.25), (bind[i], 0.5), (bind[min(i + 1, len(bind) - 1)], 0.25)) for i in range(len(bind))]
         rings = []
         for i, (t, p) in enumerate(zip(ts, pts)):
             if i == len(ts) - 1:
-                rings.append([b.vert(p, weights(p))])
+                rings.append([b.vert(p, bind[i])])
                 break
             tan = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
             nn = Vector(outward(p))
             nn = (nn - tan * nn.dot(tan)).normalized()
             a = tan.cross(nn)
-            w = half * min(0.25 + 0.75 * t / grow, 1.0) * max(1 - max(t - fall, 0) / (1 - fall), 0.0) ** 0.8
+            w = half * min(0.06 + 0.94 * t / grow, 1.0) * max(1 - max(t - fall, 0) / (1 - fall), 0.0) ** 0.8
             th = min(thick, w)
-            rings.append([b.vert(p + a * (s * w) + nn * h, weights(p)) for s, h in zip(S, (0.0, th * 0.7, 0.0, -th * 0.4))])
+            rings.append([b.vert(p + a * (s * w) + nn * h, bind[i]) for s, h in zip(S, (0.0, th * 0.7, 0.0, -th * 0.4))])
         for (ra, ta), (rb, tb) in zip(zip(rings, ts), zip(rings[1:], ts[1:])):
             for j in range(4):
                 j2 = (j + 1) % 4
@@ -489,12 +584,6 @@ def _radial(p):
 volume_normal = _radial
 
 
-def _root(phi, off=0.004):
-    """Arranque en el remolino, ya orientado hacia su lado."""
-    a = math.radians(phi)
-    return WHORL + Vector((math.sin(a) * 0.006, -math.cos(a) * 0.006, off + 0.004))
-
-
 # ---------------------------------------------------------------------------
 # Peinado
 # ---------------------------------------------------------------------------
@@ -529,96 +618,35 @@ def _scalp(h):
     return faces
 
 
-def front(x, z, off=0.0):
-    """Punto a `off` de la cabeza dado por su `x` vista de frente."""
-    side, lo, hi = (1 if x >= 0 else -1), 0.0, 89.0
-    for _ in range(22):
-        mid = (lo + hi) / 2
-        if abs(on_head(side * mid, z, off).x) < abs(x):
-            lo = mid
-        else:
-            hi = mid
-    return on_head(side * lo, z, off)
-
-
 FORWARD = lambda p: _radial(p) + Vector((0, -0.35, 0.10))
 
 
-def _fringe(h, x0, tip, half, tips, lift=0.0, bow=1.8, thick=0.0070, split=0.52, end=0.011, sharp=1.9, steps=22, tone=1.0, twist=0.0, hold=(None, None)):
-    """Una masa del flequillo: sale del remolino, pasa por `x0` en la frente y se curva hacia `tip` = (x, z), vista de frente."""
-    xt, zt = tip
-    z0 = 1.640
-    phi = math.degrees(math.asin(max(min(x0 / 0.119, 0.95), -0.95)))
-    pts = [_root(phi, lift * 0.4), on_head(phi * 0.94, 1.6845, 0.018 + lift * 0.9), on_head(phi * 0.98, 1.665, 0.0270 + lift)]
-    for k in (0.0, 0.26, 0.50, 0.72, 0.88, 1.0):
-        off = 0.0320 + lift
-        pts.append(front(x0 + (xt - x0) * k ** bow, z0 + (zt - z0) * k, off - (off - end) * k ** 1.9))
-    h.clump(pts, half, thick, ["crimson"], HEAD, FORWARD, split=split, spread=-0.06, steps=steps, across=4, shadow=True, sharp=sharp, curve=_catmull, tips=tips, tone=tone, twist=twist, cup=0.10, hold=hold)
+def _front(h):
+    """Flequillo y mechones de las sienes, de la tabla."""
+    # Relleno oscuro de la sien izquierda: entre dos mechones se ve pelo, no piel.
+    h.leaf([(10, 50), (20, 40), (27, 25), (34, 11), (53, -4), (66, -16)], [(44, 50), (74, 40), (84, 22), (82, 6), (76, -6), (68, -16)], [0.009, 0.010, 0.010, 0.010, 0.009, 0.0075], 0.003, tone=0.66, shadow=False)
+    for _name, kind, tone, thick, off, left, right in front_locks.LOCKS:
+        h.leaf(left, right, off, thick, kind, tone)
+    for _name, half, off, line in front_locks.STRANDS:
+        h.strand([shell(a, e, o) for (a, e), o in zip(line, off)], half, outward=FORWARD, shadow=True, grow=0.30, thick=0.0012, v=lambda t: 0.30 + 0.62 * t)
 
 
-def _bangs(h):
-    """Flequillo: masas anchas que se solapan y se abren en puntas curvas entre los ojos; a los lados, mechones que giran
-    hacia la mejilla. `u` positivo en las puntas es hacia la derecha de ella."""
-    H = on_head
-    R = _root
-    kw = dict(weights=HEAD, outward=FORWARD, shadow=True)
-    # Fondo corto y en sombra: que no se vea la frente entre masas.
-    for x, z in ((-0.076, 1.606), (-0.057, 1.600), (-0.034, 1.578), (-0.011, 1.563), (0.012, 1.565), (0.034, 1.581), (0.052, 1.603), (0.071, 1.608)):
-        _fringe(h, x * 1.10, (x, z), 0.0180, [(1, 0.0, 1.0)], lift=-0.0150, end=0.006, thick=0.0040, tone=0.66, steps=12)
-    # Lado derecho (de ella): patilla pegada a la cara y dos masas que pasan por fuera del ojo y giran en "C" hacia la mejilla.
-    h.clump([R(-70), H(-71, 1.678, 0.013), H(-74, 1.640, 0.017), H(-77, 1.600, 0.017), H(-80, 1.560, 0.014), H(-82, 1.526, 0.013), H(-83, 1.496, 0.012), H(-82, 1.468, 0.013)],
-            0.0190, 0.0050, ["crimson"], split=0.50, spread=0.0, steps=20, across=4, sharp=1.8, curve=_catmull, tone=0.86, tips=[(1.0, -0.40, 1.00), (1.0, 0.40, 0.90)], **kw)
-    h.clump([R(-68), H(-69, 1.6800, 0.018), H(-73, 1.640, 0.026), H(-78, 1.592, 0.030), H(-82, 1.542, 0.028), H(-83, 1.500, 0.023), H(-76, 1.470, 0.017), H(-62, 1.455, 0.012)],
-            0.0265, 0.0075, ["crimson"], split=0.45, spread=0.05, steps=26, across=5, sharp=1.7, curve=_catmull, tips=[(1.0, -0.95, 0.93), (1.2, -0.35, 1.00), (0.9, 0.35, 0.90)], **kw)
-    h.clump([R(-49), H(-50, 1.6815, 0.020), H(-53, 1.645, 0.031), H(-59, 1.602, 0.036), H(-68, 1.560, 0.035), H(-72, 1.526, 0.028), H(-67, 1.502, 0.020), H(-55, 1.490, 0.013)],
-            0.0270, 0.0075, ["crimson"], split=0.43, spread=0.0, steps=26, across=5, sharp=1.7, curve=_catmull, tips=[(1.0, -0.78, 0.95), (1.2, -0.30, 1.00), (0.9, 0.25, 0.93)], hold=(0.44, None), **kw)
-    # Detrás de la oreja izquierda: tapa el nacimiento del pelo y la nuca.
-    h.clump([R(88), H(90, 1.678, 0.013), H(94, 1.640, 0.018), Vector((0.110, 0.029, 1.600)), Vector((0.110, 0.047, 1.562)), Vector((0.104, 0.060, 1.520)), Vector((0.096, 0.069, 1.476)),
-             Vector((0.095, 0.076, 1.432)), Vector((0.102, 0.082, 1.388))],
-            0.0270, 0.0060, ["crimson"], back_weights, _radial, split=0.62, spread=0.0, steps=22, across=4, sharp=1.6, curve=_catmull, tone=0.90, tips=[(1.0, -0.40, 1.00), (1.1, 0.35, 0.94)], lower=0.10)
-    # Mechón de la sien: tapa el nacimiento del pelo y termina sobre la oreja.
-    h.clump([R(77), H(78, 1.678, 0.018), H(81, 1.640, 0.025), H(83, 1.600, 0.025), H(83, 1.562, 0.016), H(80, 1.526, 0.009), H(75, 1.496, 0.007), H(69, 1.474, 0.008)],
-            0.0140, 0.0055, ["crimson"], split=0.42, spread=-0.10, steps=22, sharp=1.9, curve=_catmull, tips=[(1.0, -0.2, 0.90), (1.0, 0.5, 1.00)], **kw)
-    # Lado izquierdo: patilla y dos masas pegadas a la mejilla; dejan la oreja a la vista por detrás.
-    h.clump([R(58), H(59, 1.678, 0.012), H(62, 1.640, 0.015), H(65, 1.600, 0.014), H(68, 1.562, 0.010), H(68, 1.532, 0.007), H(65, 1.508, 0.006)],
-            0.0200, 0.0045, ["crimson"], split=0.55, spread=0.0, steps=18, across=4, sharp=1.8, curve=_catmull, tone=0.84, tips=[(1.0, -0.30, 0.92), (1.0, 0.40, 1.00)], **kw)
-    h.clump([R(60), H(61, 1.6800, 0.019), H(65, 1.640, 0.026), H(69, 1.598, 0.026), H(70, 1.552, 0.019), H(69, 1.510, 0.014), H(63, 1.480, 0.011), H(52, 1.465, 0.010)],
-            0.0215, 0.0065, ["crimson"], split=0.50, spread=0.0, steps=26, across=5, sharp=1.7, curve=_catmull, tips=[(1.0, -0.20, 0.90), (1.1, 0.55, 1.00)], **kw)
-    h.clump([R(45), H(46, 1.6815, 0.020), H(48, 1.645, 0.029), H(52, 1.602, 0.031), H(58, 1.560, 0.026), H(60, 1.524, 0.019), H(54, 1.499, 0.014), H(43, 1.487, 0.010)],
-            0.0210, 0.0070, ["crimson"], split=0.43, spread=0.0, steps=26, across=5, sharp=1.7, curve=_catmull, tips=[(0.9, -0.35, 0.94), (1.2, 0.32, 1.00), (1.0, 0.82, 0.94)], hold=(0.56, 0.44), **kw)
-    # Capa base: de los lados al centro, cada masa apoyada en la anterior.
-    _fringe(h, -0.067, (-0.046, 1.560), 0.0205, [(1.0, -1.15, 1.00), (1.2, -0.45, 0.96), (0.9, 0.50, 0.88)], lift=0.0000, bow=2.1, hold=(None, 0.66))
-    _fringe(h, 0.060, (0.049, 1.580), 0.0175, [(1.0, -0.20, 0.92), (1.1, 0.70, 1.00)], lift=0.0020, bow=1.9, hold=(0.62, None))
-    _fringe(h, -0.043, (-0.027, 1.538), 0.0200, [(0.9, -1.20, 0.97), (1.2, -0.55, 1.00), (0.9, 0.20, 0.94)], lift=0.0022, bow=2.1)
-    _fringe(h, 0.037, (0.030, 1.552), 0.0180, [(1.0, -0.40, 0.92), (1.1, 0.35, 1.00), (0.9, 1.00, 0.95)], lift=0.0010, bow=1.7)
-    _fringe(h, -0.018, (-0.006, 1.521), 0.0200, [(1.0, -1.05, 0.95), (1.2, -0.35, 1.00), (0.9, 0.35, 0.96)], lift=0.0008, bow=2.1)
-    _fringe(h, 0.012, (0.012, 1.531), 0.0190, [(1.0, -0.60, 0.95), (1.1, 0.10, 1.00), (0.9, 0.80, 0.96)], lift=0.0026, bow=1.8)
-    # Capa de encima: curvas en "C" que cruzan por delante y dan profundidad.
-    _fringe(h, -0.058, (-0.031, 1.569), 0.0140, [(1.0, -0.95, 1.00), (0.8, 0.10, 0.88)], lift=0.0085, bow=1.6, end=0.0285)
-    _fringe(h, -0.034, (-0.008, 1.549), 0.0160, [(1.0, -1.05, 1.00), (1.1, -0.20, 0.93)], lift=0.0105, bow=1.5, end=0.0265)
-    _fringe(h, -0.006, (0.014, 1.557), 0.0165, [(1.0, -0.95, 0.96), (1.2, -0.10, 1.00)], lift=0.0120, bow=1.5, end=0.0275)
-    _fringe(h, 0.026, (0.020, 1.566), 0.0150, [(1.1, 0.10, 0.94), (1.0, 0.95, 1.00)], lift=0.0100, bow=1.6, end=0.0255)
-    _fringe(h, 0.048, (0.036, 1.581), 0.0125, [(1.0, 0.20, 0.92), (1.0, 0.95, 1.00)], lift=0.0070, bow=1.6, end=0.0205)
-    # Hebras finas sueltas entre los ojos.
-    h.strand([H(16, 1.640, 0.022), H(17, 1.600, 0.024), H(15, 1.565, 0.022), H(9, 1.540, 0.017), H(2, 1.525, 0.012)], 0.0021, outward=FORWARD, shadow=True, grow=0.1)
-    h.strand([H(-20, 1.640, 0.022), H(-21, 1.594, 0.025), H(-17, 1.556, 0.023), H(-9, 1.530, 0.017), H(-1, 1.513, 0.011)], 0.0021, outward=FORWARD, shadow=True, grow=0.1)
-
-    h.strand([R(44), H(45, 1.676, 0.026), H(49, 1.632, 0.033), H(54, 1.586, 0.033), H(57, 1.547, 0.025), H(53, 1.517, 0.017), H(43, 1.504, 0.012)], 0.0024, outward=FORWARD, shadow=True)
-    h.strand([R(-46), H(-47, 1.676, 0.026), H(-52, 1.630, 0.036), H(-61, 1.582, 0.039), H(-68, 1.540, 0.033), H(-64, 1.511, 0.023), H(-53, 1.501, 0.014)], 0.0026, outward=FORWARD, shadow=True)
-
-
-def _behind_ear(phi, z):
-    """A su izquierda el pelo pasa por detrás de la oreja: a esa altura los ángulos se comprimen hacia la nuca sin
-    perder el orden (así ningún mechón cae encima de otro)."""
-    if not 0 < phi < 180:
-        return phi
-    k = cg.smoothstep(1.640, 1.555, z) * cg.smoothstep(1.300, 1.450, z)
-    return phi + (126 + (phi - 104) * (54 / 76 if phi > 104 else 0.30) - phi) * k
+def arc(a, e, o0, o1, n=6):
+    """Del remolino a una dirección por el camino más corto sobre la cabeza."""
+    unit = lambda x, y: Vector((math.sin(math.radians(x)) * math.cos(math.radians(y)), -math.cos(math.radians(x)) * math.cos(math.radians(y)), math.sin(math.radians(y))))
+    d0, d1 = unit(4.0, 57.0), unit(a, e)
+    w = math.acos(max(min(d0.dot(d1), 1.0), -1.0))
+    out = []
+    for k in range(n):
+        t = k / (n - 1)
+        d = (d0 * math.sin((1 - t) * w) + d1 * math.sin(t * w)) / math.sin(w)
+        o = o0 + (o1 - o0) * cg.smoothstep(0.0, 0.62, t)
+        out.append(HEART + d.normalized() * (_shell.radius(d) + o))
+    return out
 
 
 def _back(h):
-    """Melena: del remolino a la cadera en capas, con ondas grandes que se siguen unas a otras."""
-    H = on_head
+    """Melena: del remolino, por encima de la cabeza, a la cadera, en capas que se siguen en ondas grandes."""
 
     def guide(phi, end, off, sway, flare, lift=0.0, flick=1, inner=False, n=7):
         a = math.radians(phi)
@@ -626,64 +654,96 @@ def _back(h):
         tangent = Vector((math.cos(a), math.sin(a), 0.0))
 
         def wave(z, shift=0.0):
-            return math.sin((1.45 - z) * 14.0 + math.radians(phi) * 1.15 + shift) * cg.smoothstep(1.47, 1.22, z)
+            return math.sin((1.45 - z) * 13.0 + math.radians(phi) * 1.15 + shift) * cg.smoothstep(1.47, 1.22, z)
 
-        pts = [_root(phi, 0.008 + lift * 0.4)] + [H(_behind_ear(phi, z), z, o + lift) for z, o in ((1.681, 0.020), (1.640, 0.028), (1.578, 0.033), (1.512, 0.034))]
+        top = arc(phi, 14.0, 0.013 + lift * 0.4, 0.031 + lift)
+        pts = top + [shell(phi, -8.0, 0.034 + lift), shell(phi, -24.0, 0.034 + lift)]
         for i, z in enumerate(np.linspace(1.435, end, n)):
-            p = falling(_behind_ear(phi, z), z, off + flare * (i / (n - 1)) ** 2.2)
+            p = falling(phi, z, off + flare * (i / (n - 1)) ** 2.2)
             pts.append(p + tangent * (wave(z) * sway) + rad * (wave(z, 1.3) * sway * 0.35))
         last = pts[-1]
-        pts.append(last + rad * 0.022 + tangent * (0.026 * flick) + Vector((0, 0, -0.034)))
-        return pts[2:] if inner else pts
+        pts.append(last + rad * 0.020 + tangent * (0.030 * flick) + Vector((0, 0, -0.036)))
+        return pts[4:] if inner else pts
 
     # Interior púrpura y ceniza.
-    for k, phi in enumerate((-100, -126, -152, 180, 152, 126, 104)):
-        kinds = ["violet"] if k < 5 else ["ash", "violet"]
-        left = 0 < phi < 170
-        h.clump(guide(phi, 0.985 + 0.05 * (abs(phi) < 130), -0.030 - 0.008 * (k % 2), 0.030 if phi < 0 or phi > 150 else 0.022, 0.014, -0.026, 1 if k % 2 else -1, True), 0.032 if left else 0.054, 0.0060, kinds, back_weights, _radial, n=3,
-                split=0.50, spread=0.25, ragged=0.20, steps=19, across=3, under=1, sharp=2.4, tone=0.92, v=lambda t: 0.24 + 0.76 * t, fan=0, gap=0.0040)
+    for k, phi in enumerate((-127, -143, -161, 178, 153, 128)):          # por detrás de las orejas
+        h.clump(guide(phi, 1.000 + 0.05 * (abs(phi) < 130), -0.030 - 0.008 * (k % 2), 0.034, 0.014, -0.022, 1 if k % 2 else -1, True), 0.050, 0.0060, ["violet"] if k < 5 else ["ash"], back_weights, _radial, n=2,
+                split=0.52, spread=0.20, ragged=0.20, steps=46, across=6, under=4, sharp=2.2, tone=0.92, v=lambda t: 0.24 + 0.76 * t, fan=0, gap=0.0040)
+    # Fondo carmesí en sombra: si la capa de encima se abre, detrás hay pelo del mismo color.
+    for phi in (-130, 130, 154, -154, 180):
+        h.clump(guide(phi, 1.330, -0.006, 0.030, 0.0, -0.012, 1, True), 0.0560, 0.0050, ["crimson"], back_weights, _radial, n=2, split=0.70, spread=0.10, ragged=0.20, steps=36, across=6, under=4, sharp=2.0, gap=0.0018, tone=0.70)
     # Capa principal, larga.
-    for k, phi in enumerate((-99, -123, -148, -172, 164, 140, 116)):
-        side = abs(abs(phi) - 180) / 83
-        end = 0.990 + 0.085 * side ** 1.5 + 0.026 * math.sin(k * 2.1)
-        kinds = ["crimson"] if k < 6 else ["ash", "crimson", "ash"]
-        h.clump(guide(phi, end, 0.000, 0.058 if k < 6 else 0.036, 0.034, 0.0, 1 if k % 2 else -1), 0.0540 if k < 4 else 0.0420, 0.0100 if k < 4 else 0.0085, kinds, back_weights, _radial, n=4, split=0.40, spread=0.40, ragged=0.26, wave=0.006, steps=26, under=1, twist=0.20, sharp=2.5, gap=0.0018)
+    for k, phi in enumerate((-106, -131, -156, 179, 154, 129)):
+        side = abs(abs(phi) - 180) / 76
+        end = 1.000 + 0.080 * side ** 1.5 + 0.026 * math.sin(k * 2.1)
+        h.clump(guide(phi, end, 0.000, 0.058, 0.032, 0.0, 1 if k % 2 else -1), 0.0580, 0.0095, ["crimson"], back_weights, _radial, n=3, split=0.50, spread=0.30, ragged=0.22, wave=0.004, steps=42, across=8, under=1, sharp=2.4, gap=0.0018)
     # Segunda capa, a media espalda.
-    for k, phi in enumerate((-111, -136, -160, 176, 152, 128)):
-        end = 1.150 + 0.055 * math.sin(k * 1.9 + 0.6)
-        h.clump(guide(phi, end, 0.015, 0.054, 0.038, 0.013, -1 if k % 2 else 1), 0.0420 if k < 4 else 0.0350, 0.0090 if k < 4 else 0.0080, ["crimson"], back_weights, _radial, n=3, split=0.42, spread=0.45, ragged=0.28, wave=0.006, steps=24, under=1, twist=-0.20, sharp=2.4, gap=0.0018)
+    for k, phi in enumerate((-118, -144, -169, 167, 142, 118)):
+        end = 1.165 + 0.050 * math.sin(k * 1.9 + 0.6)
+        h.clump(guide(phi, end, 0.015, 0.054, 0.036, 0.012, -1 if k % 2 else 1), 0.0450, 0.0090, ["crimson"], back_weights, _radial, n=2, split=0.54, spread=0.30, ragged=0.26, wave=0.004, steps=38, across=7, under=1, sharp=2.3, gap=0.0018)
     # Tercera capa, corta: rompe la caída bajo la nuca con puntas que se vuelven hacia fuera.
-    for k, phi in enumerate((-122, -167, 168, 141)):
-        end = 1.352 + 0.032 * math.sin(k * 2.3 + 0.4)
-        h.clump(guide(phi, end, 0.029, 0.030, 0.038, 0.026, 1 if k % 2 else -1, n=4), 0.0340, 0.0080, ["crimson"], back_weights, _radial, n=3, split=0.45, spread=0.50, ragged=0.32, steps=20, under=1, twist=0.20, sharp=2.4, gap=0.0018)
+    for k, phi in enumerate((-128, -160, 172, 146)):
+        end = 1.345 + 0.030 * math.sin(k * 2.3 + 0.4)
+        h.clump(guide(phi, end, 0.029, 0.034, 0.036, 0.024, 1 if k % 2 else -1, n=4), 0.0370, 0.0085, ["crimson"], back_weights, _radial, n=2, split=0.58, spread=0.35, ragged=0.30, steps=32, across=6, under=1, sharp=2.3, gap=0.0018)
 
 
-def _front_locks(h):
-    """Rizos largos: el derecho cae por delante del hombro; el izquierdo sale de detrás de la oreja (ceniza y púrpura)."""
-    H = on_head
-    R = _root
+def _inner_locks(h):
+    """Mechones largos de dentro: púrpura a los dos lados, por detrás de las orejas, y ceniza saliendo de detrás de la izquierda. Van antes que la melena, que los tapa."""
+    V, S = Vector, shell
     out_r = lambda p: _radial(p) + Vector((-0.10, -0.55 * cg.smoothstep(1.52, 1.40, p.z), 0))
     out_l = lambda p: _radial(p) + Vector((0.10, -0.55 * cg.smoothstep(1.45, 1.36, p.z), 0))
-    V = Vector
-    h.clump([R(-92), H(-93, 1.672, 0.016), H(-99, 1.612, 0.030), H(-101, 1.540, 0.034), V((-0.142, 0.034, 1.466)), V((-0.154, -0.002, 1.404)), V((-0.168, -0.046, 1.338)), V((-0.158, -0.084, 1.266)),
-             V((-0.146, -0.102, 1.195)), V((-0.158, -0.102, 1.130)), V((-0.174, -0.094, 1.092))],
-            0.0280, 0.0075, ["violet"], side_weights(-1, h.rest, True), out_r, n=3, split=0.48, spread=0.15, ragged=0.22, steps=26, across=3, twist=0.40, lower=0.075, gap=0.0040)
-    h.clump([R(-80), H(-81, 1.678, 0.018), H(-87, 1.636, 0.027), H(-95, 1.588, 0.033), H(-98, 1.536, 0.034), H(-96, 1.488, 0.028), V((-0.104, 0.002, 1.440)), V((-0.092, -0.022, 1.402)), V((-0.080, -0.036, 1.376))],
-            0.0290, 0.0075, ["crimson"], side_weights(-1, h.rest, True), out_r, split=0.55, spread=0.0, steps=24, twist=0.30, lower=0.080, gap=0.0040, sharp=2.2, tips=[(1.0, -0.35, 1.00), (1.2, 0.30, 0.86)])
-    # Derecho: ancho a la altura de la mejilla, entra en el cuello y vuelve a salir sobre el pecho.
-    h.clump([R(-79, 0.008), H(-80, 1.680, 0.024), H(-86, 1.638, 0.037), H(-93, 1.585, 0.047), H(-94, 1.528, 0.050), V((-0.139, -0.012, 1.466)), V((-0.128, -0.052, 1.408)), V((-0.130, -0.090, 1.346)),
-             V((-0.112, -0.116, 1.285)), V((-0.092, -0.126, 1.222)), V((-0.098, -0.128, 1.160)), V((-0.120, -0.120, 1.104)), V((-0.114, -0.118, 1.066))],
-            0.0370, 0.0095, ["crimson"], side_weights(-1, h.rest, True), out_r, n=4, split=0.46, spread=0.10, ragged=0.24, wave=0.005, steps=32, twist=0.40, lower=0.075, gap=0.0040)
-    # Mechones medianos del lado derecho: puntas que salen hacia fuera a la altura del hombro.
-    h.clump([R(-88, 0.010), H(-90, 1.680, 0.027), H(-97, 1.636, 0.043), H(-104, 1.580, 0.054), H(-107, 1.520, 0.058), V((-0.162, 0.044, 1.462)), V((-0.168, 0.042, 1.412)), V((-0.184, 0.034, 1.366)), V((-0.216, 0.026, 1.334))],
-            0.0280, 0.0085, ["crimson"], side_weights(-1, h.rest), _radial, n=3, split=0.50, spread=0.20, ragged=0.24, steps=24, twist=0.30, lower=0.090, gap=0.0040, sharp=2.4)
-    # Izquierdo: ceniza, por detrás de la oreja y hacia delante.
-    h.clump([R(97), H(98, 1.678, 0.018), H(105, 1.634, 0.028), H(116, 1.578, 0.032), H(122, 1.520, 0.030), V((0.110, 0.066, 1.452)), V((0.124, 0.024, 1.402)), V((0.136, -0.040, 1.352)),
-             V((0.124, -0.094, 1.292)), V((0.104, -0.118, 1.228)), V((0.112, -0.122, 1.165)), V((0.130, -0.114, 1.110)), V((0.124, -0.112, 1.074))],
-            0.0300, 0.0080, ["crimson", "ash", "violet"], side_weights(1, h.rest, True), out_l, n=3, split=0.46, spread=0.10, ragged=0.20, wave=0.005, steps=34, twist=-0.10, lower=0.075, gap=0.0040)
-    # Lado izquierdo alto: del remolino, por encima de la oreja, hacia la nuca y fuera.
-    h.clump([R(84, 0.010), H(85, 1.681, 0.025), H(88, 1.642, 0.035), H(92, 1.606, 0.040), H(100, 1.574, 0.043), H(113, 1.545, 0.047), H(125, 1.502, 0.051), falling(127, 1.440, 0.042), falling(121, 1.388, 0.054), falling(112, 1.346, 0.082)],
-            0.0340, 0.0085, ["crimson"], back_weights, _radial, n=3, split=0.52, spread=0.25, ragged=0.22, steps=26, twist=-0.20, sharp=2.4)
+    h.clump(arc(-108, 14, 0.010, 0.012)[4:] + [S(-114, -6, 0.013), S(-119, -24, 0.014), V((-0.090, 0.054, 1.462)), V((-0.086, 0.010, 1.412)), V((-0.079, -0.050, 1.352)), V((-0.068, -0.092, 1.285)), V((-0.054, -0.116, 1.225)), V((-0.060, -0.122, 1.170)),
+                                                    V((-0.080, -0.118, 1.122))],
+            0.0300, 0.0070, ["violet"], side_weights(-1, h.rest, True), out_r, n=2, split=0.55, spread=0.05, ragged=0.24, steps=60, across=7, under=7, lower=0.080, gap=0.0040, sharp=2.2)
+    h.clump(arc(108, 14, 0.010, 0.012)[4:] + [S(118, -6, 0.013), S(126, -24, 0.014), V((0.090, 0.076, 1.462)), V((0.096, 0.046, 1.412)), V((0.120, 0.000, 1.352)), V((0.126, -0.048, 1.292)), V((0.112, -0.086, 1.232)), V((0.116, -0.100, 1.172)),
+                                                    V((0.138, -0.096, 1.122))],
+            0.0360, 0.0070, ["violet"], side_weights(1, h.rest, True), out_l, n=2, split=0.55, spread=0.05, ragged=0.24, steps=60, across=7, under=7, lower=0.080, gap=0.0040, sharp=2.2)
+    h.clump(arc(100, 14, 0.010, 0.013)[4:] + [S(112, 0, 0.014), S(120, -14, 0.014), S(122, -30, 0.015), V((0.092, 0.062, 1.448)), V((0.102, 0.014, 1.396)), V((0.120, -0.042, 1.344)), V((0.114, -0.092, 1.286)), V((0.093, -0.118, 1.224)),
+                                                    V((0.086, -0.124, 1.162)), V((0.104, -0.118, 1.106)), V((0.128, -0.108, 1.062))],
+            0.0310, 0.0080, ["ash"], side_weights(1, h.rest, True), out_l, n=3, split=0.52, spread=0.05, ragged=0.20, steps=64, across=7, under=7, lower=0.080, gap=0.0040, sharp=2.2)
+
+
+def _long_locks(h):
+    """Mechones largos de encima: el derecho cae ancho por delante del hombro; el izquierdo pasa por encima de la oreja y se va hacia atrás."""
+    V, S = Vector, shell
+    out_r = lambda p: _radial(p) + Vector((-0.10, -0.55 * cg.smoothstep(1.52, 1.40, p.z), 0))
+    # Cortina principal del lado derecho: ancha a la altura de la mejilla, entra en el cuello y vuelve a salir sobre el pecho.
+    h.clump(arc(-80, 14, 0.013, 0.028) + [S(-83, -6, 0.033), S(-85, -24, 0.035), V((-0.124, -0.004, 1.460)), V((-0.116, -0.046, 1.404)), V((-0.116, -0.086, 1.344)), V((-0.104, -0.114, 1.282)), V((-0.083, -0.128, 1.218)), V((-0.080, -0.130, 1.156)),
+                                                    V((-0.100, -0.124, 1.098)), V((-0.126, -0.114, 1.052))],
+            0.0430, 0.0090, ["crimson"], side_weights(-1, h.rest, True), out_r, n=3, split=0.55, spread=0.05, ragged=0.22, steps=66, across=8, under=8, lower=0.080, gap=0.0040, sharp=2.2)
+    # Lado derecho, por fuera: baja por detrás del hombro abriéndose, sin tocar la manga.
+    h.clump(arc(-98, 14, 0.013, 0.032) + [S(-104, -2, 0.038), S(-112, -14, 0.043), S(-120, -27, 0.047), falling(-123, 1.430, 0.044), falling(-118, 1.365, 0.056), falling(-113, 1.300, 0.070), falling(-110, 1.238, 0.082), falling(-108, 1.180, 0.108)],
+            0.0390, 0.0085, ["crimson"], back_weights, _radial, n=2, split=0.58, spread=0.14, ragged=0.26, steps=46, across=8, sharp=2.3, gap=0.0024)
+    # Lado izquierdo alto y, encima de la oreja, el que tapa la sien; los dos se van hacia la nuca.
+    h.clump(arc(88, 34, 0.014, 0.032) + [S(99, 19, 0.035), S(110, 4, 0.038), S(120, -10, 0.041), S(127, -26, 0.044), falling(130, 1.430, 0.040), falling(125, 1.365, 0.050), falling(119, 1.300, 0.062), falling(116, 1.238, 0.088)],
+            0.0400, 0.0085, ["crimson"], back_weights, _radial, n=2, split=0.62, spread=0.10, ragged=0.24, steps=46, across=8, sharp=2.3, gap=0.0024)
+    h.clump(arc(64, 16, 0.014, 0.027) + [S(77, 3, 0.029), S(92, -5, 0.032), S(107, -13, 0.036), S(118, -26, 0.041), falling(120, 1.430, 0.036), falling(114, 1.370, 0.046), falling(109, 1.310, 0.056), falling(104, 1.250, 0.080)],
+            0.0370, 0.0085, ["crimson"], back_weights, _radial, n=2, split=0.60, spread=0.10, ragged=0.24, steps=44, across=8, sharp=2.3, gap=0.0028)
+
+
+def _wisps(h):
+    """Hebras largas que se separan de la melena en arcos amplios y acaban en punta: dan aire a la silueta."""
+    P = falling
+    for start, tail, half, kind, weights in (
+            ((-88, 0.036, 0.040), [P(-92, 1.440, 0.034), P(-88, 1.385, 0.074), P(-84, 1.325, 0.100), P(-88, 1.262, 0.078), P(-98, 1.205, 0.052), P(-104, 1.150, 0.078)], 0.0030, "crimson", back_weights),
+            ((-108, 0.036, 0.040), [P(-112, 1.430, 0.040), P(-106, 1.360, 0.092), P(-96, 1.285, 0.118), P(-99, 1.215, 0.086), P(-110, 1.150, 0.066), P(-112, 1.085, 0.100)], 0.0034, "crimson", back_weights),
+            ((-122, 0.036, 0.040), [P(-126, 1.400, 0.030), P(-118, 1.310, 0.066), P(-108, 1.225, 0.082), P(-114, 1.150, 0.056), P(-124, 1.080, 0.060), P(-120, 1.015, 0.096)], 0.0028, "violet", back_weights),
+            ((104, 0.036, 0.042), [P(106, 1.440, 0.036), P(98, 1.375, 0.084), P(88, 1.305, 0.112), P(90, 1.238, 0.088), P(102, 1.180, 0.060), P(108, 1.118, 0.088)], 0.0032, "crimson", back_weights),
+            ((118, 0.036, 0.042), [P(121, 1.420, 0.040), P(112, 1.340, 0.098), P(101, 1.258, 0.122), P(105, 1.185, 0.088), P(116, 1.120, 0.070), P(116, 1.052, 0.106)], 0.0030, "crimson", back_weights),
+            ((132, 0.036, 0.040), [P(134, 1.390, 0.030), P(126, 1.300, 0.064), P(116, 1.212, 0.080), P(121, 1.138, 0.056), P(131, 1.072, 0.060), P(127, 1.008, 0.094)], 0.0026, "ash", back_weights)):
+        phi, o0, o1 = start
+        h.strand(arc(phi, 22, 0.024, o0, 7)[4:] + [shell(phi, 2, o0), shell(phi, -18, o1)] + tail, half, kind, weights, _radial, steps=44, thick=0.0022, grow=0.30, fall=0.40, curve=_bspline, window=0.032)
+
+
+def _flyaways(h):
+    """Hebras que se escapan junto a la cara y vuelan en curvas abiertas, a los dos lados."""
+    S = shell
+    for start, line, half in (((-72, 30), [S(-82, 22, 0.042), S(-92, 9, 0.074), S(-98, -6, 0.112), S(-100, -19, 0.146), S(-97, -30, 0.158)], 0.0031),
+                              ((-98, 22), [S(-104, 6, 0.050), S(-108, -10, 0.086), S(-106, -25, 0.114), S(-99, -36, 0.106), S(-95, -44, 0.128)], 0.0036),
+                              ((-112, 18), [S(-117, 0, 0.056), S(-119, -17, 0.096), S(-112, -31, 0.128), S(-104, -41, 0.120), S(-101, -49, 0.146)], 0.0028),
+                              ((74, 34), [S(86, 25, 0.046), S(97, 12, 0.082), S(102, -2, 0.122), S(102, -14, 0.152), S(98, -23, 0.160)], 0.0031),
+                              ((100, 20), [S(107, 4, 0.054), S(111, -13, 0.092), S(107, -27, 0.122), S(99, -36, 0.114), S(96, -44, 0.138)], 0.0035)):
+        h.strand(arc(*start, 0.024, 0.036, 7)[4:] + line, half, "crimson", back_weights, _radial, steps=44, thick=0.0020, grow=0.30, fall=0.40, curve=_bspline, window=0.032, v=lambda t: 0.24 + 0.74 * t)
 
 
 def _cowlick(h):
@@ -699,9 +759,12 @@ def build(_surface=None, push=None, rest=None, extras=None):
     """Devuelve el objeto del pelo. `extras(hair)`: adornos (rosas) en la misma malla."""
     h = Hair(push, rest)
     shells = set(_scalp(h))
+    _inner_locks(h)
     _back(h)
-    _bangs(h)
-    _front_locks(h)
+    _long_locks(h)
+    _front(h)
+    _wisps(h)
+    _flyaways(h)
     _cowlick(h)
     locks = len(h.b.bm.verts)
     if extras is not None:

@@ -38,9 +38,6 @@ class Patch:
     def cols(self):
         return slice(self.c0, self.c0 + self.a.shape[1])
 
-    def times(self, other):
-        return Patch(self.r0, self.c0, self.a * other)
-
 
 def box_blur(a, radius, axis):
     """Media móvil de lado 2r + 1 (r entero) a lo largo de un eje, con borde a cero."""
@@ -218,11 +215,6 @@ def brush(line, width):
     t = s / max(s[-1], 1e-12)
     w = np.array([width(q) for q in t]) if callable(width) else np.full(len(line), width)
     return np.vstack([line + normal * w[:, None], (line - normal * w[:, None])[::-1]])
-
-
-def taper(w, start=0.0, end=0.0, power=0.8):
-    """Semigrosor que sale de `start`, llega a `w` y acaba en `end` (fracciones de w)."""
-    return lambda t: w * (start + (1 - start) * min(t / 0.25, 1.0) ** power if t < 0.25 else end + (1 - end) * (1 - (t - 0.25) / 0.75) ** power)
 
 
 def needle(w, power=1.0):

@@ -1,7 +1,7 @@
 """Textura del cuerpo de Alba (T_Alba_Body): cada prenda tiene su recorte y se pinta en sus propias medidas.
 
-Negro ciruela con pliegues y brillos fríos, bajos que se encienden de vino a carmesí, forros carmesí, segunda capa
-púrpura, bordado de rosas en oro y metales con su degradado. La malla (`alba_outfit.py`) usa el mismo reparto (`ATLAS`),
+Punto negro con pliegues y canalé, piel de las manos, negro ciruela con brillos fríos, bajos que se encienden de vino a
+carmesí, forros carmesí, segunda capa púrpura, bordado de rosas en oro y metales con su degradado. La malla (`alba_outfit.py`) usa el mismo reparto (`ATLAS`),
 así que el dibujo sigue los bordes y las costuras de cada pieza.
 """
 
@@ -12,25 +12,46 @@ import numpy as np
 import alba_hair_paint as hp
 import paint as pt
 from atlas import Atlas
-from paint import bezier, brush, mix, needle, rgb, smooth, spindle, spline
+from paint import brush, mix, rgb, smooth, spindle, spline
 
 SIZE = 2048
 # nombre: (ancho m, alto m, densidad)
 CHARTS = {
-    "torso": (0.36, 0.36, 1.05), "corset": (0.36, 0.20, 1.55), "boot": (0.34, 0.72, 1.05), "thigh": (0.42, 0.26, 0.60), "arm": (0.22, 0.36, 1.25), "hand": (0.24, 0.19, 1.25),
-    "cap1": (0.30, 0.10, 1.60), "cap2": (0.30, 0.13, 1.40), "petal": (0.27, 0.27, 1.75), "petal_in": (0.25, 0.32, 1.45), "lining": (0.27, 0.27, 1.10), "under": (0.20, 0.28, 1.10),
-    "cape": (0.33, 0.60, 1.15), "cape_in": (0.33, 0.60, 0.80), "bracer": (0.17, 0.15, 1.80), "knee": (0.12, 0.15, 1.70), "sole": (0.10, 0.10, 0.80), "belt": (0.40, 0.036, 1.60),
+    "torso": (0.36, 0.36, 1.05), "corset": (0.36, 0.20, 1.55), "boot": (0.34, 0.72, 1.05), "thigh": (0.42, 0.26, 0.60), "hand": (0.24, 0.19, 1.75),
+    "sleeve": (0.30, 0.44, 1.30), "collar": (0.38, 0.056, 1.60), "cuff": (0.09, 0.060, 1.90), "pick": (0.030, 0.040, 1.60), "nail": (0.020, 0.024, 1.60), "petal": (0.27, 0.27, 1.75), "petal_in": (0.25, 0.32, 1.45), "lining": (0.27, 0.27, 1.10), "under": (0.20, 0.28, 1.10),
+    "cape": (0.33, 0.60, 1.15), "cape_in": (0.33, 0.60, 0.80), "knee": (0.12, 0.15, 1.70), "sole": (0.10, 0.10, 0.80), "belt": (0.40, 0.036, 1.60),
     "gold": (0.05, 0.12, 1.60), "gem": (0.05, 0.05, 1.80), "rose_v": (0.09, 0.10, 1.50), "rose_r": (0.09, 0.10, 1.20), "leaf": (0.09, 0.14, 1.20), "ribbon": (0.05, 0.30, 1.20), "leather": (0.08, 0.08, 1.0),
 }
 ATLAS = Atlas(SIZE, CHARTS)
 CORSET_SEAMS = (0.075, 0.20, 0.33, 0.47, 0.62, 0.79)          # costuras del corsé (0 delante, 1 espalda)
 RNG = 7
 
+# Manga: tramo del brazo que cubre (metros desde el hombro) y pliegues en rollo: (posición, inclinación, hacia dónde, alto, ancho).
+SLEEVE = (0.050, 0.468)
+ROLLS = [(0.110, 0.020, 0.4, 0.0088, 0.031), (0.163, -0.018, -0.9, 0.0082, 0.034), (0.218, 0.024, 1.5, 0.0064, 0.030), (0.262, -0.020, 2.8, 0.0058, 0.023),
+         (0.325, 0.022, 0.2, 0.0046, 0.034), (0.396, -0.015, 1.7, 0.0064, 0.029), (0.440, 0.010, -1.1, 0.0078, 0.019)]
+
+
+def sleeve_loose(s):
+    """Holgura de la manga sobre el brazo."""
+    return float(np.interp(s, [0.050, 0.075, 0.110, 0.200, 0.260, 0.330, 0.400, 0.440, 0.458, 0.468], [0.0030, 0.0036, 0.0080, 0.0100, 0.0085, 0.0115, 0.0150, 0.0145, 0.0095, 0.0050]))
+
+
+def sleeve_fold(s, a):
+    """Relieve de los pliegues a `s` metros del hombro y ángulo `a`: rollos con la caída suave por arriba y el corte por debajo."""
+    h = 0.0
+    for s0, tilt, turn, tall, wide in ROLLS:
+        x = (s - (s0 + tilt * np.cos(a - turn))) / wide
+        side = np.where(x > 0, 0.40, 1.0)
+        h = h + tall * np.exp(-(x / side) ** 2) * (0.52 + 0.48 * np.cos(a - turn * 1.7 + 0.6)) * np.clip((0.466 - s) / 0.020, 0, 1)
+    return h
+
+
 INK = "#0d0512"
+KNIT = [(0.0, "#0c0911"), (0.30, "#17131d"), (0.60, "#262130"), (0.85, "#3a3347"), (1.0, "#544b63")]      # punto negro
 BLACK = [(0.0, "#130818"), (0.35, "#22122a"), (0.70, "#33203c"), (1.0, "#4a3055")]
 COLD = "#8f6d9e"           # brillo frío del negro
 EMBER = "#a3163f"          # luz carmesí rebotada
-GOLD = [(0.0, "#6b3d14"), (0.35, "#b57c2c"), (0.62, "#e2b155"), (0.85, "#fbe3a0"), (1.0, "#fffbe6")]
 
 
 def grad(stops, t):
@@ -187,25 +208,81 @@ ROSE_GOLD = [(0.0, "#8a5520"), (0.4, "#c98f36"), (0.75, "#f0c971"), (1.0, "#fff0
 ROSE_WINE = [(0.0, "#6b0f2e"), (0.4, "#b01a46"), (0.75, "#ef4668"), (1.0, "#ffb0b8")]
 
 
-def _black(ch, warm=0.0, top=1.0):
-    ch.fill(lambda a, b: grad(BLACK, 0.18 + 0.50 * b))
+def _ribs(ch, step, color=INK, op=0.30, half=0.45):
+    """Canalé fino a lo alto del recorte. `step`: milímetros entre surcos."""
+    n = int(round(ch.wm * 1000 / step))
+    for k in range(n):
+        a = (k + 0.5) / n
+        ch.line([(a, -0.03), (a, 0.5), (a, 1.03)], half, color, op)
 
 
 def _torso(ch):
-    """Vestido: a = 0 centro del pecho, 1 espalda; b: altura."""
-    ch.fill(lambda a, b: grad(BLACK, np.clip(0.20 + 0.62 * np.exp(-((b - 0.60) / 0.22) ** 2 - ((a - 0.18) / 0.20) ** 2) + 0.12 * np.exp(-((a - 0.75) / 0.18) ** 2), 0, 1)))
-    # Pliegues desde el escote del corsé hacia el hombro y la axila.
-    for x0, y0, x1, y1, w in ((0.05, 0.50, 0.10, 0.98, 5.0), (0.14, 0.52, 0.22, 0.99, 6.0), (0.25, 0.53, 0.36, 0.98, 6.0), (0.35, 0.50, 0.47, 0.92, 6.5), (0.56, 0.48, 0.52, 0.90, 6.0), (0.70, 0.48, 0.66, 0.98, 7.0), (0.86, 0.48, 0.84, 0.98, 7.0)):
-        ch.fold([(x0, y0), ((x0 + x1) / 2 - 0.012, (y0 + y1) / 2), (x1, y1)], w, 0.48, 0.30)
-    ch.sheen([(0.17, 0.54), (0.185, 0.68), (0.20, 0.82)], 3.0, op=0.45)
-    ch.gold([(0.028, 0.40), (0.030, 0.70), (0.036, 1.0)], 0.9)
-    ch.line([(0.012, 0.40), (0.012, 1.0)], 0.35, "#7a4a1a", 0.8)
-    for b in (0.60, 0.70, 0.80, 0.90):
-        p = ch.px([(0.0, b)])[0]
-        for r, col in ((3.4, "#2a1008"), (3.0, "#c08a34"), (2.2, "#f3cf7c")):
-            ch.cv.paint(ch.cv.ellipse(p[0], p[1], r * ch.k, r * ch.k), rgb(col), 1.0, ch.clip)
-        ch.cv.paint(ch.cv.ellipse(p[0] + 0.6 * ch.k, p[1] + 1.0 * ch.k, 0.8 * ch.k, 0.6 * ch.k), rgb("#fffbe6"), 1.0, ch.clip)
+    """Cuerpo del jersey: a = 0 centro del pecho, 1 espalda; b: altura."""
+    ch.fill(lambda a, b: grad(KNIT, np.clip(0.36 + 0.34 * np.exp(-((b - 0.62) / 0.20) ** 2 - ((a - 0.16) / 0.17) ** 2) + 0.10 * np.exp(-((a - 0.75) / 0.18) ** 2), 0, 1)))
+    _ribs(ch, 5.2, op=0.26)
+    # Pliegues desde el corsé hacia el hombro y la axila.
+    for x0, y0, x1, y1, w in ((0.06, 0.50, 0.12, 0.90, 5.0), (0.16, 0.52, 0.25, 0.94, 6.5), (0.28, 0.53, 0.38, 0.95, 7.0), (0.38, 0.50, 0.48, 0.88, 7.0), (0.58, 0.48, 0.54, 0.88, 6.5), (0.72, 0.48, 0.68, 0.94, 7.5), (0.88, 0.48, 0.86, 0.94, 7.0)):
+        ch.fold([(x0, y0), ((x0 + x1) / 2 - 0.012, (y0 + y1) / 2), (x1, y1)], w, 0.55, 0.26, light="#6d6282")
     ch.tint(lambda a, b: smooth(0.42, 0.30, b), INK, 0.55)
+    ch.tint(lambda a, b: smooth(0.74, 0.88, b), INK, 0.55)            # sombra de la vuelta del cuello
+
+
+def _sleeve(ch):
+    """Manga: a alrededor del brazo, b del hombro (0) al puño (1). La luz y la sombra siguen los mismos pliegues que la malla."""
+    s0, s1 = SLEEVE
+
+    def tone(a, b):
+        s, t = s0 + (s1 - s0) * b, a * 2 * np.pi
+        e = 0.0016
+        slope = (sleeve_fold(s + e, t) - sleeve_fold(s - e, t)) / (2 * e)          # sube: mira hacia arriba; baja: hueco
+        h = sleeve_fold(s, t)
+        v = 0.34 + 0.52 * np.clip(slope, 0, 0.6) - 0.62 * np.clip(-slope, 0, 0.55) + 14.0 * h
+        return grad(KNIT, np.clip(v + 0.05 * np.sin(t * 2 + 9 * b), 0, 1))
+
+    ch.fill(tone)
+    # Hueco nítido bajo cada rollo y filo de luz encima.
+    for s_, tilt, turn, tall, wide in ROLLS:
+        t = np.linspace(-0.2, 2 * np.pi + 0.2, 60)
+        for off, half, col, op, soft in ((wide * 0.50, 1.5, INK, 0.85, 0.5), (wide * 0.62, 3.6, INK, 0.45, 2.2), (-wide * 0.12, 1.3, "#7a6e92", 0.42, 0.9)):
+            pts = np.stack([t / (2 * np.pi), (s_ + tilt * np.cos(t - turn) + off - s0) / (s1 - s0)], axis=1)
+            weight = lambda q, turn=turn, t=t: max(0.0, 0.52 + 0.48 * math.cos((-0.2 + (2 * np.pi + 0.4) * q) - turn * 1.7 + 0.6))
+            ch.line(ch.px(pts), lambda q, half=half, weight=weight: half * weight(q) ** 1.5, col, op, soft=soft, raw=True)
+    # Pliegues sesgados del codo.
+    for a0, b0, a1, b1 in ((0.10, 0.42, 0.34, 0.52), (0.62, 0.55, 0.86, 0.46), (0.30, 0.62, 0.52, 0.70), (0.76, 0.72, 0.96, 0.64)):
+        ch.fold([(a0, b0), ((a0 + a1) / 2, (b0 + b1) / 2 + 0.012), (a1, b1)], 5.0, 0.46, 0.24, light="#6d6282")
+    _ribs(ch, 5.6, op=0.16, half=0.35)
+    ch.tint(lambda a, b: smooth(0.13, 0.03, b), INK, 0.60)
+    ch.tint(lambda a, b: smooth(0.965, 1.0, b), INK, 0.55)
+
+
+def _collar(ch):
+    """Vuelta del cuello: b = 0 arriba, 1 en el bajo."""
+    ch.fill(lambda a, b: grad(KNIT, np.clip(0.80 - 0.62 * smooth(0.10, 1.0, b) + 0.05 * np.sin(a * 2 * np.pi * 2), 0, 1)))
+    _ribs(ch, 4.6, op=0.34, half=0.5)
+    ch.line([(-0.02, 0.115), (0.5, 0.115), (1.02, 0.115)], 2.2, "#8a7da2", 0.40, soft=1.2)
+    for a, w in ((0.13, 5.0), (0.38, 6.5), (0.62, 5.5), (0.87, 6.0)):
+        ch.fold([(a - 0.05, 0.18), (a, 0.52), (a + 0.035, 0.96)], w, 0.42, 0.24, light="#7a6e92")
+    ch.line([(-0.02, 0.925), (0.5, 0.925), (1.02, 0.925)], 0.55, INK, 0.85)
+    ch.line([(-0.02, 0.955), (0.5, 0.955), (1.02, 0.955)], 0.40, "#6d6282", 0.45)
+    ch.tint(lambda a, b: smooth(0.075, 0.02, b), INK, 0.70)
+
+
+def _cuff(ch):
+    """Puño de canalé: b = 1 en la mano."""
+    ch.fill(lambda a, b: grad(KNIT, np.clip(0.44 + 0.22 * np.cos(a * 2 * np.pi * 10) - 0.20 * smooth(0.22, 0.02, b), 0, 1)))
+    for k in range(10):
+        a = (k + 0.5) / 10
+        ch.line([(a, -0.03), (a, 0.5), (a, 0.93)], 1.0, INK, 0.72, soft=0.35)
+        ch.line([(k / 10, 0.14), (k / 10, 0.5), (k / 10, 0.90)], 0.5, "#7a6e92", 0.42, soft=0.3)
+    ch.tint(lambda a, b: smooth(0.925, 0.96, b), INK, 0.75)
+
+
+def _pick(ch):
+    """Púa de cristal violeta."""
+    ch.fill(lambda a, b: grad([(0.0, "#2a0a46"), (0.35, "#5a1c96"), (0.70, "#9244dc"), (1.0, "#c98cff")], np.clip(0.25 + 0.75 * b - 0.35 * np.abs(a - 0.45), 0, 1)))
+    ch.poly([(0.22, 0.90), (0.42, 0.96), (0.40, 0.42), (0.26, 0.30)], "#f0dcff", 0.40, soft=0.6)
+    ch.line([(0.30, 0.86), (0.27, 0.62), (0.30, 0.42)], spindle(1.0), "#ffffff", 0.90, soft=0.12)
+    ch.line([(0.72, 0.20), (0.62, 0.10), (0.48, 0.07)], spindle(0.9), "#e0b0ff", 0.75, soft=0.2)
 
 
 def _corset(ch):
@@ -215,7 +292,6 @@ def _corset(ch):
     for k, (s0, s1) in enumerate(zip(seams, seams[1:])):
         w = s1 - s0
         if k == 0:
-            stops = [(0.0, "#4d0a24"), (0.5, "#8c1339"), (1.0, "#5c0c2b")]
             ch.poly([(-0.02, -0.03), (s1, -0.03), (s1, 1.03), (-0.02, 1.03)], "#6f0f31")
             for i in range(9):                                 # frunces de la lengüeta
                 b = 0.06 + 0.108 * i
@@ -266,7 +342,7 @@ def _petal(ch):
         ch.line([(0.5 + (x - 0.5) * 0.62, 0.66), (0.5 + (x - 0.5) * 0.86, 0.36), (x, 0.03)], spindle(0.42), "#ff7a86", 0.20)
         ch.line([(0.5 + (x - 0.5) * 0.62 + 0.03, 0.58), (0.5 + (x - 0.5) * 0.86 + 0.03, 0.34), (x + 0.03, 0.05)], spindle(0.55), "#2a0614", 0.32)
     # Bordado: tallo de rosas siguiendo el bajo.
-    q = ch.vine([(-0.02, 0.215), (0.25, 0.175), (0.5, 0.165), (0.75, 0.175), (1.02, 0.215)], leaf_mm=8.5, stem=0.55, gap=9.0, wave=3.2, period=44)
+    ch.vine([(-0.02, 0.215), (0.25, 0.175), (0.5, 0.165), (0.75, 0.175), (1.02, 0.215)], leaf_mm=8.5, stem=0.55, gap=9.0, wave=3.2, period=44)
     for a, b, r in ((0.17, 0.190, 6.2), (0.5, 0.190, 8.8), (0.83, 0.190, 6.2)):
         ch.rose(a, b, r, ROSE_GOLD, turn=a * 7)
     ch.gold([(-0.02, 0.072), (0.5, 0.072), (1.02, 0.072)], 0.75)
@@ -356,31 +432,6 @@ def _cape_in(ch):
     ch.gold([(-0.02, 0.030), (1.02, 0.030)], 0.70, 0.9)
 
 
-def _cap(ch, violet):
-    """Capelina: dos pétalos por recorte; b = 1 en el borde de fuera."""
-    stops = ([(0.0, "#160620"), (0.40, "#33103f"), (0.66, "#5a1a74"), (0.86, "#8a2ca4"), (1.0, "#c465d2")] if violet
-             else [(0.0, "#130818"), (0.35, "#26142f"), (0.66, "#3b1f42"), (0.84, "#651338"), (1.0, "#b81f47")])
-    light, dark = ("#dc93ea", "#14041c") if violet else (COLD, INK)
-    ch.fill(lambda a, b: grad(stops, np.clip(b + 0.03 * np.sin(a * 60), 0, 1)))
-    for a in (0.0, 0.5, 1.0):
-        ch.line([(a, 0.10), (a, 0.60), (a, 1.05)], lambda t: 1.0 + 8.0 * t, dark, 0.62, soft=3.4)
-        ch.line([(a, 0.45), (a, 1.05)], needle(0.8, -0.0), dark, 0.75)
-    for c0 in (0.25, 0.75):
-        ch.sheen([(c0 - 0.012, 0.12), (c0 - 0.016, 0.50), (c0 - 0.004, 0.86)], 2.8, light, 0.55)
-        for k in range(9):
-            u = -0.20 + 0.40 * k / 8
-            ch.line([(c0 + u * 0.55, 0.30), (c0 + u * 0.82, 0.62), (c0 + u, 0.93)], spindle(0.42), light if k % 2 else dark, 0.40 if k % 2 else 0.5)
-        if not violet:
-            p = ch.px([(c0, 0.74)])[0]
-            for ang in (0.35, math.pi - 0.35, 1.05, math.pi - 1.05, -0.45, math.pi + 0.45):
-                ch.leaf(p, ang, 10.5, "#d9a94f", "#7a4a1a", 0.95)
-            ch.rose(c0, 0.74, 5.6, ROSE_GOLD, turn=c0)
-    ch.gold([(-0.02, 0.925), (1.02, 0.925)], 0.62)
-    if violet:
-        ch.line([(-0.02, 0.895), (1.02, 0.895)], 0.28, "#f3c9f2", 0.8)
-    ch.tint(lambda a, b: smooth(0.22, 0.0, b), dark, 0.75)
-
-
 def _under(ch):
     """Volante: dos ondas por recorte; b = 0 en el bajo."""
     ch.fill(lambda a, b: grad([(0.0, "#a8163e"), (0.06, "#7a1038"), (0.16, "#3f1038"), (0.45, "#260f30"), (1.0, "#0f0615")], b))
@@ -461,50 +512,35 @@ def _thigh(ch):
     ch.tint(lambda a, b: np.exp(-((np.abs(a - 0.5) - 0.33) / 0.035) ** 2), EMBER, 0.20)
 
 
-def _arm(ch, skin):
-    """Brazo: b = 0 junto al hombro, 1 en la muñeca. Piel hasta el guante."""
-    cut = (0.196 - 0.140) / 0.36
+def _hand(ch, skin):
+    """Mano: mitad izquierda, dorso; derecha, palma. b crece hacia los dedos."""
     s0 = rgb(skin)
-    shade, deep = mix(s0, rgb("#d9788f"), 0.42), mix(s0, rgb("#a84a72"), 0.60)
-    ch.fill(lambda a, b: mix(mix(s0, shade, (smooth(0.10, 0.36, np.abs(a - 0.50)) * 0.85)[..., None]), deep, (np.maximum(smooth(0.085, -0.01, b) * 0.85, smooth(cut - 0.045, cut + 0.01, b) * 0.65))[..., None]).astype(np.float32))
-    glove = ch.cv.shape(ch.px([(-0.05, cut), (1.05, cut), (1.05, 1.03), (-0.05, 1.03)]))
-
-    def color(X, Y):
-        a, b = np.broadcast_arrays((X - ch.x) / ch.w, (Y - ch.y) / ch.h)
-        return grad(BLACK, np.clip(0.12 + 0.62 * np.exp(-((np.abs(a - 0.52)) / 0.17) ** 2), 0, 1))
-
-    ch.cv.paint(glove, color, 1.0, ch.clip)
-    ch.tint(lambda a, b: np.exp(-((np.abs(a - 0.5) - 0.38) / 0.05) ** 2) * (b > cut), EMBER, 0.24)
-    ch.sheen([(0.455, 0.26), (0.445, 0.40), (0.455, 0.56)], 3.0, "#b594c6", 0.72)
-    ch.sheen([(0.60, 0.30), (0.61, 0.42), (0.60, 0.52)], 1.5, "#9a78aa", 0.50)
-    ch.sheen([(0.44, 0.92), (0.44, 0.96), (0.45, 1.0)], 2.0, "#b594c6", 0.60)
-    for b, d in ((0.285, 0.010), (0.318, -0.012), (0.350, 0.012), (0.382, -0.008)):      # arrugas del codo
-        ch.fold([(0.22, b + d), (0.42, b - d), (0.62, b + d), (0.80, b)], 3.0, 0.46, 0.34)
-    for a in (0.0, 1.0):
-        ch.seam([(a, cut), (a, 1.0)])
-    ch.tint(lambda a, b: smooth(cut + 0.09, cut + 0.01, b) * (b > cut), INK, 0.60)
-
-
-def _hand(ch):
-    """Guante: mitad izquierda, dorso; derecha, palma. b crece hacia los dedos."""
-    ch.fill(lambda a, b: grad(BLACK, np.where(a < 0.5, 0.42 + 0.10 * np.sin(b * 5), 0.20)))
+    rose, shade, line = mix(s0, rgb("#f08a96"), 0.40), mix(s0, rgb("#b9587e"), 0.45), "#a8485c"
+    ch.fill(lambda a, b: mix(np.broadcast_to(s0, a.shape + (3,)), rose, (0.10 + 0.34 * smooth(0.78, 0.98, b))[..., None]).astype(np.float32))
     f = lambda off: 0.5 * (off + 0.060) / 0.120
     kn = 0.100 / 0.190
-    for off, r in ((0.025, 1.0), (0.008, 1.05), (-0.008, 1.0), (-0.023, 0.9)):
-        a = f(off)
-        ch.sheen([(a + 0.004, kn + 0.03), (a + 0.004, kn + 0.18), (a + 0.004, 0.95)], 1.3 * r, "#b594c6", 0.52)
-        ch.line([(a, kn - 0.20), (a, kn - 0.02)], spindle(0.55), INK, 0.75)
-        p = ch.px([(a, kn + 0.01)])[0]
-        ch.cv.paint(ch.cv.glow(p[0], p[1], 5.0 * ch.k, 6.5 * ch.k), rgb(COLD), 0.34, ch.clip)
-    for off in (0.0165, 0.0, -0.0155):
-        a = f(off)
-        ch.line([(a, kn), (a, 1.0)], 1.1, INK, 0.85, soft=0.4)
-    c0 = f(0.001)
-    p = ch.px([(c0, kn - 0.24)])[0]
-    for ang in (0.5, 1.2, math.pi - 0.5, math.pi - 1.2, -0.6, math.pi + 0.6):
-        ch.leaf(p, ang, 9.0, "#d9a94f", "#7a4a1a", 0.95)
-    ch.rose(c0, kn - 0.24, 5.0, ROSE_GOLD)
-    ch.tint(lambda a, b: smooth(0.16, 0.0, b), INK, 0.5)
+    # Falanges en la vista de la palma: (posición a lo ancho, nudillo, primera y segunda articulación).
+    for off, b0, b1, b2 in ((0.025, -0.002, 0.026, 0.042), (0.008, 0.0, 0.030, 0.048), (-0.008, -0.002, 0.026, 0.042), (-0.023, -0.006, 0.016, 0.029)):
+        a, (y0, y1, y2) = f(off), (kn + v / 0.190 for v in (b0, b1, b2))
+        for half in (0.0, 0.5):
+            p = ch.px([(a + half, y0)])[0]
+            ch.cv.paint(ch.cv.glow(p[0], p[1], 5.0 * ch.k, 6.0 * ch.k), rgb("#ef7f8e"), 0.30 if half == 0 else 0.16, ch.clip)
+        ch.line([(a - 0.013, y0 + 0.004), (a, y0 + 0.014), (a + 0.013, y0 + 0.004)], spindle(0.26), line, 0.35)
+        ch.line([(a, y0 - 0.26), (a, y0 - 0.06)], spindle(1.3), shade, 0.20, soft=1.0)
+        for y in (y1, y2):
+            ch.line([(a - 0.012, y), (a, y + 0.006), (a + 0.012, y)], spindle(0.24), line, 0.38)
+            ch.line([(a + 0.5 - 0.016, y), (a + 0.5, y - 0.004), (a + 0.5 + 0.016, y)], spindle(0.30), line, 0.48)
+    # Líneas de la palma.
+    for pts in ([(0.66, 0.40), (0.74, 0.44), (0.83, 0.50)], [(0.65, 0.36), (0.72, 0.32), (0.80, 0.22)], [(0.66, 0.38), (0.75, 0.37), (0.86, 0.32)]):
+        ch.line(pts, spindle(0.34), line, 0.45)
+    ch.tint(lambda a, b: smooth(0.10, 0.0, b), "#c0708c", 0.5)
+
+
+def _nail(ch):
+    """Uña: b = 0 en la base, 1 en el borde libre."""
+    ch.fill(lambda a, b: grad([(0.0, "#f0a9ae"), (0.35, "#fabfc1"), (0.80, "#fdd3d1"), (0.90, "#fff2ee"), (1.0, "#fffaf6")], b))
+    ch.tint(lambda a, b: smooth(0.40, 0.5, np.abs(a - 0.5)) + smooth(0.09, 0.0, b), "#cf7c88", 0.65)
+    ch.line([(0.34, 0.30), (0.32, 0.55), (0.35, 0.78)], spindle(1.0), "#ffffff", 0.85, soft=0.2)
 
 
 def _plate(ch, gem_b, warm=False):
@@ -575,14 +611,15 @@ def paint_texture(path, name, skin="#fce0d6"):
     _lining(ch("lining"))
     _cape(ch("cape"))
     _cape_in(ch("cape_in"))
-    _cap(ch("cap1"), False)
-    _cap(ch("cap2"), True)
+    _sleeve(ch("sleeve"))
+    _collar(ch("collar"))
+    _cuff(ch("cuff"))
+    _pick(ch("pick"))
     _under(ch("under"))
     _boot(ch("boot"))
     _thigh(ch("thigh"))
-    _arm(ch("arm"), skin)
-    _hand(ch("hand"))
-    _plate(ch("bracer"), 0.45)
+    _hand(ch("hand"), skin)
+    _nail(ch("nail"))
     _plate(ch("knee"), 0.43)
     _belt(ch("belt"))
     _gold(ch("gold"))

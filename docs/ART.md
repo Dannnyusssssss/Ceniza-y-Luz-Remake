@@ -54,8 +54,9 @@ Piezas comunes: `characters/body.py` (cuerpo), `head.py` (cabeza), `hair.py` (pe
 `outfit_ciro.py` (ropa), `lib/skeleton.py` (esqueleto y posturas), `lib/rig.py` (rig de animación por código),
 `lib/secondary.py` (movimiento secundario horneado), `lib/facepaint.py` (atlas de la cara), `lib/preview.py`
 (vistas previas), `build.py` (punto de entrada y comprobaciones). Alba tiene sus propias piezas, `alba_*.py`: cabeza
-esculpida (`alba_head`), cara pintada (`alba_face`), manos (`alba_hands`), peinado por masas que se apoyan unas en otras
-(`alba_hair`) con su textura (`alba_hair_paint`), rosas (`alba_rose`), traje (`alba_outfit`) y pintura de la ropa
+esculpida con los ojos hundidos y las pestañas con volumen (`alba_head`), cara pintada (`alba_face`), manos al aire
+(`alba_hands`), peinado por masas que se apoyan unas en otras (`alba_hair`), con los mechones de delante en su propia tabla
+(`alba_hair_front`) y su textura (`alba_hair_paint`), rosas (`alba_rose`), traje (`alba_outfit`) y pintura de la ropa
 (`alba_cloth_paint`); pintan con `lib/paint.py` (trazos, degradados y manchas) y reparten la textura con `lib/atlas.py`.
 Para los enemigos: `enemies/enemy_kit.py`
 (paleta, pesos por pieza, esqueleto, poses, horneado de clips, exportación y comprobaciones) y `lib/creature.py`
@@ -78,8 +79,8 @@ exportan nada: `enemies/brumilla_variants.py` (las variantes de diseño de la Br
 ### Regiones en el color de vértice
 
 Cada cara lleva un índice de región en el canal **R** del color de vértice (`R = índice × 16`, en bytes) y un
-tono en el canal **G** (255 = normal; menos en caras interiores, como el forro de la capa o del pelo). B = 0,
-A = 255.
+tono en el canal **G** (255 = normal; menos en caras interiores, como el forro de la capa o del pelo). El canal **B**
+vale 255 en lo que no lleva contorno (el globo del ojo y las pestañas de Alba) y 0 en lo demás. A = 255.
 
 | Índice | Región | Índice | Región |
 |---|---|---|---|
@@ -135,12 +136,13 @@ lleva pintados el cuello y el escote: van en la ranura `Face` para que la piel t
 
 ### Texturas de Alba
 
-`T_Alba_Body.png` y `T_Alba_Hair.png`, 2048 × 2048, sRGB: ropa, brazos y botas, y pelo con rosas y hojas. Cada prenda
+`T_Alba_Body.png` y `T_Alba_Hair.png`, 2048 × 2048, sRGB: ropa, manos y botas, y pelo con rosas y hojas. Cada prenda
 tiene su recorte (`ATLAS` en `alba_cloth_paint.py`) y cada masa de pelo usa una tira pintada de la raíz a la punta, con el
 brillo en anillo siempre a la misma altura. Las normales del pelo mezclan las de la malla con las del volumen del peinado
 (la luz lo recorre en zonas amplias), así que al importar hay que conservar las del FBX. El canal **G** del color de vértice lleva además la oclusión ambiental
 calculada en reposo: el material (`M_CharPainted`) multiplica la textura por ese tono. La región sigue en **R**: la usa
-el contorno y permite ver a Alba con colores planos (`M_CharBody`) si faltan las texturas.
+el contorno y permite ver a Alba con colores planos (`M_CharBody`) si faltan las texturas. `EdgeAmount` regula el filo de luz
+que llega por detrás, desde arriba a la izquierda de la pantalla (0 lo apaga).
 
 ### Esqueleto común
 
@@ -233,7 +235,7 @@ CSV. Si cambian esos tiempos, se vuelven a generar los clips.
 
 | Modelo | Triángulos | Materiales | Huesos | Texturas |
 |---|---|---|---|---|
-| `SK_Alba` | ≤ 160 000 | ≤ 6 | ≤ 90 | ≤ 2048² (la cara, 4096 × 1024) |
+| `SK_Alba` | ≤ 280 000 | ≤ 6 | ≤ 90 | ≤ 2048² (la cara, 4096 × 1024) |
 | `SK_Ciro` | ≤ 60 000 | ≤ 6 | ≤ 90 | ≤ 2048² |
 | Objetos (`SM_Blade`, `SM_Dummy`, `SM_TiradorProjectile`) | ≤ 5 000 | ≤ 2 | 0 | — |
 | Enemigos (`SK_Brumilla`, `SK_Acechador`, `SK_Coloso`, `SK_Tirador`) | ≤ 25 000 | ≤ 4 | ≤ 40 | ≤ 2048² |

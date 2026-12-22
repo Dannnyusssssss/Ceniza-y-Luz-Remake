@@ -1,9 +1,11 @@
-"""Traje de Alba, "Rosa de Brasa": corsé y vestido negro ciruela, capelina de pétalos sobre los hombros, gargantilla con
-gema, falda de pétalos solapados que se encienden hacia el bajo, capa de cinco puntas, guantes con brazal y botas altas.
+"""Traje de Alba, "Rosa de Brasa": jersey negro de hombros descubiertos con cuello vuelto, mangas amplias con pliegues y puños de
+canalé, gargantilla con corazón, colgantes finos, corsé, falda de pétalos solapados que se encienden hacia el bajo, capa de
+cinco puntas y botas altas.
 
 Cada prenda es una superficie continua con su revés, su grosor y un ribete que sigue el borde, y lleva UV en su recorte de
 la textura del cuerpo (`alba_cloth_paint.py`). Usa los huesos y las funciones de peso de siempre (`outfit.skirt_weights`,
-`outfit.cape_weights`, `body.*_weights`), así las animaciones y el movimiento secundario no cambian.
+`outfit.cape_weights`, `body.*_weights`), así las animaciones y el movimiento secundario no cambian; la falda sigue además
+un poco al muslo por delante para que la pierna no la atraviese.
 """
 
 import math
@@ -21,9 +23,8 @@ import body as bd
 import cage as cg
 import common as c
 import outfit as of
-from alba_head import curve
+from alba_head import choker_z, curve, neck_point
 from alba_rose import SMALL, leaf, rose
-from shapes import ellipsoid
 
 FRONT = math.radians(270)
 uv = cp.ATLAS.uv
@@ -147,6 +148,7 @@ def dome(b, center, radii, frame, weights, chart="gem", region=c.BLADE, rings=5,
     """Gema en cabujón: casquete liso con UV plana en su recorte."""
     ax, ay, az = frame
     o = Vector(center)
+    flat = lambda v: uv(chart, 0.5 + 0.47 * (v.co - o).dot(ax) / radii[0], 0.5 + 0.47 * (v.co - o).dot(ay) / radii[1])
     prev = None
     for i in range(rings + 1):
         el = 0.5 * math.pi * i / rings
@@ -154,14 +156,13 @@ def dome(b, center, radii, frame, weights, chart="gem", region=c.BLADE, rings=5,
         if i == rings:
             top = b.vert(o + az * radii[2], weights)
             for k in range(segs):
-                b.face((prev[k], prev[(k + 1) % segs], top), region, 1.0, uvs=[UVd(prev[k]), UVd(prev[(k + 1) % segs]), uv(chart, 0.5, 0.5)])
+                b.face((prev[k], prev[(k + 1) % segs], top), region, 1.0, uvs=[flat(prev[k]), flat(prev[(k + 1) % segs]), uv(chart, 0.5, 0.5)])
             break
         row = [b.vert(o + ax * (math.cos(2 * math.pi * k / segs) * r * radii[0]) + ay * (math.sin(2 * math.pi * k / segs) * r * radii[1]) + az * (h * radii[2]), weights) for k in range(segs)]
-        UVd = lambda v: uv(chart, 0.5 + 0.47 * (v.co - o).dot(ax) / radii[0], 0.5 + 0.47 * (v.co - o).dot(ay) / radii[1])
         if prev:
             for k in range(segs):
                 q = (prev[k], prev[(k + 1) % segs], row[(k + 1) % segs], row[k])
-                b.face(q, region, 1.0, uvs=[UVd(v) for v in q])
+                b.face(q, region, 1.0, uvs=[flat(v) for v in q])
         prev = row
 
 
@@ -369,8 +370,24 @@ def params(p):
     q = dict(p)
     q["leg"] = LEG[:5] + LEG[5:8]          # por debajo ya es la bota
     q["foot"] = None
+    # Cuello a la medida del de la cabeza (`alba_head.NECK`): se juntan bajo la gargantilla.
+    q["torso"] = p["torso"][:11] + [(1.3790, 0.0515, 0.0430, 0.0455, 0.0115, 2.0), (1.4040, 0.0394, 0.0384, 0.0388, 0.0115, 2.0), (1.4300, 0.0368, 0.0345, 0.0425, 0.0130, 2.0), (1.4650, 0.0400, 0.0360, 0.0520, 0.0180, 2.0)]
     q["arm"] = alba_hands.arm_table(p["arm"])
     return q
+
+
+def _outward(bm):
+    """El tronco queda abierto por el cuello: si el cálculo de normales lo dejó del revés, le da la vuelta (los dedos no)."""
+    first = min(bm.faces, key=lambda f: abs(f.calc_center_median().z - 1.15) + abs(f.calc_center_median().x))
+    island, stack = {first}, [first]
+    while stack:
+        for e in stack.pop().edges:
+            for f in e.link_faces:
+                if f not in island:
+                    island.add(f)
+                    stack.append(f)
+    if sum(f.normal.dot(q - Vector((0, 0, q.z))) for f, q in ((f, f.calc_center_median()) for f in island) if 1.0 < q.z < 1.3) < 0:
+        bmesh.ops.reverse_faces(bm, faces=list(island))
 
 
 def base_body(p):
@@ -381,9 +398,10 @@ def base_body(p):
     joints = {}
     for sx in (1, -1):
         bd.build_arm(b, q, sx, loops[("arm", sx)])
-        joints[sx] = alba_hands.build(b, q, sx)
+        joints[sx] = bd.finger_joints(q, sx)
         bd.build_leg(b, q, sx, loops[("leg", sx)])
     bmesh.ops.recalc_face_normals(b.bm, faces=b.bm.faces)
+    _outward(b.bm)
     obj = b.to_object("body")
     c.subdivide(obj, 1)
     # Lo que queda dentro de la bota no hace falta (y su tapa va con el pie: asomaría al doblar la rodilla).
@@ -396,18 +414,6 @@ def base_body(p):
     return obj, joints
 
 
-NECKLINE = 1.306          # por encima, piel (cuello y clavículas); la capelina tapa el borde
-GLOVE_FROM = 0.196        # distancia desde el hombro a la que empieza el guante
-
-
-def _arm_uv(p, sx, q):
-    pts = bd.arm_points(p, sx)
-    s = _arm_s(p, sx, q)
-    center, _ = cg.polyline_point(pts, s)
-    _d, ax, ay = bd._arm_frame(pts, s, sx)
-    out = -ay if sx > 0 else ay
-    r = q - center
-    return math.atan2(r.dot(ax), r.dot(out)), s          # 0 = lado de fuera, + hacia delante
 
 
 def _arm_s(p, sx, q):
@@ -419,51 +425,46 @@ def _arm_s(p, sx, q):
     return s1 * (1 - k) + s2 * k
 
 
-ARM_S = (0.140, 0.500)
 THIGH_Z = (0.540, 0.800)
 TORSO_Z = (0.980, 1.340)
 
 
 def dress_body(obj, p):
-    """Zonas y UV del cuerpo: piel arriba, vestido, medias, brazos y guantes. Devuelve los índices de las caras de piel."""
+    """Zonas y UV del cuerpo: piel arriba y en los hombros, jersey y medias. Quita lo que tapan las mangas. Devuelve los
+    índices de las caras de piel que van con la cara (cuello, escote y hombros)."""
+    neck_cut = lambda q: q.z > choker_z(math.degrees(math.atan2(q.x, -(q.y - 0.012)))) + 0.0035
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    hidden = []
+    for f in bm.faces:
+        q = f.calc_center_median()
+        if abs(q.x) < 0.10 and all(neck_cut(v.co) for v in f.verts):
+            hidden.append(f)                       # el cuello, de la gargantilla para arriba, va con la cabeza
+        elif q.z > 0.80 and abs(q.x) > 0.17 and _arm_s(p, 1 if q.x > 0 else -1, q) > 0.120:
+            hidden.append(f)
+    bmesh.ops.delete(bm, geom=hidden, context="FACES")
+    bm.to_mesh(obj.data)
+    bm.free()
     me = obj.data
     regions = c.face_values(obj, c.REGION_ATTRIBUTE)
     layer = me.uv_layers.active or me.uv_layers.new(name=c.UV_NAME)
     skin = []
-    hand = {sx: bd.hand_frame(p, sx) for sx in (1, -1)}
-    s_hand = 0.497
     wrap = lambda a: (a + math.pi) % (2 * math.pi) - math.pi
     for poly in me.polygons:
         q = poly.center
         sx = 1 if q.x > 0 else -1
         s = _arm_s(p, sx, q)
         co = [me.vertices[i].co for i in poly.vertices]
-        if q.z > 0.80 and abs(q.x) > (0.150 if q.z > 1.22 else 0.17) and s > 0.035:
-            if s > s_hand - 0.004 or regions[poly.index] == c.SKIN and s > s_hand - 0.03 and abs((q - bd.arm_points(p, sx)[2]).length) > 0.02 and s > s_hand - 0.008:
-                # Mano: proyección en el plano de la palma, dorso y palma por separado.
-                d, front, palm, kn = hand[sx]
-                top = poly.normal.dot(palm) < 0
-                regions[poly.index] = c.EYES
-                for li, v in zip(poly.loop_indices, co):
-                    r = v - kn
-                    a = 0.5 * min(max((r.dot(front) + 0.060) / 0.120, 0.01), 0.99) + (0.0 if top else 0.5)
-                    layer.data[li].uv = uv("hand", a, (r.dot(d) + 0.100) / 0.190)
-                continue
-            ac, _s = _arm_uv(p, sx, q)
-            regions[poly.index] = c.SKIN if s < GLOVE_FROM else c.EYES
-            for li, v in zip(poly.loop_indices, co):
-                a, sv = _arm_uv(p, sx, v)
-                a = ac + wrap(a - ac)
-                layer.data[li].uv = uv("arm", 0.5 + a / (2 * math.pi) * 0.94, (sv - ARM_S[0]) / (ARM_S[1] - ARM_S[0]))
-            continue
+        arm = q.z > 0.80 and abs(q.x) > (0.150 if q.z > 1.22 else 0.17) and s > 0.035
         if q.z > 0.79:
-            if q.z > NECKLINE:
+            # Piel por encima del cuello del jersey (con un margen que la vuelta tapa).
+            if q.z > table_curve(NECK_EDGE, math.degrees(math.atan2(q.x, -q.y))).z - 0.024:
                 regions[poly.index] = c.SKIN
                 skin.append(poly.index)
                 pc = math.atan2(q.x, -(q.y - 0.010))
                 for li, v in zip(poly.loop_indices, co):
                     a = pc + wrap(math.atan2(v.x, -(v.y - 0.010)) - pc) if math.hypot(v.x, v.y - 0.010) > 1e-5 else pc
-                    layer.data[li].uv = af.neck_uv(math.degrees(a), v.z, 1 if q.z > af.NECK_CUT else 0)
+                    layer.data[li].uv = af.neck_uv(math.degrees(a), max(v.z, 1.318) if arm else v.z, 1 if q.z > af.NECK_CUT else 0)
                 continue
             regions[poly.index] = c.OUTFIT if q.z > 1.0 else c.PANTS
             for li, v in zip(poly.loop_indices, co):
@@ -486,49 +487,262 @@ def dress_body(obj, p):
 
 def choker(p, skin):
     b = c.Builder()
-    T = Fitted(p, skin, 1.388, 1.432, nz=16, na=48)
-    wz = lambda q: {"neck": 0.92, "head": 0.08}
-    cols = 48
-    z0 = lambda phi: 1.4065 + 0.0100 * (1 - math.cos(math.radians(phi))) / 2            # sube hacia la nuca
-    prof = [(-0.0064, -0.0060), (-0.0060, 0.0022), (0.0, 0.0030), (0.0060, 0.0022), (0.0064, -0.0060)]
-    P = [[T.point(360 * j / cols, z0(360 * j / cols) + dz, off) for j in range(cols)] for dz, off in prof]
-    sheet(b, P, wz, lambda i, j: uv("leather", 0.5, 0.10 + 0.20 * i), c.BOOTS, closed=True, out=lambda q: Vector((q.x, q.y - 0.011, 0)))
-    f = T.point(0, 1.4045, 0.0030)
-    n = Vector((0, -1, -0.10)).normalized()
-    # Aro y gema redonda.
-    cord(b, [f + Vector((math.cos(a) * 0.0028, -0.0030 - 0.0022 * (1 - math.sin(a)) * 0.5, -0.0060 + math.sin(a) * 0.0034)) for a in (2 * math.pi * k / 12 for k in range(12))], 0.0008, wz, sides=4, closed=True)
-    g = f + Vector((0, -0.0058, -0.0168))
-    ellipsoid_uv(b, g, 0.0074, wz(g), "gem", depth=0.70)
-    cord(b, [g + Vector((math.cos(a) * 0.0036, math.sin(a) * 0.0036, 0.0066)) for a in (2 * math.pi * k / 10 for k in range(10))], 0.0011, wz, sides=4, closed=True)
+    wz = lambda q: {"neck": 0.94, "head": 0.06}
+    cols = 64
+    prof = [(-0.0066, -0.0050), (-0.0064, 0.0018), (-0.0040, 0.0028), (0.0, 0.0031), (0.0040, 0.0028), (0.0064, 0.0018), (0.0066, -0.0050)]
+    at = lambda phi, dz, off: _neck_out(phi, choker_z(phi) + dz, off)
+    P = [[at(360 * j / cols, dz, off) for j in range(cols)] for dz, off in prof]
+    sheet(b, P, wz, lambda i, j: uv("leather", 0.5, 0.06 + 0.147 * i), c.BOOTS, closed=True, out=lambda q: Vector((q.x, q.y - 0.011, 0)))
+    f = at(0.0, -0.0030, 0.0031)
+    # Dos eslabones en "V" y el corazón.
+    top = f + Vector((0, -0.0022, -0.0062))
+    for sx in (1, -1):
+        cord(b, [f + Vector((sx * 0.0046, -0.0002, -0.0010)), f + Vector((sx * 0.0030, -0.0016, -0.0040)), top + Vector((sx * 0.0004, 0, 0))], 0.00065, wz, sides=5)
+    cord(b, [top + Vector((math.cos(a) * 0.0014, 0, math.sin(a) * 0.0017 - 0.0012)) for a in (2 * math.pi * k / 10 for k in range(10))], 0.0005, wz, sides=4, closed=True)
+    heart(b, top + Vector((0, -0.0006, -0.0102)), 0.0084, wz(f))
     return finish(b, "choker")
 
 
-def ellipsoid_uv(b, center, r, weights, chart, region=c.BLADE, rings=8, segs=14, stretch=1.0, depth=1.0):
-    """Bola con UV vista de frente (la cara de atrás repite la de delante)."""
+def _neck_out(phi, z, off):
+    """Punto a `off` del cuello de la cabeza."""
+    q = neck_point(phi, z)
+    r = Vector((q.x, q.y - 0.0115, 0.0)).normalized()
+    return q + r * off
+
+
+def heart(b, center, r, weights, chart="gem", region=c.BLADE, segs=36, rings=7):
+    """Corazón abombado por los dos lados. `r`: medio ancho."""
     o = Vector(center)
-    rows = []
-    for i in range(1, rings):
-        el = math.pi * i / rings - math.pi / 2
-        rows.append([b.vert(o + Vector((math.cos(el) * math.cos(2 * math.pi * k / segs) * r, math.cos(el) * math.sin(2 * math.pi * k / segs) * r * depth, math.sin(el) * r * stretch)), weights) for k in range(segs)])
-    lo, hi = b.vert(o - Vector((0, 0, r * stretch)), weights), b.vert(o + Vector((0, 0, r * stretch)), weights)
-    U = lambda v: uv(chart, 0.5 + 0.46 * (v.co.x - o.x) / r, 0.5 + 0.46 * (v.co.z - o.z) / (r * stretch))
+    out = []
     for k in range(segs):
-        m = (k + 1) % segs
-        for f in ((lo, rows[0][m], rows[0][k]), (rows[-1][k], rows[-1][m], hi)):
-            b.face(f, region, 1.0, uvs=[U(v) for v in f])
-        for r0, r1 in zip(rows, rows[1:]):
-            f = (r0[k], r0[m], r1[m], r1[k])
-            b.face(f, region, 1.0, uvs=[U(v) for v in f])
+        t = 2 * math.pi * k / segs
+        x = math.sin(t) ** 3
+        z = (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 16
+        out.append((x, z + 0.10))
+    U = lambda x, z: uv(chart, 0.5 + 0.46 * x, 0.5 + 0.46 * z)
+    edge = [b.vert(o + Vector((x * r, 0, z * r)), weights) for x, z in out]
+    for side in (-1, 1):
+        prev, pq = edge, out
+        for i in range(1, rings):
+            s = math.cos(0.5 * math.pi * i / rings)
+            h = math.sin(0.5 * math.pi * i / rings) * 0.46 * r
+            q = [(x * s, z * s) for x, z in out]
+            cur = [b.vert(o + Vector((x * r, side * h, z * r)), weights) for x, z in q]
+            for k in range(segs):
+                m = (k + 1) % segs
+                b.face((prev[k], prev[m], cur[m], cur[k]), region, 1.0, uvs=[U(*pq[k]), U(*pq[m]), U(*q[m]), U(*q[k])])
+            prev, pq = cur, q
+        tip = b.vert(o + Vector((0, side * 0.46 * r, 0)), weights)
+        for k in range(segs):
+            m = (k + 1) % segs
+            b.face((prev[k], prev[m], tip), region, 1.0, uvs=[U(*pq[k]), U(*pq[m]), U(0, 0)])
 
 
 # ---------------------------------------------------------------------------
-# Capelina de pétalos
+# Jersey: cuello vuelto de hombro a hombro, mangas y puños
 # ---------------------------------------------------------------------------
 
-CAP_INNER = [(0, 0.0, -0.0615, 1.3215), (22, 0.044, -0.0605, 1.3230), (45, 0.086, -0.0505, 1.3330), (68, 0.121, -0.0290, 1.3490), (90, 0.1360, 0.0060, 1.3580), (112, 0.121, 0.0400, 1.3600),
-             (135, 0.088, 0.0610, 1.3560), (158, 0.046, 0.0700, 1.3520), (180, 0.0, 0.0730, 1.3500)]
-CAP_HEM = [(0, 0.0, -0.1290, 1.2060), (20, 0.066, -0.1270, 1.2050), (40, 0.138, -0.1130, 1.2120), (56, 0.206, -0.0830, 1.2360), (72, 0.258, -0.0450, 1.2560), (90, 0.2790, 0.0060, 1.2660), (108, 0.258, 0.0580, 1.2600),
-           (124, 0.210, 0.0980, 1.2480), (142, 0.144, 0.1260, 1.2290), (160, 0.072, 0.1400, 1.2200), (180, 0.0, 0.1440, 1.2170)]
+# Borde de arriba del cuello y bajo de la vuelta, por ángulo alrededor del cuerpo: pasa por el pecho, los brazos y la espalda.
+NECK_EDGE = [(0, 0.0, -0.0640, 1.3080), (18, 0.045, -0.0635, 1.3105), (34, 0.085, -0.0575, 1.3150), (48, 0.124, -0.0490, 1.3170), (60, 0.166, -0.0430, 1.3130), (74, 0.206, -0.0330, 1.3180), (90, 0.2310, 0.0060, 1.3330),
+             (106, 0.206, 0.0450, 1.3230), (120, 0.166, 0.0560, 1.3190), (134, 0.124, 0.0620, 1.3280), (150, 0.078, 0.0695, 1.3340), (165, 0.040, 0.0745, 1.3365), (180, 0.0, 0.0765, 1.3375)]
+NECK_HEM = [(0, 0.0, -0.0800, 1.2630), (18, 0.046, -0.0815, 1.2640), (34, 0.092, -0.0760, 1.2665), (48, 0.140, -0.0600, 1.2690), (60, 0.190, -0.0490, 1.2690), (74, 0.236, -0.0370, 1.2790), (90, 0.2640, 0.0080, 1.3010),
+            (106, 0.236, 0.0510, 1.2870), (120, 0.190, 0.0630, 1.2780), (134, 0.138, 0.0760, 1.2830), (150, 0.082, 0.0850, 1.2880), (165, 0.041, 0.0890, 1.2900), (180, 0.0, 0.0910, 1.2910)]
+
+
+def collar(p, skin):
+    """Vuelta ancha del jersey: rodea el pecho, los brazos y la espalda por debajo de los hombros."""
+    cols, rows = 176, 9
+    base = []
+    for i in range(rows):
+        v = i / (rows - 1)
+        base.append([table_curve(NECK_EDGE, 360 * j / cols).lerp(table_curve(NECK_HEM, 360 * j / cols), v) for j in range(cols)])
+    G = drape(skin, base, lambda v: 0.0030 + 0.0030 * v, rounds=10)
+    N = grid_normals(G, True)
+    out = lambda q: Vector((q.x, q.y - 0.005, 0.06))
+    if (N * np.array([[tuple(out(Vector(q))) for q in r] for r in G])).sum() < 0:
+        N = -N
+
+    def at(v, j, off):
+        x = min(max(v, 0.0), 1.0) * (rows - 1)
+        i = min(int(x), rows - 2)
+        t = x - i
+        n = N[i, j] * (1 - t) + N[i + 1, j] * t
+        return G[i, j] * (1 - t) + G[i + 1, j] * t + n / np.linalg.norm(n) * off
+
+    # Perfil de la vuelta: nace por dentro, dobla en el borde de arriba, cae abombada y se remete en el bajo.
+    prof = [(0.26, 0.0006), (0.10, 0.0016), (0.02, 0.0030), (0.00, 0.0052), (0.035, 0.0078), (0.10, 0.0096), (0.22, 0.0112), (0.38, 0.0122), (0.54, 0.0126), (0.70, 0.0124), (0.84, 0.0116), (0.94, 0.0104), (1.00, 0.0086), (0.985, 0.0062), (0.92, 0.0046)]
+    P = np.zeros((len(prof), cols, 3))
+    for j in range(cols):
+        phi = 2 * math.pi * j / cols
+        arm = cg.smoothstep(46, 70, abs((math.degrees(phi) + 180) % 360 - 180)) * cg.smoothstep(134, 112, abs((math.degrees(phi) + 180) % 360 - 180))
+        for i, (v, off) in enumerate(prof):
+            soft = v * (1 - v) * 4 if 3 < i < 12 else 0.0
+            wave = 0.0016 * math.sin(7 * phi + 1.3 + 2.2 * v) + 0.0011 * math.sin(13 * phi + 0.4 - 3.0 * v)       # el punto no cae liso
+            P[i, j] = at(v, j, off * (1 + 0.35 * arm) + wave * soft)
+            P[i, j, 2] -= 0.0030 * math.cos(3 * phi) * v ** 2 * (1 - arm)
+    b = c.Builder()
+    W, names = _smooth_weights(P, skin)
+    wf = _table_weights(P, W, names)
+    U = lambda i, j: uv("collar", (j / cols * 4) % 1.0 if j % (cols // 4) or j == 0 else 1.0, _band_v(prof, i))
+    sheet(b, P, wf, U, c.OUTFIT, closed=True, out=out)
+    return finish(b, "collar"), P
+
+
+def _band_v(prof, i):
+    """Coordenada a lo alto del recorte: por dentro abajo del todo, luego del borde de arriba al bajo."""
+    v, _off = prof[i]
+    return 0.04 if i < 2 else 0.985 if i > 12 else 0.08 + 0.90 * v
+
+
+def _smooth_weights(P, skin, rounds=16):
+    """Pesos de una rejilla cerrada, suavizados: entre el pecho y el brazo la tela se dobla en curva."""
+    def wf(q):
+        k = {}
+        for n, v in skin.weights(q, 8).items():
+            if n.startswith("upperarm"):
+                k[n] = k.get(n, 0) + v * 0.82
+                m = n.replace("upperarm", "clavicle")
+                k[m] = k.get(m, 0) + v * 0.18
+            else:
+                n = "spine_03" if n in ("neck", "spine_02") else n.replace("lowerarm", "upperarm")
+                k[n] = k.get(n, 0) + v
+        return k
+
+    raw = [[wf(Vector(q)) for q in r] for r in P]
+    names = sorted({n for r in raw for w in r for n in w})
+    W = np.array([[[w.get(n, 0.0) for n in names] for w in r] for r in raw])
+    for _ in range(rounds):
+        A = np.concatenate([W[:1], W, W[-1:]])
+        W = 0.4 * W + 0.15 * (A[:-2] + A[2:] + np.roll(W, 1, 1) + np.roll(W, -1, 1))
+    return W, names
+
+
+def _table_weights(P, W, names):
+    key = lambda q: tuple(round(v, 5) for v in Vector(q))
+    table = {key(q): {n: float(v) for n, v in zip(names, W[i, j]) if v > 1e-4} for i, r in enumerate(P) for j, q in enumerate(r)}
+    return lambda q: table[key(q)]
+
+
+def sleeves(p):
+    """Mangas amplias con pliegues en rollo, que se abolsan sobre un puño de canalé; la mano queda al aire."""
+    b = c.Builder()
+    s0, s1 = cp.SLEEVE
+    for sx in (1, -1):
+        ws = lambda q, sx=sx: bd.arm_weights(_arm_s(p, sx, q), p, sx)
+        axis = lambda q, sx=sx: q - cg.polyline_point(bd.arm_points(p, sx), _arm_s(p, sx, q))[0]
+        cols, rows = 72, 84
+        P = np.zeros((rows, cols, 3))
+        W = []
+        for i in range(rows):
+            s = cg.lerp(s0, s1, i / (rows - 1))
+            W.append(bd.arm_weights(s, p, sx))
+            for j in range(cols):
+                a = 2 * math.pi * j / cols
+                q, r, _d = _arm_point(p, sx, s, a, 0.0)
+                hang = max(0.0, -r.z) ** 1.4 * 0.0100 * math.exp(-((s - 0.385) / 0.085) ** 2) + max(0.0, -r.z) * 0.0040 * math.exp(-((s - 0.17) / 0.07) ** 2)
+                P[i, j] = tuple(q + r * (cp.sleeve_loose(s) + float(cp.sleeve_fold(s, a)) + hang))
+        table = {}
+        for i in range(rows):
+            for j in range(cols):
+                table[tuple(round(v, 6) for v in Vector(P[i, j]))] = W[i]
+        wf = lambda q, table=table: table[tuple(round(v, 6) for v in q)]
+        sheet(b, P, wf, lambda i, j: uv("sleeve", j / cols, i / (rows - 1)), c.OUTFIT, closed=True, out=axis)
+        # Puño: canalé ceñido a la muñeca, con el canto vuelto hacia dentro.
+        cols = 120
+        prof = [(0.4560, 0.0052), (0.4595, 0.0098), (0.4650, 0.0094), (0.4720, 0.0082), (0.4795, 0.0076), (0.4870, 0.0076), (0.4945, 0.0082), (0.5005, 0.0088), (0.5035, 0.0080), (0.5040, 0.0058), (0.5005, 0.0038), (0.4900, 0.0026)]
+        P = np.zeros((len(prof), cols, 3))
+        for i, (s, off) in enumerate(prof):
+            for j in range(cols):
+                a, off = 2 * math.pi * j / cols, prof[i][1]
+                rib = 0.0010 * math.cos(a * 30) * (1.0 if 1 <= i <= 8 else 0.0)
+                off += 0.0050 * max(0.0, math.sin(a)) * cg.smoothstep(0.482, 0.500, s) if i < 9 else 0.0      # hueco para la base del pulgar
+                P[i, j] = tuple(_arm_point(p, sx, s, a, off + rib)[0])
+        vs = np.interp([q[0] for q in prof[:9]], [prof[0][0], prof[8][0]], [0.02, 0.90]).tolist() + [0.94, 0.97, 0.99]
+        sheet(b, P, ws, lambda i, j: uv("cuff", (j / cols * 3) % 1.0 if j % (cols // 3) or j == 0 else 1.0, vs[i]), c.OUTFIT_DARK, closed=True, out=axis)
+    return finish(b, "sleeves")
+
+
+def necklaces(p, skin, band):
+    """Dos colgantes finos sobre el pecho: cordón negro con una púa violeta y cadena de oro viejo con una cruz pequeña."""
+    b = c.Builder()
+    tree = BVHTree.FromPolygons([tuple(q) for r in band for q in r], [(i * band.shape[1] + j, i * band.shape[1] + (j + 1) % band.shape[1], (i + 1) * band.shape[1] + (j + 1) % band.shape[1], (i + 1) * band.shape[1] + j)
+                                                                         for i in range(band.shape[0] - 1) for j in range(band.shape[1])])
+
+    def rest(x, z, off):
+        """Punto apoyado en lo que haya delante: la piel, el cuello del jersey o el corpiño."""
+        ys = [h[0].y for h in (t.ray_cast(Vector((x, -0.40, z)), Vector((0, 1, 0))) for t in (skin.bvh, tree)) if h[0] is not None]
+        return Vector((x, min(ys) - off if ys else -0.06, z))
+
+    def hug(q, off):
+        loc, n, _i, _d = skin.bvh.find_nearest(q)
+        return loc + n * off
+
+    wz = lambda q: skin.weights(q, 6) if q.z > 1.345 else {"spine_03": 1.0}
+    # De la nuca, por encima del trapecio, a la clavícula; de ahí cuelga hasta el centro del pecho.
+    for start, low, sag, r, chart, reg in (([(0.034, 0.052, 1.394), (0.052, 0.026, 1.388), (0.056, -0.002, 1.376), (0.0505, -0.0260, 1.358)], 1.2830, 1.55, 0.00075, "leather", c.BOOTS),
+                                          ([(0.036, 0.052, 1.390), (0.057, 0.026, 1.383), (0.0625, -0.002, 1.371), (0.0580, -0.0250, 1.352)], 1.2140, 1.30, 0.00062, "gold", c.ACCENT)):
+        top = [Vector(q) for q in start]
+        neck = [hug(_through(top, k / 12), 0.0010) for k in range(13)]
+        x0, z0, n = neck[-1].x, neck[-1].z, 30
+        fall = [rest(x0 * (1 - k / n) ** 0.92, low + (z0 - low) * (1 - k / n) ** sag, 0.0016 + 0.0022 * cg.smoothstep(0.0, 0.35, k / n)) for k in range(1, n + 1)]
+        half = neck + fall
+        pts = half + [Vector((-q.x, q.y, q.z)) for q in half[-2::-1]]
+        pin = len(neck)
+        for _ in range(60):                                  # la cadena tira recta: no se mete en los pliegues
+            pts = [q if k < pin or k >= len(pts) - pin else Vector((q.x, min(q.y, (pts[k - 1].y + pts[k + 1].y) / 2), q.z)) for k, q in enumerate(pts)]
+        n = len(pts) - 1
+        link = (lambda t: r) if chart == "leather" else (lambda t, m=n: r * (0.75 + 0.55 * abs(math.sin(t * m * math.pi * 0.75))))
+        cord(b, pts, link, wz, sides=5, region=reg, chart=chart, a_range=(0.10, 0.45) if chart == "leather" else (0.0, 1.0))
+        o = pts[n // 2]
+        w = {"spine_03": 1.0}
+        if chart == "leather":
+            _pick(b, o + Vector((0, -0.0012, -0.0150)), 0.0098, 0.0135, w)
+        else:
+            q = o + Vector((0, -0.0016, -0.0125))
+            for a, d in ((Vector((0, 0, 0.0115)), Vector((0, 0, -0.0125))), (Vector((-0.0068, 0, 0.0036)), Vector((0.0068, 0, 0.0036)))):
+                cord(b, [q + a, q + a.lerp(d, 0.5), q + d], lambda t: 0.0014 + 0.0005 * abs(2 * t - 1) ** 3, lambda _q: w, sides=6)
+    return finish(b, "necklaces")
+
+
+def _through(points, t):
+    """Curva suave que pasa por los puntos."""
+    n = len(points) - 1
+    x = min(max(t, 0.0), 1.0) * n
+    i = min(int(x), n - 1)
+    u = x - i
+    p1, p2 = points[i], points[i + 1]
+    p0 = points[i - 1] if i > 0 else p1 * 2 - p2
+    p3 = points[i + 2] if i + 2 <= n else p2 * 2 - p1
+    return 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u ** 3)
+
+
+def _pick(b, center, half, tall, weights, chart="pick"):
+    """Colgante de cristal violeta en forma de púa: hombros redondos y punta hacia arriba, algo abombado."""
+    o = Vector(center)
+    segs, rings = 32, 5
+    out = []
+    for k in range(segs):
+        t = 2 * math.pi * k / segs
+        z = -math.cos(t)
+        out.append((math.sin(t) * (1 - 0.42 * (z * 0.5 + 0.5) ** 1.6), z))
+    U = lambda x, z: uv(chart, 0.5 + 0.47 * x, 0.5 + 0.47 * z)
+    edge = [b.vert(o + Vector((x * half, 0, z * tall)), weights) for x, z in out]
+    for side in (-1, 1):
+        prev, pq = edge, out
+        for i in range(1, rings + 1):
+            s, h = math.cos(0.5 * math.pi * i / rings), math.sin(0.5 * math.pi * i / rings) * 0.0030
+            if i == rings:
+                tip = b.vert(o + Vector((0, side * h, 0)), weights)
+                for k in range(segs):
+                    m = (k + 1) % segs
+                    b.face((prev[k], prev[m], tip), c.PANTS, 1.0, uvs=[U(*pq[k]), U(*pq[m]), U(0, 0)])
+                break
+            q = [(x * s, z * s) for x, z in out]
+            cur = [b.vert(o + Vector((x * half, side * h, z * tall)), weights) for x, z in q]
+            for k in range(segs):
+                m = (k + 1) % segs
+                b.face((prev[k], prev[m], cur[m], cur[k]), c.PANTS, 1.0, uvs=[U(*pq[k]), U(*pq[m]), U(*q[m]), U(*q[k])])
+            prev, pq = cur, q
 
 
 def _lobe(s, tip=0.10):
@@ -541,105 +755,6 @@ def _scallop(s):
     """Onda de pétalo para bordes continuos: valle en pico y centro redondo con una punta suave."""
     s = min(abs(s), 1.0)
     return math.cos(math.pi * s / 2) ** 0.80 * 0.93 + 0.07 * math.exp(-(s / 0.20) ** 2)
-
-
-def capelet(p, skin):
-    """Dos vueltas de pétalos que nacen del escote, se apoyan en los hombros y caen hasta medio pecho."""
-    cols, rows = 130, 12
-    base = []
-    for i in range(rows):
-        v = i / (rows - 1)
-        row = []
-        for j in range(cols):
-            phi = 360 * j / cols
-            a, z = table_curve(CAP_INNER, phi), table_curve(CAP_HEM, phi)
-            mid = (a + z) / 2
-            side = abs(math.sin(math.radians(phi))) ** 1.5
-            mid += Vector((0.020 * math.copysign(side, z.x) if side > 1e-6 else 0.0, 0.0, 0.034 * side + 0.012))
-            row.append((a * (1 - v) ** 2 + mid * 2 * v * (1 - v) + z * v * v))
-        base.append(row)
-    G = drape(skin, base, lambda v: 0.0035 + 0.0085 * v ** 0.8, rounds=26)
-    N = grid_normals(G, True)
-    ref = np.array([[tuple(Vector((q[0], q[1] - 0.005, 0.12))) for q in r] for r in G])
-    if (N * ref).sum() < 0:
-        N = -N
-
-    def at(fi, j, off):
-        """Punto a una fila fraccionaria y a `off` de la tela base."""
-        fi = min(max(fi, 0.0), rows - 1.0)
-        i = min(int(fi), rows - 2)
-        t = fi - i
-        n = N[i, j] * (1 - t) + N[i + 1, j] * t
-        return G[i, j] * (1 - t) + G[i + 1, j] * t + n / np.linalg.norm(n) * off
-
-    b = c.Builder()
-    cache = {}
-
-    def wf(q):
-        key = (round(q.x, 5), round(q.y, 5), round(q.z, 5))
-        if key not in cache:
-            w = skin.weights(q, 8)
-            # Los hombros mandan menos que en la piel: la tela resbala un poco.
-            k = {}
-            for n, v in w.items():
-                if n.startswith("upperarm"):
-                    k[n] = k.get(n, 0) + v * 0.72
-                    m = n.replace("upperarm", "clavicle")
-                    k[m] = k.get(m, 0) + v * 0.28
-                elif n in ("neck", "spine_02"):
-                    k["spine_03"] = k.get("spine_03", 0) + v
-                else:
-                    k[n] = k.get(n, 0) + v
-            cache[key] = k
-        return cache[key]
-
-    def settle(P, rounds=14):
-        """Pesos de una vuelta suavizados sobre la rejilla: entre el pecho y el brazo la tela se dobla en curva y el forro no asoma."""
-        raw = [[wf(Vector(q)) for q in r] for r in P]
-        names = sorted({n for r in raw for w in r for n in w})
-        W = np.array([[[w.get(n, 0.0) for n in names] for w in r] for r in raw])
-        for _ in range(rounds):
-            A = np.concatenate([W[:1], W, W[-1:]])
-            W = 0.4 * W + 0.15 * (A[:-2] + A[2:] + np.roll(W, 1, 1) + np.roll(W, -1, 1))
-        for i, r in enumerate(P):
-            for j, q in enumerate(r):
-                cache[(round(float(q[0]), 5), round(float(q[1]), 5), round(float(q[2]), 5))] = {n: float(v) for n, v in zip(names, W[i, j]) if v > 1e-4}
-        return W, names
-
-    out = lambda q: Vector((q.x, q.y - 0.005, 0.10))
-    lobes = 10
-    for tier, (length, shift, off0, off1, chart, reg) in enumerate(((1.0, 0.5, 0.0010, 0.0035, "cap2", c.PANTS), (0.74, 0.0, 0.0040, 0.0125, "cap1", c.OUTFIT))):
-        R = 9
-        P = np.zeros((R, cols, 3))
-        for j in range(cols):
-            s = ((j / cols * lobes + shift) % 1.0) * 2 - 1
-            lb = _scallop(s)
-            hem = length * (0.72 + 0.28 * lb)
-            for i in range(R):
-                v = (i / (R - 1)) ** 0.9
-                bulge = (0.0105 * (1 - s * s) - 0.0030) * cg.smoothstep(0.12, 0.85, v)
-                curl = 0.0040 * cg.smoothstep(0.72, 1.0, v) ** 2
-                P[i, j] = at(v * hem * (rows - 1), j, off0 + (off1 - off0) * v + bulge + curl)
-        # Suaviza la unión entre pétalos para que el pliegue no sea un corte.
-        P[1:] = P[1:] * 0.8 + (np.roll(P, 1, 1) + np.roll(P, -1, 1))[1:] * 0.1
-        W, names = settle(P)
-        U = lambda i, j, chart=chart, shift=shift: uv(chart, *_cap_uv(j / cols, i / (R - 1), shift, lobes))
-        sheet(b, P, wf, U, reg, closed=False if False else True, out=out, back=(0.0024, lambda i, j: uv("lining", (j / cols * 5) % 1.0 if j < cols else 0.999, i / (R - 1) * 0.5), c.CLOTH, 0.86))
-        cord(b, [Vector(q) for q in P[-1]], 0.0017, wf, sides=4, closed=True)
-    # Ribete del escote.
-    collar = [Vector(G[0, j]) + Vector(N[0, j]) * 0.0040 for j in range(0, cols, 2)]
-    for k, q in enumerate(collar):
-        cache[(round(q.x, 5), round(q.y, 5), round(q.z, 5))] = {n: float(v) for n, v in zip(names, W[0, k * 2]) if v > 1e-4}
-    cord(b, collar, 0.0024, wf, sides=4, closed=True)
-    return finish(b, "capelet"), G
-
-
-def _cap_uv(t, v, shift, lobes):
-    """La textura de la capelina tiene dos pétalos: se repite alrededor."""
-    k = (t * lobes + shift)
-    base = math.floor(k + 1e-6)
-    f = k - base
-    return ((base % 2) + min(max(f, 0.0), 1.0)) / 2, v
 
 
 # ---------------------------------------------------------------------------
@@ -721,6 +836,19 @@ def skirt_base(p, phi, t):
     return of.skirt_point(p, FRONT + math.radians(phi), t)
 
 
+def skirt_weights(q):
+    """Paneles de la falda común y, por delante y hacia el bajo, algo del muslo de ese lado: al levantar la pierna empuja la tela."""
+    w = of.skirt_weights(q)
+    front = cg.smoothstep(0.02, -0.07, q.y)
+    k = 0.42 * front * cg.smoothstep(0.915, 0.790, q.z)
+    if k <= 1e-4:
+        return w
+    left = cg.smoothstep(-0.060, 0.060, q.x)
+    out = {n: v * (1 - k) for n, v in w.items()}
+    out["thigh_l"], out["thigh_r"] = k * left, k * (1 - left)
+    return {n: v for n, v in out.items() if v > 1e-4}
+
+
 def underskirt(p):
     """Volante interior: ondas suaves, oscuro con el bajo carmesí."""
     b = c.Builder()
@@ -738,7 +866,7 @@ def underskirt(p):
             q.z -= 0.004 * math.cos(2 * math.pi * j / per) * t ** 3
             P[i, j] = tuple(q)
     U = lambda i, j: uv("under", ((j / per) % 2) / 2 if j < cols else 0.999, 1 - i / (rows - 1))
-    sheet(b, P, of.skirt_weights, U, c.PANTS, closed=True, out=lambda q: Vector((q.x, q.y - 0.012, 0)), back=(0.0022, lambda i, j: uv("lining", (j / cols * 4) % 1.0 if j < cols else 0.999, 0.4 * i / (rows - 1)), c.CLOTH, 0.62))
+    sheet(b, P, skirt_weights, U, c.PANTS, closed=True, out=lambda q: Vector((q.x, q.y - 0.012, 0)), back=(0.0022, lambda i, j: uv("lining", (j / cols * 4) % 1.0 if j < cols else 0.999, 0.4 * i / (rows - 1)), c.CLOTH, 0.62))
     return finish(b, "underskirt")
 
 
@@ -791,9 +919,9 @@ def petal_skirt(p):
             mirror = az < 0
             U = lambda i, j: uv(chart, 1 - us[j] if mirror else us[j], 1 - i / (rows - 1))
             V = lambda i, j: uv("lining", us[j], 1 - i / (rows - 1))
-            sheet(b, P, of.skirt_weights, U, reg, out=out, back=(0.0026, V, c.CLOTH, 0.92))
+            sheet(b, P, skirt_weights, U, reg, out=out, back=(0.0026, V, c.CLOTH, 0.92))
             edge = [Vector(P[i, 0]) for i in range(2, rows)] + [Vector(P[-1, j]) for j in range(1, cols - 1)] + [Vector(P[i, -1]) for i in range(rows - 1, 1, -1)]
-            cord(b, edge, 0.0018 if layer is outer else 0.0014, of.skirt_weights, sides=4)
+            cord(b, edge, 0.0018 if layer is outer else 0.0014, skirt_weights, sides=4)
     return finish(b, "petals")
 
 
@@ -829,7 +957,7 @@ def hip_rose(p):
                 tan = Vector((-r.y, r.x, 0))
                 cut = 0.014 * abs(u) if i == rows - 1 else 0.0
                 P[i, j] = tuple(s + r * (0.0410 + 0.028 * v ** 1.6 + 0.004 * math.sin(6.5 * v + ph) + 0.003 * u * math.sin(5 * v + ph)) + tan * (u * wid) + Vector((0, 0, -cut)))
-        sheet(b, P, of.skirt_weights, lambda i, j: uv("ribbon", j / 2, 1 - i / (rows - 1)), c.PANTS, out=lambda q: Vector((q.x, q.y, 0)), back=(0.0012, lambda i, j: uv("ribbon", j / 2, 1 - i / (rows - 1)), c.PANTS, 0.72), edge=c.PANTS)
+        sheet(b, P, skirt_weights, lambda i, j: uv("ribbon", j / 2, 1 - i / (rows - 1)), c.PANTS, out=lambda q: Vector((q.x, q.y, 0)), back=(0.0012, lambda i, j: uv("ribbon", j / 2, 1 - i / (rows - 1)), c.PANTS, 0.72), edge=c.PANTS)
     # Cadenas finas, dos vueltas a cada lado.
     for a0, a1, sag in ((8, 40, 0.055), (8, 40, 0.095), (-8, -74, 0.085), (-8, -74, 0.135)):
         pts = []
@@ -840,7 +968,7 @@ def hip_rose(p):
             s = skirt_base(p, cg.lerp(a0, a1, t), 0.030 + sag * h)
             r = Vector((s.x, s.y - 0.012, 0)).normalized()
             pts.append(s + r * (0.0190 + 0.0165 * min(h * 1.6, 1.0) + 0.03 * sag * h))
-        cord(b, pts, lambda t: 0.0010 + 0.0007 * (math.sin(t * m * math.pi) ** 2), of.skirt_weights, sides=4)
+        cord(b, pts, lambda t: 0.0010 + 0.0007 * (math.sin(t * m * math.pi) ** 2), skirt_weights, sides=4)
     return finish(b, "hipRose")
 
 
@@ -898,64 +1026,6 @@ def _arm_point(p, sx, s, a, off):
     rf, r_in, r_out, _e = of._arm_section(p, s)
     r = out * (math.cos(a) * ((r_out if math.cos(a) > 0 else r_in) + off)) + ax * (math.sin(a) * (rf + off))
     return center + r, r.normalized(), d
-
-
-def arms(p):
-    b = c.Builder()
-    for sx in (1, -1):
-        W = lambda s, sx=sx: bd.arm_weights(s, p, sx)
-        ws = lambda q, sx=sx: bd.arm_weights(_arm_s(p, sx, q), p, sx)
-        # Corona del guante: pétalos que se abren hacia el hombro.
-        cols, rows = 60, 6
-        P = np.zeros((rows, cols, 3))
-        lob = 5
-        for j in range(cols):
-            a = 2 * math.pi * j / cols
-            s_ = ((j / cols * lob + 0.5) % 1.0) * 2 - 1
-            tall = 0.022 + 0.026 * _scallop(s_)
-            for i in range(rows):
-                v = i / (rows - 1)
-                P[i, j] = tuple(_arm_point(p, sx, 0.214 - v * tall, a, 0.0022 + 0.0100 * v ** 1.5)[0])
-        axis = lambda q, sx=sx: q - cg.polyline_point(bd.arm_points(p, sx), _arm_s(p, sx, q))[0]
-        U = lambda i, j: uv("cap1", *_cap_uv(j / cols, 0.45 + 0.55 * i / (rows - 1), 0.5, 2 * lob // 2))
-        sheet(b, P, ws, U, c.OUTFIT, closed=True, out=axis, back=(0.0020, lambda i, j: uv("lining", (j / cols * 2) % 1.0 if j < cols else 0.999, 0.45 * i / (rows - 1)), c.CLOTH, 0.88))
-        cord(b, [Vector(q) for q in P[-1]], 0.0014, ws, sides=4, closed=True)
-        for s, r in ((0.2145, 0.0024), (0.2210, 0.0013)):
-            cord(b, [_arm_point(p, sx, s, 2 * math.pi * k / 32, 0.0012)[0] for k in range(32)], r, ws, sides=4, closed=True)
-        # Brazal: placa de pétalo en el dorso del antebrazo, pegada a la forma del brazo.
-        lo, hi = 0.348, 0.486
-        cols, rows = 17, 13
-        P = np.zeros((rows, cols, 3))
-        for j in range(cols):
-            u = -math.cos(math.pi * j / (cols - 1))
-            top = lo + 0.048 * (1 - _lobe(u, 0.22))
-            bot = hi - 0.016 * (1 - _lobe(u, 0.0))
-            for i in range(rows):
-                v = i / (rows - 1)
-                s = cg.lerp(bot, top, v)
-                off = 0.0042 + 0.0030 * (1 - u * u) + 0.0060 * cg.smoothstep(0.62, 1.0, v) ** 2
-                P[i, j] = tuple(_arm_point(p, sx, s, 0.12 + 1.45 * u, off)[0])
-        us = [0.5 - 0.5 * math.cos(math.pi * j / (cols - 1)) for j in range(cols)]
-        sheet(b, P, ws, lambda i, j: uv("bracer", us[j], i / (rows - 1)), c.OUTFIT_DARK, out=axis, back=(0.0030, lambda i, j: uv("leather", 0.3, 0.3), c.OUTFIT_DARK, 0.7))
-        loop = [Vector(P[0, j]) for j in range(cols)] + [Vector(P[i, -1]) for i in range(1, rows)] + [Vector(P[-1, j]) for j in range(cols - 2, -1, -1)] + [Vector(P[i, 0]) for i in range(rows - 2, 0, -1)]
-        cord(b, loop, 0.0019, ws, sides=4, closed=True)
-        q, r, d = _arm_point(p, sx, 0.424, 0.12, 0.0080)
-        t = d.cross(r).normalized()
-        dome(b, q, (0.0068, 0.0110, 0.0050), (t, d, r), W(0.424))
-        cord(b, [q + t * (math.cos(a) * 0.0074) + d * (math.sin(a) * 0.0116) for a in (2 * math.pi * k / 18 for k in range(18))], 0.0012, ws, sides=4, closed=True)
-        # Correas del brazal y puño.
-        for s, r in ((0.392, 0.0042), (0.452, 0.0040)):
-            cord(b, [_arm_point(p, sx, s, 2 * math.pi * k / 32, 0.0008)[0] for k in range(32)], r, ws, sides=6, closed=True, region=c.BOOTS, chart="leather", flat=0.45, hint=None)
-        cord(b, [_arm_point(p, sx, 0.488, 2 * math.pi * k / 32, 0.0016)[0] for k in range(32)], 0.0024, ws, sides=4, closed=True)
-        if sx > 0:
-            q, r, d = _arm_point(p, sx, 0.218, 0.65, 0.0075)
-            lf = lambda a, v: uv("leaf", a, v)
-            t = d.cross(r).normalized()
-            for ang, ln in ((0.6, 0.026), (2.2, 0.024), (4.1, 0.026)):
-                dv = t * math.cos(ang) + d * math.sin(ang)
-                leaf(b, q + dv * 0.006 - r * 0.003, q + dv * (0.008 + ln) - r * 0.003, r, 0.0070, W(0.218), uv=lf, teeth=5)
-            rose(b, q, r, 0.0165, W(0.218), whorls=SMALL, cols=5, rows=5, uv=lambda a, v: uv("rose_v", a, v))
-    return finish(b, "arms")
 
 
 # ---------------------------------------------------------------------------
@@ -1130,7 +1200,6 @@ def _sole(b, p, sx, wf):
             ring.append(b.vert(q, wf(q)))
         rings.append(ring)
     m = len(outline)
-    a_of = lambda j: uv("sole", 0.05, j / m)
     for lv, (r0, r1) in enumerate(zip(rings, rings[1:])):
         for j in range(m):
             k = (j + 1) % m
@@ -1143,5 +1212,5 @@ def _sole(b, p, sx, wf):
 
 
 def pieces(p, skin):
-    cap, cap_grid = capelet(p, skin)
-    return [choker(p, skin), cap, corset(p, skin), belt(p, skin), underskirt(p), petal_skirt(p), hip_rose(p), cape(p), arms(p), boots(p)]
+    band, grid = collar(p, skin)
+    return [choker(p, skin), band, sleeves(p), alba_hands.hands(p), necklaces(p, skin, grid), corset(p, skin), belt(p, skin), underskirt(p), petal_skirt(p), hip_rose(p), cape(p), boots(p)]
