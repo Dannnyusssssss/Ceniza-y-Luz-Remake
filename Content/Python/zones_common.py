@@ -1,0 +1,276 @@
+"""Helpers of build_zones.py (no side effects on import): spawning, terrain height, the dome and mist assets, light and sky.
+
+Actor naming used by the game: the main actor of each element of Data/Zones.json and Data/Puzzles.json has the id as label and
+as first tag, and its kind as second tag (ids can repeat between kinds, e.g. Bosque.Alcoba is a chest and a gate, so search by
+both). Extra pieces of an element have the tags Part + id and are attached to the main actor; decoration has the tag Scenery.
+"""
+import math
+
+import unreal
+
+ELL = unreal.EditorLevelLibrary
+eal = unreal.EditorAssetLibrary
+mel = unreal.MaterialEditingLibrary
+MAT = "/Game/Materials"
+ENV = MAT + "/Env/"
+PROPS = "/Game/Props/Lumbre/"
+SHAPES = "/Engine/BasicShapes/"
+DOME = "/Game/Maps/Meshes/SM_ZoneDome"
+MIST = MAT + "/Env/M_ZoneMist"
+
+
+def load(path):
+    asset = unreal.load_asset(path)
+    if asset is None:
+        raise RuntimeError("Falta " + path)
+    return asset
+
+
+def rot(pitch=0.0, yaw=0.0, roll=0.0):
+    return unreal.Rotator(roll=roll, pitch=pitch, yaw=yaw)
+
+
+def turn(dx, dy, yaw):
+    """Rotates a ground offset by yaw degrees."""
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    return dx * c - dy * s, dx * s + dy * c
+
+
+class Level:
+    def __init__(self, zone):
+        self.zone = zone
+        self.count = {}
+        self.parts = 0
+
+    def ground(self, x, y):
+        """Height of the terrain: flat at 0 plus the smooth domes of the zone (same profile as the dome mesh)."""
+        z = 0.0
+        for b in self.zone["bumps"]:
+            d = math.hypot(x - b["X"], y - b["Y"])
+            if d < b["radius"]:
+                z = max(z, b["height"] * math.cos(math.pi * 0.5 * d / b["radius"]) ** 2)
+        return z
+
+    def register(self, actor, ident, kind, parent=None):
+        if parent is not None:
+            self.parts += 1
+            actor.set_actor_label("%s__%d" % (ident, self.parts))
+            actor.tags = [unreal.Name("Part"), unreal.Name(ident)]
+            actor.attach_to_actor(parent, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD,
+                                  unreal.AttachmentRule.KEEP_WORLD, False)
+        elif ident:
+            actor.set_actor_label(ident)
+            actor.tags = [unreal.Name(ident), unreal.Name(kind)]
+        else:
+            self.count[kind] = self.count.get(kind, 0) + 1
+            actor.set_actor_label("%s_%03d" % (kind, self.count[kind]))
+            actor.tags = [unreal.Name("Scenery"), unreal.Name(kind)]
+        actor.set_folder_path(unreal.Name(kind))
+
+    def mesh(self, path, loc, scale=(1, 1, 1), material=None, rotation=None, ident="", kind="Scenery", parent=None,
+             collide=True, shadow=True, movable=False, visible=True):
+        a = ELL.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*loc), rotation or rot())
+        c = a.static_mesh_component
+        movable = movable or (parent is not None and parent.root_component.get_editor_property("mobility")
+                              == unreal.ComponentMobility.MOVABLE)
+        c.set_mobility(unreal.ComponentMobility.MOVABLE if movable else unreal.ComponentMobility.STATIC)
+        c.set_static_mesh(load(path))
+        if material:
+            m = load(material)
+            for i in range(c.get_num_materials()):
+                c.set_material(i, m)
+        a.set_actor_scale3d(unreal.Vector(*scale))
+        if not collide:
+            c.set_collision_profile_name("NoCollision")
+            c.set_editor_property("can_ever_affect_navigation", False)
+        if not shadow:
+            c.set_cast_shadow(False)
+        if not visible:
+            c.set_visibility(False)
+            c.set_cast_shadow(False)
+        self.register(a, ident, kind, parent)
+        return a
+
+    def shape(self, name, loc, size, material, **kw):
+        """Basic shape given by its full size in cm; material = suffix of MI_Env_ or a full path."""
+        if material and not material.startswith("/"):
+            material = ENV + "MI_Env_" + material
+        return self.mesh(SHAPES + name, loc, (size[0] / 100.0, size[1] / 100.0, size[2] / 100.0), material, **kw)
+
+    def point(self, loc, yaw, ident, kind):
+        a = ELL.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(*loc), rot(yaw=yaw))
+        self.register(a, ident, kind)
+        return a
+
+    def light(self, loc, color, candelas, radius, ident="", parent=None):
+        """Steady small light (no flicker, no shadows)."""
+        a = ELL.spawn_actor_from_class(unreal.PointLight, unreal.Vector(*loc), rot())
+        a.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+        c = a.get_component_by_class(unreal.PointLightComponent)
+        c.set_editor_property("intensity_units", unreal.LightUnits.CANDELAS)
+        c.set_editor_property("intensity", candelas)
+        c.set_editor_property("light_color", unreal.Color(r=color[0], g=color[1], b=color[2], a=255))
+        c.set_editor_property("attenuation_radius", radius)
+        c.set_editor_property("cast_shadows", False)
+        self.register(a, ident, "Light", parent)
+        return a
+
+    def camera(self, tag, loc, target, fov=70.0):
+        dx, dy, dz = (target[i] - loc[i] for i in range(3))
+        r = rot(pitch=math.degrees(math.atan2(dz, math.hypot(dx, dy))), yaw=math.degrees(math.atan2(dy, dx)))
+        a = ELL.spawn_actor_from_class(unreal.CameraActor, unreal.Vector(*loc), r)
+        a.set_actor_label(tag)
+        a.tags = [unreal.Name(tag)]
+        a.set_folder_path(unreal.Name("Camera"))
+        c = a.get_component_by_class(unreal.CameraComponent)
+        c.set_editor_property("field_of_view", fov)
+        c.set_editor_property("constrain_aspect_ratio", False)
+
+
+def build_dome():
+    """Unit dome (radius 100, height 100, cos^2 profile) used for the gentle hills; walkable (complex collision)."""
+    if eal.does_asset_exist(DOME):
+        return
+    folder, name = DOME.rsplit("/", 1)
+    mesh = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.StaticMesh, None)
+    if mesh is None:
+        raise RuntimeError("No se pudo crear " + DOME)
+    desc = mesh.create_static_mesh_description()
+    group = desc.create_polygon_group()
+    # A mesh without a material slot ignores the material set on the actor (it shows the default grid).
+    desc.set_polygon_group_material_slot_name(group, mesh.add_material(load(ENV + "MI_Env_Grass")))
+    rings, sides = 14, 48
+
+    def vertex(r, a):
+        v = desc.create_vertex()
+        desc.set_vertex_position(v, unreal.Vector(100.0 * r * math.cos(a), 100.0 * r * math.sin(a),
+                                                  100.0 * math.cos(math.pi * 0.5 * r) ** 2 - 0.5))
+        return v
+
+    centre = vertex(0.0, 0.0)
+    grid = [[vertex(i / rings, 2.0 * math.pi * j / sides) for j in range(sides)] for i in range(1, rings + 1)]
+
+    def triangle(*vertices):
+        corners = []
+        for v in vertices:
+            vi = desc.create_vertex_instance(v)
+            p = desc.get_vertex_position(v)
+            desc.set_vertex_instance_uv(vi, unreal.Vector2D(p.x / 200.0, p.y / 200.0), 0)
+            corners.append(vi)
+        desc.create_triangle(group, corners)
+
+    for j in range(sides):
+        k = (j + 1) % sides
+        triangle(centre, grid[0][k], grid[0][j])
+        for i in range(rings - 1):
+            triangle(grid[i][j], grid[i][k], grid[i + 1][k])
+            triangle(grid[i][j], grid[i + 1][k], grid[i + 1][j])
+    # Closed underneath (inside the ground): an open sheet gets a broken distance field and Lumen paints it black.
+    bottom = desc.create_vertex()
+    desc.set_vertex_position(bottom, unreal.Vector(0.0, 0.0, -0.5))
+    for j in range(sides):
+        triangle(bottom, grid[-1][j], grid[-1][(j + 1) % sides])
+    mesh.build_from_static_mesh_descriptions([desc], fast_build=False)
+    # The description carries no normals: have the engine compute them (the editor subsystem is missing in a commandlet).
+    library = unreal.EditorStaticMeshLibrary
+    settings = library.get_lod_build_settings(mesh, 0)
+    settings.set_editor_property("recompute_normals", True)
+    settings.set_editor_property("recompute_tangents", True)
+    library.set_lod_build_settings(mesh, 0, settings)
+    body = mesh.get_editor_property("body_setup")
+    body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+    eal.save_asset(DOME, only_if_is_dirty=False)
+
+
+def build_mist():
+    """Still, soft wall of mist (no animation): unlit translucent, patchy, fading at the top."""
+    if eal.does_asset_exist(MIST):
+        return
+    folder, name = MIST.rsplit("/", 1)
+    m = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    wp = mel.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -700, 0)
+    c = mel.create_material_expression(m, unreal.MaterialExpressionCustom, -400, 0)
+    pin = unreal.CustomInput()
+    pin.set_editor_property("input_name", "WP")
+    c.set_editor_property("inputs", [pin])
+    c.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    c.set_editor_property("code", "float a = sin(WP.y * 0.021 + sin(WP.z * 0.013) * 2.0) * sin(WP.z * 0.017 + WP.y * 0.009);"
+                                  " return saturate(0.34 + 0.16 * a) * saturate((300.0 - WP.z) / 90.0);")
+    mel.connect_material_expressions(wp, "", c, "WP")
+    col = mel.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -400, 250)
+    col.set_editor_property("constant", unreal.LinearColor(0.23, 0.2, 0.3, 1.0))
+    mel.connect_material_property(col, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(c, "", unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m, only_if_is_dirty=False)
+
+
+# Per zone: sun (pitch, yaw, colour), fog (density, colour), sky light intensity.
+MOODS = {
+    "Lumbre": ((-38.0, 55.0), (255, 230, 196), 0.008, (0.85, 0.72, 0.62), 1.7),
+    "Bosque": ((-50.0, 62.0), (255, 242, 212), 0.016, (0.3, 0.68, 0.72), 1.8),
+}
+
+
+SKY = {"Lumbre": (2.6, 2.6, 2.8), "Bosque": (2.0, 2.6, 2.8)}
+
+
+def spawn_light_and_post(zone_id):
+    """Same setup as L_Arena (Lumen, manual exposure, anime post-process, bloom), with the mood of the zone."""
+    (pitch, yaw), sun_color, density, fog_color, sky_intensity = MOODS[zone_id]
+    sun = ELL.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 500), rot(pitch, yaw))
+    sun.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    lc = sun.get_component_by_class(unreal.DirectionalLightComponent)
+    lc.set_editor_property("intensity", 10.0)
+    lc.set_editor_property("light_color", unreal.Color(r=sun_color[0], g=sun_color[1], b=sun_color[2], a=255))
+    lc.set_editor_property("atmosphere_sun_light", True)
+    lc.set_editor_property("cast_shadows", True)
+    sun.set_actor_label("Sun")
+    atmosphere = ELL.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0))
+    atmosphere.set_actor_label("SkyAtmosphere")
+    # The manual exposure of the anime look leaves the physical sky murky: lift only what is seen of it.
+    atmosphere.get_component_by_class(unreal.SkyAtmosphereComponent).set_editor_property(
+        "sky_luminance_factor", unreal.LinearColor(*SKY[zone_id], 1.0))
+    sky = ELL.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 300))
+    sky.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    skc = sky.get_component_by_class(unreal.SkyLightComponent)
+    skc.set_editor_property("real_time_capture", True)
+    skc.set_editor_property("intensity", sky_intensity)
+    sky.set_actor_label("SkyLight")
+    fog = ELL.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 100))
+    fc = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
+    fc.set_editor_property("fog_density", density)
+    fc.set_editor_property("fog_height_falloff", 0.25)
+    fc.set_editor_property("start_distance", 1500.0)
+    fc.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(*fog_color, 1.0))
+    fc.set_editor_property("enable_volumetric_fog", True)
+    fc.set_editor_property("volumetric_fog_distance", 6000.0)
+    fog.set_actor_label("Fog")
+
+    ppv = ELL.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
+    ppv.set_editor_property("unbound", True)
+    s = ppv.get_editor_property("settings")
+
+    def put(name, value):
+        s.set_editor_property("override_" + name, True)
+        s.set_editor_property(name, value)
+
+    put("dynamic_global_illumination_method", unreal.DynamicGlobalIlluminationMethod.LUMEN)
+    put("reflection_method", unreal.ReflectionMethod.LUMEN)
+    put("auto_exposure_method", unreal.AutoExposureMethod.AEM_MANUAL)
+    put("auto_exposure_bias", 7.5)
+    # Safety defaults (QUALITY.md 3): motion blur, chromatic aberration, grain and vignette off.
+    put("motion_blur_amount", 0.0)
+    put("scene_fringe_intensity", 0.0)
+    put("film_grain_intensity", 0.0)
+    put("vignette_intensity", 0.0)
+    put("bloom_method", unreal.BloomMethod.BM_SOG)
+    put("bloom_intensity", 3.5)
+    put("bloom_threshold", 0.2)
+    put("bloom_size_scale", 8.0)
+    wb = unreal.WeightedBlendables(array=[unreal.WeightedBlendable(weight=1.0, object=load(MAT + "/M_PP_Anime"))])
+    s.set_editor_property("weighted_blendables", wb)
+    ppv.set_editor_property("settings", s)
+    ppv.set_actor_label("PostProcess_" + zone_id)

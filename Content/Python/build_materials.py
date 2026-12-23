@@ -4,6 +4,8 @@ Route 1: M_Lit (Default Lit, lit by Lumen) + M_PP_Anime (post-process: bands and
 Route 2: M_Toon (anime shading inside the mesh material, controlled light) + M_Outline (inverted hull).
 Shared: M_Water.
 """
+import builtins
+
 import unreal
 
 MAT_DIR = "/Game/Materials"
@@ -236,6 +238,9 @@ PP_CODE = """
 float2 px = View.ViewSizeAndInvSize.zw * Thick;
 float2 uv0 = ViewportUVToSceneTextureUV(UV, 14);
 float3 c = SC0.rgb;
+// Depth, normal and stencil have the render resolution (below the output one with screen percentage < 100): every lookup is
+// clamped to the rendered rectangle, or the last row and column read outside of it and draw a dark line on the edges.
+float2 uvDepth = ClampSceneTextureUV(ViewportUVToSceneTextureUV(UV, 1), 1);
 float3 wnDummy = WN.xyz * 0.0;
 
 // --- bands (quantised in perceptual space so dark scenes still show clear steps) ---
@@ -250,7 +255,7 @@ ratio = clamp(ratio, 0.3, 2.0);
 if (Lg < BandLo) ratio = min(ratio, 1.0);
 // Characters (custom stencil > 0) keep highlights above the top band: the glow of the Light Blade must stay near white
 // instead of being capped to the brightest band (that read as flat beige). Everything else keeps the cap.
-float stHere = SceneTextureLookup(uv0, STENCIL_ID, false).x;
+float stHere = SceneTextureLookup(uvDepth, STENCIL_ID, false).x;
 if (stHere > 0.5 && Lg > BandHi) ratio = 1.0;
 float3 banded = c * ratio;
 banded = lerp(float3(L, L, L) * ratio, banded, Sat);
@@ -265,31 +270,31 @@ float2 uvl = saturate(UV + float2(-px.x, 0));
 float2 uvr = saturate(UV + float2( px.x, 0));
 float2 uvu = saturate(UV + float2(0, -px.y));
 float2 uvd = saturate(UV + float2(0,  px.y));
-float i0 = 1.0 / max(CalcSceneDepth(ViewportUVToSceneTextureUV(UV, 1)), 1.0);
-float il = 1.0 / max(CalcSceneDepth(ViewportUVToSceneTextureUV(uvl, 1)), 1.0);
-float ir = 1.0 / max(CalcSceneDepth(ViewportUVToSceneTextureUV(uvr, 1)), 1.0);
-float iu = 1.0 / max(CalcSceneDepth(ViewportUVToSceneTextureUV(uvu, 1)), 1.0);
-float id = 1.0 / max(CalcSceneDepth(ViewportUVToSceneTextureUV(uvd, 1)), 1.0);
+float i0 = 1.0 / max(CalcSceneDepth(ClampSceneTextureUV(ViewportUVToSceneTextureUV(UV, 1), 1)), 1.0);
+float il = 1.0 / max(CalcSceneDepth(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvl, 1), 1)), 1.0);
+float ir = 1.0 / max(CalcSceneDepth(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvr, 1), 1)), 1.0);
+float iu = 1.0 / max(CalcSceneDepth(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvu, 1), 1)), 1.0);
+float id = 1.0 / max(CalcSceneDepth(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvd, 1), 1)), 1.0);
 float d0 = 1.0 / i0;
 float ed = (abs(il + ir - 2.0 * i0) + abs(iu + id - 2.0 * i0)) / i0;
 float edge = saturate((ed - DepthThr) / DepthThr);
 
-float3 n0 = SceneTextureLookup(uv0, 8, false).xyz;
-float3 nl = SceneTextureLookup(ViewportUVToSceneTextureUV(uvl, 8), 8, false).xyz;
-float3 nr = SceneTextureLookup(ViewportUVToSceneTextureUV(uvr, 8), 8, false).xyz;
-float3 nu = SceneTextureLookup(ViewportUVToSceneTextureUV(uvu, 8), 8, false).xyz;
-float3 nd = SceneTextureLookup(ViewportUVToSceneTextureUV(uvd, 8), 8, false).xyz;
+float3 n0 = SceneTextureLookup(uvDepth, 8, false).xyz;
+float3 nl = SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvl, 8), 8), 8, false).xyz;
+float3 nr = SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvr, 8), 8), 8, false).xyz;
+float3 nu = SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvu, 8), 8), 8, false).xyz;
+float3 nd = SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvd, 8), 8), 8, false).xyz;
 float en = 4.0 - dot(n0, nl) - dot(n0, nr) - dot(n0, nu) - dot(n0, nd);
 edge = max(edge, saturate((en - NormalThr) / NormalThr));
 edge *= OutlineStrength * saturate(1.0 - (d0 - FadeStart) / FadeLen);
 
 // Characters (custom stencil > 0, set on their components) get no post-process lines inside or next to their
 // silhouette: the inverted hull of the mesh draws the outer line.
-float st = SceneTextureLookup(uv0, STENCIL_ID, false).x;
-st = max(st, SceneTextureLookup(ViewportUVToSceneTextureUV(saturate(UV + float2(-px.x, 0) * 2.0), STENCIL_ID), STENCIL_ID, false).x);
-st = max(st, SceneTextureLookup(ViewportUVToSceneTextureUV(saturate(UV + float2( px.x, 0) * 2.0), STENCIL_ID), STENCIL_ID, false).x);
-st = max(st, SceneTextureLookup(ViewportUVToSceneTextureUV(saturate(UV + float2(0, -px.y) * 2.0), STENCIL_ID), STENCIL_ID, false).x);
-st = max(st, SceneTextureLookup(ViewportUVToSceneTextureUV(saturate(UV + float2(0,  px.y) * 2.0), STENCIL_ID), STENCIL_ID, false).x);
+float st = SceneTextureLookup(uvDepth, STENCIL_ID, false).x;
+st = max(st, SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(saturate(UV + float2(-px.x, 0) * 2.0), STENCIL_ID), STENCIL_ID), STENCIL_ID, false).x);
+st = max(st, SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(saturate(UV + float2( px.x, 0) * 2.0), STENCIL_ID), STENCIL_ID), STENCIL_ID, false).x);
+st = max(st, SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(saturate(UV + float2(0, -px.y) * 2.0), STENCIL_ID), STENCIL_ID), STENCIL_ID, false).x);
+st = max(st, SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(saturate(UV + float2(0,  px.y) * 2.0), STENCIL_ID), STENCIL_ID), STENCIL_ID, false).x);
 edge *= 1.0 - saturate(st * 4.0);
 return lerp(outc, OutlineColor, saturate(edge)) + wnDummy;
 """
@@ -432,7 +437,7 @@ def build_blade():
     rough = scalar(m, "Roughness", 0.35, -900, 200)
     mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
     # Light blade: cream edge almost white with a soft constant glow (bloom does the rest); no pulses, no flicker.
-    glow = scalar(m, "Glow", 6.0, -900, 350)
+    glow = scalar(m, "Glow", 28.0, -900, 350)  # enough energy for a visible halo on a thin blade at 4K
     white = node(m, unreal.MaterialExpressionLinearInterpolate, -750, 150, const_b=1.0)
     link(col, white, "A")
     link(scalar(m, "GlowWhite", 0.3, -900, 450), white, "Alpha")
@@ -472,4 +477,6 @@ def run():
     unreal.EditorAssetLibrary.save_directory(MAT_DIR, only_if_is_dirty=False, recursive=True)
 
 
-run()
+# A script that only needs one builder sets builtins.CENIZA_NO_BUILD before importing this module.
+if not getattr(builtins, "CENIZA_NO_BUILD", False):
+    run()
