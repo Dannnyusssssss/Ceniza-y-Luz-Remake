@@ -1,0 +1,5 @@
+Name,NameKey,RoleKey,Model,HeightScale,SkinColor,HairColor,EyesColor,IrisColor,OutfitColor,OutfitDarkColor,AccentColor,PantsColor,BootsColor
+Ilse,Npc.Ilse.Name,Npc.Ilse.Role,Villager,0.98,#eebfa0,#d9d4e4,#2a2233,#7a6bb8,#6d5aa8,#47396f,#f2d27a,#3a3050,#4a3a44
+Teo,Npc.Teo.Name,Npc.Teo.Role,Villager,0.82,#f3cdaa,#c96f2e,#22302a,#3f9a5e,#5fae55,#3b7a43,#f4e29a,#5a4a38,#5b3a29
+Mara,Npc.Mara.Name,Npc.Mara.Role,Villager,0.94,#c98f6b,#3a2420,#241a1c,#6b4326,#b8506a,#7c3049,#f0d6b0,#46343c,#4a2f28
+Oren,Npc.Oren.Name,Npc.Oren.Role,Oren,1.03,#d9a57f,#4a2f22,#231a1a,#8a5a2c,#c9722e,#7a3f22,#e8d9a8,#3f3a34,#3d2a1f

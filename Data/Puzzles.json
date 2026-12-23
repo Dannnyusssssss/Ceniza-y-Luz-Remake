@@ -1,0 +1,33 @@
+{
+  "_units": "Centimetros. Celda (col,row): centro en X = origin.X + row*cellSize, Y = origin.Y + col*cellSize. Sin limite de tiempo; la pista (cartel o mural) esta siempre visible.",
+  "puzzles": [
+    {
+      "id": "Bosque.Bloque",
+      "zone": "Bosque",
+      "kind": "blocks",
+      "hintSign": "Bosque.CartelBloques",
+      "origin": {"X": -600, "Y": 700},
+      "cellSize": 200,
+      "cols": 6,
+      "rows": 6,
+      "solids": [{"col": 3, "row": 2}, {"col": 1, "row": 4}],
+      "blocks": [{"col": 2, "row": 1}],
+      "plates": [{"col": 4, "row": 4}],
+      "reset": {"id": "Bosque.Bloque.Reset", "X": -850, "Y": 500}
+    },
+    {
+      "id": "Bosque.Simbolos",
+      "zone": "Bosque",
+      "kind": "sequence",
+      "piece": "stone",
+      "hintSign": "Bosque.CartelSimbolos",
+      "switches": [
+        {"id": "Bosque.Simbolos.Luna", "symbol": "Luna", "X": -2100, "Y": -1800},
+        {"id": "Bosque.Simbolos.Sol", "symbol": "Sol", "X": -1400, "Y": -1400},
+        {"id": "Bosque.Simbolos.Estrella", "symbol": "Estrella", "X": -700, "Y": -1800}
+      ],
+      "order": ["Bosque.Simbolos.Sol", "Bosque.Simbolos.Estrella", "Bosque.Simbolos.Luna"],
+      "mural": {"X": -960, "Y": -2150, "YawDegrees": 90}
+    }
+  ]
+}

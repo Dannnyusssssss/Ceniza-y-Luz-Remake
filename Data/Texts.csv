@@ -2,8 +2,8 @@ Key,SourceString
 Game.Title,Ceniza y Luz
 Character.Alba.Name,Alba
 Character.Ciro.Name,Ciro
-Character.Alba.Tagline,Pelo largo al viento y capa de color ámbar.
-Character.Ciro.Tagline,Pelo en punta y bufanda larga de color índigo.
+Character.Alba.Tagline,Pelo largo carmesí y vestido oscuro con una rosa violeta.
+Character.Ciro.Tagline,Pelo azul revuelto y bufanda del mismo color.
 Boss.Guardian.Name,Guardián de Cristal
 Boss.Regent.Name,Regente del Eclipse
 Loading.Progress,Cargando… {0} %
@@ -29,6 +29,8 @@ Controls.Attack.Key,{Key} o {Key2}
 Controls.Attack.Action,Atacar (pulsa varias veces para un combo de 3 golpes)
 Controls.Dodge.Key,{Key}
 Controls.Dodge.Action,Esquivar
+Controls.LockOn.Key,{Key}
+Controls.LockOn.Action,Fijar o soltar un objetivo
 Controls.Pulse.Key,{Key}
 Controls.Pulse.Action,Pulso de Luz (cuando lo aprendas)
 Controls.Dash.Key,{Key}
@@ -503,3 +505,43 @@ Key.Gamepad_LeftThumbstick,Pulsar palanca izq.
 Key.Gamepad_RightThumbstick,Pulsar palanca der.
 Settings.Help.DamageTaken,"Con «Reducido» los golpes de los enemigos hacen la mitad de daño (siempre un cuarto de corazón como mínimo)."
 Format.DecimalSeparator,","
+Item.Sparks.Text,La moneda de la aldea. La sueltan las criaturas de la Bruma al deshacerse.
+Item.HeartFragment.Name,Fragmento de corazón
+Item.HeartFragment.Text,Cuatro fragmentos te dan un corazón más.
+Item.KeyClaro.Text,Abre la puerta del claro interior del bosque.
+Item.SealLight.Text,Disuelve la Bruma que cierra el paso a la Ciénaga.
+Npc.Ilse.Name,Ilse
+Npc.Ilse.Role,guardiana del santuario
+Npc.Teo.Name,Teo
+Npc.Teo.Role,aprendiz
+Npc.Mara.Name,Mara
+Npc.Mara.Role,tejedora
+Npc.Oren.Name,Oren
+Npc.Oren.Role,mercader
+Dialogue.Ilse.Before1,"Te he visto levantarte. Bien. Lumbre aún respira, y tú también."
+Dialogue.Ilse.Before2.Alba,"¡Se lo llevaron, Ilse! Dime por dónde fueron y voy ahora mismo."
+Dialogue.Ilse.Before2.Ciro,Se han llevado a Alba. Dime por dónde y no me digas que espere.
+Dialogue.Ilse.Before3,"Hacia el norte, a la Fortaleza del Eclipse. Pero con las manos vacías no llegarás ni al bosque."
+Dialogue.Ilse.Before4,"La Hoja de Luz está en el santuario, detrás de mí. Tómala. Te estaba esperando, aunque tardaras en saberlo."
+Dialogue.Ilse.After1,Te queda bien. Prueba el filo con el muñeco del patio antes de salir.
+Dialogue.Ilse.After2,"Si caes, los faros te traerán de vuelta. Descansa en ellos: guardan lo que has hecho y curan lo que te han hecho."
+Dialogue.Ilse.Finished1,La niebla se ha levantado de los montes. Hacía años que no veía el valle entero. Gracias.
+Dialogue.Oren.Before1,Ni la Bruma me hace cerrar el puesto. ¿Vienes a mirar o a comprar?
+Dialogue.Oren.Before2.Alba,"A las dos cosas, si no sales muy caro."
+Dialogue.Oren.Before2.Ciro,Depende de lo que pidas.
+Dialogue.Oren.After1,"Vaya, la Hoja. Con eso sacarás chispas de la Bruma: a mí me sirven igual que las de siempre."
+Dialogue.Oren.Finished1,"Sin Bruma se vende menos poción. Tranquilidad, sí; negocio, no. Pasa y mira."
+Dialogue.Teo.Before1.Alba,Alba… vi cómo se llevaban a Ciro. Quise gritar y no me salió la voz.
+Dialogue.Teo.Before1.Ciro,Ciro… vi cómo se llevaban a Alba. Quise gritar y no me salió la voz.
+Dialogue.Teo.Before2,La señora Ilse está junto al santuario. Dijo que fueras en cuanto despertaras.
+Dialogue.Teo.After1,En el huerto de la casa del este alguien dejó un cofre. A mí no me dejan abrirlo.
+Dialogue.Teo.After2,"Tráelo de vuelta, ¿vale? Y ten cuidado con las piedras del bosque: dicen que hay que tocarlas en orden."
+Dialogue.Teo.Finished1.Alba,"¡Has traído a Ciro! Ya me ha contado tres veces lo de la Fortaleza, y cada vez es más larga."
+Dialogue.Teo.Finished1.Ciro,¡Has traído a Alba! Dice que la próxima vez no la dejes sola tanto rato.
+Dialogue.Mara.Before1,La niebla se llevó hasta los colores de mis telas. Ve a ver a la guardiana; yo cuido la plaza.
+Dialogue.Mara.After1,"Si te cansas, descansa en el faro de la plaza. Te repone y guarda tu camino."
+Dialogue.Mara.After2,Oren tiene pociones en su puesto. Llevar una de más nunca estorba.
+Dialogue.Mara.Finished1,He vuelto a tender las telas al sol. Lumbre vuelve a tener color.
+Prompt.Press,Pulsa {0}: {1}
+Save.Corrupt,"La partida guardada estaba dañada y no se pudo recuperar. Se conserva una copia del archivo (.bak). Puedes empezar una partida nueva."
+Save.Repaired,"Algunos datos de la partida guardada estaban dañados y se corrigieron. Se conserva una copia del archivo original (.bak)."

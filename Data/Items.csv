@@ -1,0 +1,8 @@
+Name,Type,NameKey,DescriptionKey,MaxCount,Sellable
+Sparks,Currency,Hud.Sparks,Item.Sparks.Text,9999,false
+Potion,Potion,Shop.Item.Potion.Name,Shop.Item.Potion.Text,5,true
+Temple,Temple,Shop.Item.Temple.Name,Shop.Item.Temple.Text,5,false
+HeartFragment,HeartFragment,Item.HeartFragment.Name,Item.HeartFragment.Text,99,false
+KeyClaro,Key,Inventory.KeyName.LlaveClaro,Item.KeyClaro.Text,1,false
+SealLight,Key,Inventory.KeyName.SelloBruma,Item.SealLight.Text,1,false
+Talisman,Special,Shop.Item.Talisman.Name,Shop.Item.Talisman.Text,1,false

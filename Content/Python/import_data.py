@@ -4,14 +4,20 @@ Run by ./Scripts/import.ps1 -DataOnly (inside the editor). The validation is pla
 nothing is created if any check fails. The data folder can be replaced with the CENIZA_DATA_DIR
 environment variable (used to test the validation with broken files).
 
-Creates in /Game/Data: DT_Balance, DT_Characters, DT_Quality, DT_Enemies, DT_Waves (row structs in CenizaDataRows.h)
-and ST_Texts. Data/Arena.json is only validated (the map assembly reads it; it is not an asset).
+Creates in /Game/Data: DT_Balance, DT_Characters, DT_Quality, DT_Enemies, DT_Waves (row structs in CenizaDataRows.h),
+the world tables (world_data.py: DT_Items, DT_Shop, DT_Chests, DT_Npcs, DT_Dialogues and, from Zones.json and
+Puzzles.json, DT_Zones, DT_Beacons, DT_Gates, DT_Puzzles; row structs in CenizaWorldRows.h) and ST_Texts.
+Data/Arena.json is only validated (the map assembly reads it; it is not an asset).
 """
 import csv
 import io
 import json
 import os
 import re
+import sys
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import world_data  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 DATA_DIR = os.environ.get("CENIZA_DATA_DIR") or os.path.join(REPO, "Data")
@@ -284,14 +290,17 @@ def validate_arena(rep):
 
 
 def validate_all():
+    """Returns (errors, world tables)."""
     rep = Report()
     keys = validate_texts(rep)
     validate_balance(rep)
     validate_characters(rep, keys)
     validate_quality(rep)
-    validate_waves(rep, validate_enemies(rep, keys))
+    enemies = validate_enemies(rep, keys)
+    validate_waves(rep, enemies)
     validate_arena(rep)
-    return rep.errors
+    tables = world_data.validate(rep, (read_csv, number, unique, DATA_DIR), keys, enemies)
+    return rep.errors, tables
 
 
 def log_error(msg):
@@ -310,7 +319,8 @@ def log(msg):
         print(msg)
 
 
-def import_data_table(unreal, asset_name, csv_name, struct_path):
+def import_data_table(unreal, asset_name, csv_name, struct_path, text=None):
+    """text: the CSV to import when it is generated; otherwise the file Data/csv_name."""
     path = f"{DEST}/{asset_name}"
     if unreal.EditorAssetLibrary.does_asset_exist(path):
         table = unreal.EditorAssetLibrary.load_asset(path)
@@ -320,8 +330,9 @@ def import_data_table(unreal, asset_name, csv_name, struct_path):
         table = unreal.AssetToolsHelpers.get_asset_tools().create_asset(asset_name, DEST, unreal.DataTable, factory)
     if table is None:
         raise RuntimeError(f"No se pudo crear {path}.")
-    with open(os.path.join(DATA_DIR, csv_name), encoding="utf-8-sig", newline="") as f:
-        text = f.read()
+    if text is None:
+        with open(os.path.join(DATA_DIR, csv_name), encoding="utf-8-sig", newline="") as f:
+            text = f.read()
     if not unreal.DataTableFunctionLibrary.fill_data_table_from_csv_string(table, text):
         raise RuntimeError(f"{csv_name} -> {asset_name}: el motor rechazo el CSV (ver LogDataTable en el log).")
     unreal.EditorAssetLibrary.save_asset(path, only_if_is_dirty=False)
@@ -346,11 +357,11 @@ def import_string_table(unreal):
 
 
 def main():
-    errors = validate_all()
+    errors, world_tables = validate_all()
     if errors:
         for e in errors:
             log_error("Datos invalidos: " + e)
-        raise RuntimeError(f"La validacion de Data/*.csv fallo con {len(errors)} errores; no se importo nada.")
+        raise RuntimeError(f"La validacion de Data/ fallo con {len(errors)} errores; no se importo nada.")
     log(f"Validacion correcta de {DATA_DIR}")
     import unreal
     unreal.EditorAssetLibrary.make_directory(DEST)
@@ -359,6 +370,8 @@ def main():
     import_data_table(unreal, "DT_Quality", "Quality.csv", "/Script/CenizaYLuz.CenizaQualityRow")
     import_data_table(unreal, "DT_Enemies", "Enemies.csv", "/Script/CenizaYLuz.CenizaEnemyRow")
     import_data_table(unreal, "DT_Waves", "Waves.csv", "/Script/CenizaYLuz.CenizaWaveRow")
+    for asset_name, source, text, struct_path in world_tables:
+        import_data_table(unreal, asset_name, source, struct_path, text)
     import_string_table(unreal)
     log("Datos importados.")
 

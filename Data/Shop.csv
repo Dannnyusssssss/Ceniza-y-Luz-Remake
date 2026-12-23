@@ -1,0 +1,7 @@
+Name,Vendor,Item,Price,TempleLevel,Stock,Order
+Oren.Potion,Oren,Potion,30,0,-1,1
+Oren.Temple2,Oren,Temple,60,2,1,2
+Oren.Temple3,Oren,Temple,120,3,1,3
+Oren.Temple4,Oren,Temple,200,4,1,4
+Oren.Temple5,Oren,Temple,320,5,1,5
+Oren.Talisman,Oren,Talisman,150,0,1,6

@@ -1,0 +1,306 @@
+{
+  "_units": "Centimetros. Mismo criterio que Arena.json: X = z_web*100 (adelante), Y = x_web*100 (derecha), Z arriba. YawDegrees 0 = mira a +X. halfX/halfY son medias dimensiones en los ejes X/Y; sizeX/sizeY, el tamano completo. Los bloques se apoyan en el suelo; height es su alto. halfX/halfY de la zona son el medio tamano del terreno. npcs.id -> Npcs.csv; chests.id -> Chests.csv; enemies.kinds -> Enemies.csv.",
+  "startZone": "Lumbre",
+  "startEntry": "Start",
+  "zones": [
+    {
+      "id": "Lumbre",
+      "nameKey": "Zone.Lumbre.Name",
+      "halfX": 2600,
+      "halfY": 2800,
+      "entries": [
+        {"id": "Start", "X": -1600, "Y": 0, "YawDegrees": 0.0},
+        {"id": "FromBosque", "X": 2150, "Y": 0, "YawDegrees": 180.0},
+        {"id": "Plaza", "X": -450, "Y": 0, "YawDegrees": 0.0}
+      ],
+      "bumps": [
+        {"id": "Lumbre.Bump01", "X": 1900, "Y": -2300, "radius": 700, "height": 80},
+        {"id": "Lumbre.Bump02", "X": -1800, "Y": 2000, "radius": 900, "height": 90},
+        {"id": "Lumbre.Bump03", "X": -1800, "Y": -2200, "radius": 800, "height": 60}
+      ],
+      "paths": [
+        {"id": "Lumbre.Path01", "AX": -2400, "AY": 0, "BX": 2600, "BY": 0, "width": 340},
+        {"id": "Lumbre.Path02", "AX": 300, "AY": 0, "BX": 900, "BY": -1400, "width": 280},
+        {"id": "Lumbre.Path03", "AX": -100, "AY": 0, "BX": 500, "BY": 1300, "width": 280},
+        {"id": "Lumbre.Path04", "AX": 0, "AY": -700, "BX": 0, "BY": 700, "width": 600}
+      ],
+      "blocks": [
+        {"id": "Lumbre.B01", "X": 2500, "Y": -1520, "halfX": 40, "halfY": 1280, "height": 180, "kind": "wall"},
+        {"id": "Lumbre.B02", "X": 2500, "Y": 1520, "halfX": 40, "halfY": 1280, "height": 180, "kind": "wall"},
+        {"id": "Lumbre.B03", "X": -1200, "Y": -1700, "halfX": 300, "halfY": 400, "height": 300, "kind": "prop"},
+        {"id": "Lumbre.B04", "X": -1300, "Y": 1700, "halfX": 300, "halfY": 400, "height": 300, "kind": "prop"},
+        {"id": "Lumbre.B05", "X": 0, "Y": -2000, "halfX": 400, "halfY": 300, "height": 300, "kind": "prop"},
+        {"id": "Lumbre.B06", "X": 1100, "Y": 2100, "halfX": 400, "halfY": 300, "height": 300, "kind": "prop"},
+        {"id": "Lumbre.B07", "X": -2300, "Y": -1100, "halfX": 250, "halfY": 400, "height": 300, "kind": "prop"},
+        {"id": "Lumbre.B08", "X": 840, "Y": 1300, "halfX": 80, "halfY": 240, "height": 140, "kind": "prop"},
+        {"id": "Lumbre.B09", "X": 1100, "Y": -1850, "halfX": 40, "halfY": 40, "height": 360, "kind": "prop"},
+        {"id": "Lumbre.B10", "X": 1100, "Y": -950, "halfX": 40, "halfY": 40, "height": 360, "kind": "prop"},
+        {"id": "Lumbre.B11", "X": 2000, "Y": -1850, "halfX": 40, "halfY": 40, "height": 360, "kind": "prop"},
+        {"id": "Lumbre.B12", "X": 2000, "Y": -950, "halfX": 40, "halfY": 40, "height": 360, "kind": "prop"},
+        {"id": "Lumbre.B13", "X": 1600, "Y": -1400, "halfX": 100, "halfY": 100, "height": 110, "kind": "prop"},
+        {"id": "Lumbre.B14", "X": -700, "Y": 700, "halfX": 90, "halfY": 90, "height": 110, "kind": "prop"}
+      ],
+      "structures": [
+        {
+          "id": "Lumbre.S01",
+          "kind": "house",
+          "X": -1200,
+          "Y": -1700,
+          "YawDegrees": 0,
+          "sizeX": 600,
+          "sizeY": 800,
+          "variant": 0
+        },
+        {
+          "id": "Lumbre.S02",
+          "kind": "house",
+          "X": -1300,
+          "Y": 1700,
+          "YawDegrees": 0,
+          "sizeX": 600,
+          "sizeY": 800,
+          "variant": 1
+        },
+        {
+          "id": "Lumbre.S03",
+          "kind": "house",
+          "X": 0,
+          "Y": -2000,
+          "YawDegrees": 0,
+          "sizeX": 800,
+          "sizeY": 600,
+          "variant": 2
+        },
+        {
+          "id": "Lumbre.S04",
+          "kind": "house",
+          "X": 1100,
+          "Y": 2100,
+          "YawDegrees": 0,
+          "sizeX": 800,
+          "sizeY": 600,
+          "variant": 0
+        },
+        {
+          "id": "Lumbre.S05",
+          "kind": "house",
+          "X": -2300,
+          "Y": -1100,
+          "YawDegrees": 0,
+          "sizeX": 500,
+          "sizeY": 800,
+          "variant": 1
+        },
+        {"id": "Lumbre.S06", "kind": "stall", "X": 840, "Y": 1300, "YawDegrees": 0, "sizeX": 160, "sizeY": 480},
+        {"id": "Lumbre.S07", "kind": "sanctuary", "X": 1550, "Y": -1400, "YawDegrees": 0, "sizeX": 1000, "sizeY": 1000},
+        {"id": "Lumbre.S08", "kind": "well", "X": -700, "Y": 700, "YawDegrees": 0, "sizeX": 180, "sizeY": 180},
+        {"id": "Lumbre.S09", "kind": "lantern", "X": 1200, "Y": -300, "YawDegrees": 0, "sizeX": 30, "sizeY": 30},
+        {"id": "Lumbre.S10", "kind": "lantern", "X": 1200, "Y": 300, "YawDegrees": 0, "sizeX": 30, "sizeY": 30},
+        {"id": "Lumbre.S11", "kind": "lantern", "X": -1300, "Y": -300, "YawDegrees": 0, "sizeX": 30, "sizeY": 30},
+        {"id": "Lumbre.S12", "kind": "lantern", "X": -1300, "Y": 300, "YawDegrees": 0, "sizeX": 30, "sizeY": 30}
+      ],
+      "scatter": {
+        "seed": 20261108,
+        "innerTrees": 10,
+        "outerTrees": 90,
+        "rocks": 26,
+        "flowers": 90,
+        "mushrooms": 0,
+        "fireflies": 0,
+        "clear": [
+          {"X": 1550, "Y": -1400, "radius": 900},
+          {"X": 0, "Y": 0, "radius": 900},
+          {"X": 600, "Y": 1300, "radius": 500},
+          {"X": 1400, "Y": -300, "radius": 500},
+          {"X": -2100, "Y": 2400, "radius": 300},
+          {"X": -1600, "Y": 0, "radius": 500}
+        ]
+      },
+      "enemies": [],
+      "chests": [{"id": "Lumbre.Huerto", "X": -2100, "Y": 2400, "YawDegrees": -90.0}],
+      "beacons": [{"id": "Lumbre.Plaza", "X": -100, "Y": 0, "entry": "Plaza"}],
+      "npcs": [
+        {"id": "Ilse", "X": 700, "Y": -950, "YawDegrees": -126.1},
+        {"id": "Teo", "X": -1100, "Y": -400, "YawDegrees": 45.8},
+        {"id": "Mara", "X": -450, "Y": 900, "YawDegrees": -91.7},
+        {"id": "Oren", "X": 660, "Y": 1300, "YawDegrees": 180.0}
+      ],
+      "gates": [
+        {
+          "id": "Lumbre.Portal",
+          "X": 2500,
+          "Y": 0,
+          "halfX": 45,
+          "halfY": 240,
+          "height": 300,
+          "style": "bars",
+          "opens": {"kind": "flag", "flag": "BladeTaken"}
+        }
+      ],
+      "signs": [
+        {"id": "Lumbre.CartelPortal", "X": 2300, "Y": 360, "textKey": "Sign.Portal"},
+        {"id": "Lumbre.CartelMuneco", "X": 1150, "Y": -550, "textKey": "Sign.Muneco"}
+      ],
+      "exits": [{"id": "Lumbre.ToBosque", "X": 2560, "Y": 0, "halfX": 50, "halfY": 240, "to": "Bosque", "entry": "FromLumbre"}],
+      "crystals": [{"X": 2100, "Y": -1950}, {"X": 2100, "Y": -850}],
+      "dummy": {"X": 1400, "Y": -300},
+      "altar": {"X": 1600, "Y": -1400},
+      "puzzles": []
+    },
+    {
+      "id": "Bosque",
+      "nameKey": "Zone.Bosque.Name",
+      "halfX": 4000,
+      "halfY": 3600,
+      "entries": [
+        {"id": "FromLumbre", "X": -3550, "Y": 0, "YawDegrees": 0.0},
+        {"id": "Entrada", "X": -2950, "Y": 500, "YawDegrees": 0.0},
+        {"id": "Claro", "X": 1650, "Y": 400, "YawDegrees": 0.0}
+      ],
+      "bumps": [
+        {"id": "Bosque.Bump01", "X": -3000, "Y": -1400, "radius": 1000, "height": 90},
+        {"id": "Bosque.Bump02", "X": -2400, "Y": 2400, "radius": 1000, "height": 110},
+        {"id": "Bosque.Bump03", "X": 2200, "Y": -1400, "radius": 900, "height": 80},
+        {"id": "Bosque.Bump04", "X": 2800, "Y": 2200, "radius": 1000, "height": 120}
+      ],
+      "paths": [
+        {"id": "Bosque.Path01", "AX": -4000, "AY": 0, "BX": -2200, "BY": 200, "width": 320},
+        {"id": "Bosque.Path02", "AX": -2200, "AY": 200, "BX": 1000, "BY": 0, "width": 320},
+        {"id": "Bosque.Path03", "AX": 1000, "AY": 0, "BX": 2400, "BY": 300, "width": 320},
+        {"id": "Bosque.Path04", "AX": 2400, "AY": 300, "BX": 4000, "BY": 0, "width": 320},
+        {"id": "Bosque.Path05", "AX": -1400, "AY": 100, "BX": -1400, "BY": -2000, "width": 240},
+        {"id": "Bosque.Path06", "AX": 2000, "AY": 200, "BX": 3000, "BY": -2100, "width": 240},
+        {"id": "Bosque.Path07", "AX": 2400, "AY": 300, "BX": 3200, "BY": 2500, "width": 240},
+        {"id": "Bosque.Path08", "AX": -1800, "AY": 200, "BX": -1800, "BY": 2200, "width": 240}
+      ],
+      "blocks": [
+        {"id": "Bosque.B01", "X": 1000, "Y": -2000, "halfX": 60, "halfY": 1680, "height": 180, "kind": "ruin"},
+        {"id": "Bosque.B02", "X": 1000, "Y": 2000, "halfX": 60, "halfY": 1680, "height": 180, "kind": "ruin"},
+        {"id": "Bosque.B03", "X": -2000, "Y": -2900, "halfX": 50, "halfY": 500, "height": 180, "kind": "ruin"},
+        {"id": "Bosque.B04", "X": -800, "Y": -2900, "halfX": 50, "halfY": 500, "height": 180, "kind": "ruin"},
+        {"id": "Bosque.B05", "X": -1400, "Y": -3400, "halfX": 600, "halfY": 50, "height": 180, "kind": "ruin"},
+        {"id": "Bosque.B06", "X": -1800, "Y": -2400, "halfX": 250, "halfY": 50, "height": 180, "kind": "ruin"},
+        {"id": "Bosque.B07", "X": -1000, "Y": -2400, "halfX": 250, "halfY": 50, "height": 180, "kind": "ruin"},
+        {"id": "Bosque.B08", "X": 2400, "Y": -2800, "halfX": 50, "halfY": 600, "height": 180, "kind": "ruin"},
+        {"id": "Bosque.B09", "X": 3600, "Y": -2800, "halfX": 50, "halfY": 600, "height": 180, "kind": "ruin"},
+        {"id": "Bosque.B10", "X": 3000, "Y": -3400, "halfX": 600, "halfY": 50, "height": 180, "kind": "ruin"},
+        {"id": "Bosque.B11", "X": 2600, "Y": -2200, "halfX": 250, "halfY": 50, "height": 180, "kind": "ruin"},
+        {"id": "Bosque.B12", "X": 3400, "Y": -2200, "halfX": 250, "halfY": 50, "height": 180, "kind": "ruin"},
+        {"id": "Bosque.B13", "X": -960, "Y": -2150, "halfX": 120, "halfY": 30, "height": 220, "kind": "prop"}
+      ],
+      "structures": [
+        {"id": "Bosque.S01", "kind": "barrier", "X": 3900, "Y": 0, "YawDegrees": 0, "sizeX": 120, "sizeY": 800},
+        {"id": "Bosque.S02", "kind": "lantern", "X": -3000, "Y": -260, "YawDegrees": 0, "sizeX": 30, "sizeY": 30},
+        {"id": "Bosque.S03", "kind": "lantern", "X": 800, "Y": 300, "YawDegrees": 0, "sizeX": 30, "sizeY": 30},
+        {"id": "Bosque.S04", "kind": "stones", "X": -1400, "Y": -2900, "YawDegrees": 0, "sizeX": 600, "sizeY": 600},
+        {"id": "Bosque.S05", "kind": "stones", "X": 3000, "Y": -2800, "YawDegrees": 0, "sizeX": 700, "sizeY": 700}
+      ],
+      "scatter": {
+        "seed": 20261109,
+        "innerTrees": 95,
+        "outerTrees": 110,
+        "rocks": 34,
+        "flowers": 70,
+        "mushrooms": 46,
+        "fireflies": 70,
+        "clear": [
+          {"X": -3400, "Y": 0, "radius": 600},
+          {"X": -3200, "Y": 500, "radius": 500},
+          {"X": -3200, "Y": -1000, "radius": 400},
+          {"X": -2000, "Y": -800, "radius": 600},
+          {"X": -1400, "Y": -1600, "radius": 1000},
+          {"X": 0, "Y": 1200, "radius": 1150},
+          {"X": -1600, "Y": 2000, "radius": 700},
+          {"X": 200, "Y": -900, "radius": 700},
+          {"X": 1600, "Y": 200, "radius": 600},
+          {"X": 2300, "Y": -1000, "radius": 600},
+          {"X": 2700, "Y": 1400, "radius": 600},
+          {"X": 3300, "Y": 2600, "radius": 400},
+          {"X": 1600, "Y": -2800, "radius": 400},
+          {"X": 3500, "Y": 0, "radius": 600}
+        ]
+      },
+      "enemies": [
+        {"id": "Bosque.E01", "X": -1900, "Y": -700, "spread": 160, "kinds": ["Brumilla", "Brumilla"]},
+        {"id": "Bosque.E02", "X": -1400, "Y": 2000, "spread": 200, "kinds": ["Brumilla", "Brumilla", "Brumilla"]},
+        {"id": "Bosque.E03", "X": 200, "Y": -900, "spread": 200, "kinds": ["Brumilla", "Brumilla", "Tirador"]},
+        {"id": "Bosque.E04", "X": 2300, "Y": -1000, "spread": 200, "kinds": ["Acechador", "Brumilla", "Brumilla"]},
+        {
+          "id": "Bosque.E05",
+          "X": 2700,
+          "Y": 1400,
+          "spread": 220,
+          "kinds": ["Brumilla", "Brumilla", "Brumilla", "Tirador"]
+        }
+      ],
+      "chests": [
+        {"id": "Bosque.Raiz", "X": -3200, "Y": -1000, "YawDegrees": 40.1},
+        {"id": "Bosque.Alcoba", "X": -1400, "Y": -3000, "YawDegrees": 90.0},
+        {"id": "Bosque.Loma", "X": -1900, "Y": 2400, "YawDegrees": -90.0},
+        {"id": "Bosque.Musgo", "X": 1600, "Y": -2800, "YawDegrees": 90.0},
+        {"id": "Bosque.Llave", "X": 3300, "Y": 2600, "YawDegrees": -137.5},
+        {"id": "Bosque.Claro", "X": 3000, "Y": -3000, "YawDegrees": 90.0},
+        {"id": "Bosque.Sello", "X": 2650, "Y": -3000, "YawDegrees": 90.0}
+      ],
+      "beacons": [
+        {"id": "Bosque.Entrada", "X": -3200, "Y": 500, "entry": "Entrada"},
+        {"id": "Bosque.FaroClaro", "X": 1400, "Y": 400, "entry": "Claro"}
+      ],
+      "npcs": [],
+      "gates": [
+        {
+          "id": "Bosque.Puerta",
+          "X": 1000,
+          "Y": 0,
+          "halfX": 45,
+          "halfY": 320,
+          "height": 300,
+          "style": "bars",
+          "opens": {"kind": "puzzle", "puzzle": "Bosque.Bloque"}
+        },
+        {
+          "id": "Bosque.Alcoba",
+          "X": -1400,
+          "Y": -2400,
+          "halfX": 150,
+          "halfY": 45,
+          "height": 300,
+          "style": "bars",
+          "opens": {"kind": "puzzle", "puzzle": "Bosque.Simbolos"}
+        },
+        {
+          "id": "Bosque.PuertaClaro",
+          "X": 3000,
+          "Y": -2200,
+          "halfX": 150,
+          "halfY": 45,
+          "height": 300,
+          "style": "bars",
+          "opens": {"kind": "key", "key": "KeyClaro"}
+        },
+        {
+          "id": "Bosque.Bruma",
+          "X": 3900,
+          "Y": 0,
+          "halfX": 45,
+          "halfY": 400,
+          "height": 300,
+          "style": "mist",
+          "opens": {"kind": "key", "key": "SealLight"}
+        }
+      ],
+      "signs": [
+        {"id": "Bosque.CartelEntrada", "X": -3300, "Y": -320, "textKey": "Sign.BosqueEntrada"},
+        {"id": "Bosque.CartelSimbolos", "X": -1200, "Y": -2150, "textKey": "Sign.Simbolos"},
+        {"id": "Bosque.CartelBloques", "X": 460, "Y": 460, "textKey": "Sign.Bloques"},
+        {"id": "Bosque.CartelClaro", "X": 2740, "Y": -2040, "textKey": "Sign.Claro"},
+        {"id": "Bosque.CartelBruma", "X": 3720, "Y": 360, "textKey": "Sign.Bruma"}
+      ],
+      "exits": [{"id": "Bosque.ToLumbre", "X": -3940, "Y": 0, "halfX": 60, "halfY": 360, "to": "Lumbre", "entry": "FromBosque"}],
+      "crystals": [{"X": -1800, "Y": -3000}, {"X": 3400, "Y": -3000}, {"X": 3400, "Y": 3000}],
+      "dummy": null,
+      "altar": null,
+      "puzzles": ["Bosque.Bloque", "Bosque.Simbolos"]
+    }
+  ]
+}
