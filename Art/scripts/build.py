@@ -42,7 +42,8 @@ MODELS = {
              "painted": {"Body": "T_Alba_Body", "Hair": "T_Alba_Hair"},
              "materials": ["Body", "Hair", "Face"], "regions": set(range(13)), "height": (165.0, 176.0)},
     "Ciro": {"blend": "Art/source/ciro.blend", "fbx": "Art/export/SK_Ciro.fbx", "kind": "character",
-             "budget": CHAR_BUDGET, "texture": "T_Ciro_Face", "module": "ciro",
+             "budget": {**CHAR_BUDGET, "triangles": 280000}, "texture": "T_Ciro_Face", "module": "ciro",
+             "painted": {"Body": "T_Ciro_Body", "Hair": "T_Ciro_Hair"},
              "materials": ["Body", "Hair", "Face"], "regions": set(range(13)), "height": (165.0, 176.0)},
     "Blade": {"blend": "Art/source/blade.blend", "fbx": "Art/export/SM_Blade.fbx", "kind": "prop",
               "budget": {"triangles": 5000, "materials": 2, "bones": 0, "texture": 0},
@@ -70,6 +71,21 @@ MODELS.update({
                          mesh="SM_TiradorProjectile", fbx="Art/export/SM_TiradorProjectile.fbx", row="Tirador",
                          blend="Art/source/tirador_projectile.blend"),
 })
+
+# --- Hito 4 D: personajes no jugables (npcs/npc_kit.py) y objetos de Lumbre (props/lumbre_props.py) ---
+sys.path.insert(0, os.path.join(HERE, "npcs"))
+NPC_REGIONS = {c.SKIN, c.HAIR, c.EYES, c.IRIS, c.OUTFIT, c.OUTFIT_DARK, c.ACCENT, c.PANTS, c.BOOTS}
+MODELS.update({
+    "Oren": {"blend": "Art/source/oren.blend", "fbx": "Art/export/SK_Oren.fbx", "kind": "character", "kit": "npc_kit",
+             "module_name": "oren", "budget": CHAR_BUDGET, "materials": ["Body", "Hair", "Face"],
+             "regions": NPC_REGIONS, "height": (160.0, 182.0)},
+    "Villager": {"blend": "Art/source/villager.blend", "fbx": "Art/export/SK_Villager.fbx", "kind": "character",
+                 "kit": "npc_kit", "module_name": "villager", "budget": {**CHAR_BUDGET, "triangles": 30000},
+                 "materials": ["Body", "Hair", "Face"], "regions": NPC_REGIONS, "height": (160.0, 182.0)},
+    "LumbreProps": {"blend": "Art/source/lumbre_props.blend", "fbx": "Art/export", "kind": "props",
+                    "kit": "lumbre_props"},
+})
+# --- fin Hito 4 D ---
 
 
 def parse_args():
@@ -408,8 +424,9 @@ def verify(model, fbx_path, textures, out_root, keep_rest=False):
     for path in textures:
         img = bpy.data.images.load(path)
         report.setdefault("textures", []).append({"file": os.path.basename(path), "size": list(img.size)})
-        if max(img.size) > (4096 if "_Face" in path else 2048):
-            errors.append(f"{os.path.basename(path)} mayor de 2048")
+        limit = 4096 if "_Face" in path else spec["budget"]["texture"]
+        if max(img.size) > limit:
+            errors.append(f"{os.path.basename(path)} mayor de {limit}")
         if os.path.basename(path).startswith("T_") and "_Face" in path and tuple(img.size) not in ((2048, 512), (4096, 1024)):
             errors.append(f"{os.path.basename(path)}: el atlas de la cara debe ser 2048 x 512 o 4096 x 1024")
     if model == "Ciro":
@@ -752,6 +769,8 @@ def main():
     try:
         if spec["kind"] == "anims":
             run_anims(args, repo, out_root, report)
+        elif spec.get("kit"):  # Hito 4 D
+            __import__(spec["kit"]).run(args, spec, repo, out_root, report, sys.modules[__name__])
         elif spec["kind"] in ("enemy", "projectile"):
             import enemy_kit
 

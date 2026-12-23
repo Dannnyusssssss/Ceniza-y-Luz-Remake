@@ -88,9 +88,6 @@ class _Fast:
         return float(np.interp(z, self.x, self.y))
 
 
-_front, _back, _square = _Fast(FRONT), _Fast(BACK), _Fast(SQUARE)
-
-
 def _jaw_widths():
     """Semiancho de la sección que pasa por cada punto de la mandíbula, y el ángulo al que cae."""
     wide, turn = [], [(0.0, JAW[0][2])]
@@ -103,18 +100,36 @@ def _jaw_widths():
     return [(JAW[0][2], wide[0][1] * 0.90)] + wide, turn
 
 
-_wide_low, _turn = _jaw_widths()
-WIDTH = _wide_low + [q for q in WIDTH_UP if q[0] > _wide_low[-1][0] + 0.004]
-_width = _Fast(WIDTH)
-# Altura del borde de abajo por ángulo: del mentón al lóbulo y, por detrás de la oreja, sube hacia la nuca.
-EDGE = [q for q in _turn if q[0] < 88.0] + [(90.0, 1.4835), (98.0, 1.4865), (110.0, 1.4905), (130.0, 1.4945), (155.0, 1.4970), (180.0, 1.4975)]
-_edge = _Fast(EDGE)
+# Curvas y tablas que calcula `use`.
+_front = _back = _square = _width = _edge = WIDTH = None
+_UNROLL = {}               # tablas ya calculadas de `_unrolled`
+# Borde de abajo por detrás del lóbulo: (ángulo, altura). Sube hacia la nuca.
+EDGE_BACK = [(90.0, 1.4835), (98.0, 1.4865), (110.0, 1.4905), (130.0, 1.4945), (155.0, 1.4970), (180.0, 1.4975)]
+
+
+def use(**tables):
+    """Cambia las medidas de la cabeza (las tablas de este archivo) y rehace las curvas que salen de ellas. Devuelve las de antes.
+    Los gemelos comparten la construcción y cada uno trae sus tablas."""
+    g = globals()
+    before = {k: g[k] for k in tables}
+    g.update(tables)
+    g["_front"], g["_back"], g["_square"] = _Fast(FRONT), _Fast(BACK), _Fast(SQUARE)
+    low, turn = _jaw_widths()
+    g["WIDTH"] = low + [q for q in WIDTH_UP if q[0] > low[-1][0] + 0.004]
+    g["_width"] = _Fast(WIDTH)
+    # Altura del borde de abajo por ángulo: del mentón al lóbulo y, por detrás de la oreja, hacia la nuca.
+    g["_edge"] = _Fast([q for q in turn if q[0] < 88.0] + EDGE_BACK)
+    _UNROLL.clear()
+    return before
 
 
 # Coordenadas de la textura. En el centro son (x, z); a partir de la sien la x avanza también con la profundidad, para que el
 # lado de la cara no se estire de perfil, y al final se comprime para que quepa todo hasta la oreja.
 SIDE_FROM, SIDE_TO, SIDE_GAIN = 0.060, 0.080, 0.55
 KNEE, LIMIT = 0.0790, 0.0899
+
+
+use()
 
 
 def _surface(phi, z):
@@ -148,9 +163,6 @@ def skin_point(phi, z):
     p = _surface(phi, z)
     n = Vector((p.x / 0.0098, (p.y - CENTER_Y) / 0.0110, 0.0))
     return p + n.normalized() * _relief(p) if n.length > 1e-6 else p
-
-
-_UNROLL = {}
 
 
 def _unrolled(z, step=1.0):

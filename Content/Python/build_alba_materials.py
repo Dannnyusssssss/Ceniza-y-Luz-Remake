@@ -3,7 +3,7 @@ build_materials.py). Colours are read from Data/Characters.csv (row Alba), the s
 
 Creates in /Game/Materials: M_FaceAtlas, M_CharPainted (masters) and the instances MI_Alba_Body, MI_Alba_Hair,
 MI_Alba_Face, MI_Alba_Blade, MI_Alba_Hilt and MI_Alba_Outline. Body and Hair use the painted textures T_<Name>_Body and
-T_<Name>_Hair when both exist (Alba); without them, the flat colours by region of M_CharBody (Ciro). Assigns the slots of SK_Alba (Body, Hair, Face), of SM_Blade
+T_<Name>_Hair when both exist (Alba and Ciro); without them, the flat colours by region of M_CharBody. Assigns the slots of SK_Alba (Body, Hair, Face), of SM_Blade
 (Blade, Hilt) and the contour (inverted hull) as the overlay material of SK_Alba.
 """
 import csv
@@ -346,6 +346,12 @@ def character_row(name):
     raise RuntimeError("%s no esta en %s" % (name, path))
 
 
+# Soft backlight and contour of each twin: crimson for Alba (the defaults of the masters) and blue for Ciro.
+TWIN_RIM = {"Alba": (0.60, 0.05, 0.17, 1.0), "Ciro": (0.06, 0.18, 0.52, 1.0)}
+TWIN_EDGE = {"Alba": {}, "Ciro": {"EdgeColor": (0.38, 1.05, 2.60, 1.0)}}  # crisp edge light: warm white by default, light blue for Ciro
+TWIN_OUTLINE = {"Alba": {}, "Ciro": {"OutHair": (0.012, 0.022, 0.07, 1.0), "OutCloth": (0.012, 0.016, 0.035, 1.0), "OutGold": (0.03, 0.03, 0.04, 1.0)}}
+
+
 def build_character(name):
     """Instances MI_<Name>_Body/Hair/Face/Blade/Hilt/Outline from the row of Data/Characters.csv, assigned to SK_<Name>."""
     row = character_row(name)
@@ -357,7 +363,7 @@ def build_character(name):
     pre = "MI_%s_" % name
     paint = {slot: folder + "T_%s_%s" % (name, slot) for slot in ("Body", "Hair")}
     if all(unreal.EditorAssetLibrary.does_asset_exist(p) for p in paint.values()):
-        rim = {"RimColor": (0.60, 0.05, 0.17, 1.0)}
+        rim = {"RimColor": TWIN_RIM[name], **TWIN_EDGE[name]}
         body = make_instance(pre + "Body", "M_CharPainted", {"Lift": 0.35, "ToneAmount": 0.85, "RimAmount": 0.35, "EdgeAmount": 0.40}, rim,
                              {"PaintTexture": unreal.load_asset(paint["Body"])})
         hair = make_instance(pre + "Hair", "M_CharPainted", {"Lift": 0.90, "ToneAmount": 0.65, "RimAmount": 0.60, "EdgeAmount": 0.55}, rim,
@@ -369,7 +375,7 @@ def build_character(name):
                          {"SkinColor": region_colors["Skin"]}, {"FaceTexture": tex})
     blade = make_instance(pre + "Blade", "M_Blade", vectors={"BladeColor": region_colors["Blade"]})
     hilt = make_instance(pre + "Hilt", "M_CharBody", {"Lift": 0.35}, region_colors)
-    outline = make_instance(pre + "Outline", "M_OutlineChar")
+    outline = make_instance(pre + "Outline", "M_OutlineChar", vectors=TWIN_OUTLINE[name])
     assign_skeletal(unreal.load_asset(folder + "SK_" + name), {"Body": body, "Hair": hair, "Face": face}, outline)
     return blade, hilt
 

@@ -52,6 +52,13 @@ NECK_PAD = 0.07
 FOREHEAD_Z = 1.5825
 
 
+def use(**values):
+    """Cambia las medidas de los rasgos (constantes de este archivo); devuelve las de antes."""
+    before = {k: globals()[k] for k in values}
+    globals().update(values)
+    return before
+
+
 # ---------------------------------------------------------------------------
 # Curvas del ojo que comparten la pintura y la malla
 # ---------------------------------------------------------------------------
@@ -460,9 +467,9 @@ def _lash_patch(cv, expr):
                 cv.paint(box, cv.skin)
 
 
-def _ear(cv):
+def _ear(cv, tones=("#8e3a50", "#e68a9a", "#bf5a74")):
     """Oreja vista de lado en su recorte: hélix, concha y trago con línea fina y sombra rosada."""
-    line, inner, deep = rgb("#8e3a50"), rgb("#e68a9a"), rgb("#bf5a74")
+    line, inner, deep = (rgb(q) for q in tones)
     for side in (1, -1):
         P = lambda q, side=side: ear_spot(side, q)
         S = lambda q, n=8, closed=False, side=side: ear_spot(side, spline(q, n, closed=closed))
@@ -576,7 +583,7 @@ def cell(expr, colors, facing, shadow=None, size=CELL, ss=SUPER):
     return cv.result(cv.skin)
 
 
-def draw_atlas(path, name, colors, facing, shadow=None, size=CELL):
+def draw_atlas(path, name, colors, facing, shadow=None, size=CELL, cell=cell):
     out = np.zeros((size, size * 4, 4), np.float32)
     done = {}
     for k, expr in enumerate(fp.EXPRESSIONS):

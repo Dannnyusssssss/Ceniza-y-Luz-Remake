@@ -18,6 +18,7 @@ against the CSV, notifies present.
 """
 import csv
 import os
+import fbx_reader
 import unreal
 
 ROOT = "/Game/Characters/Enemies"
@@ -52,6 +53,7 @@ def balance():
 
 def make_pipeline(kind, skeleton=None):
     """kind: 'skeletal', 'static' or 'anim' (same settings as the twins)."""
+    fbx_reader.use_reader_for(kind)
     p = unreal.new_object(unreal.InterchangeGenericAssetsPipeline)
     p.set_editor_property("asset_type_sub_folders", False)
     p.set_editor_property("scene_name_sub_folder", False)

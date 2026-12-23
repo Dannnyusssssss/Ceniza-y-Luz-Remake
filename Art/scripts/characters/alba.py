@@ -64,46 +64,51 @@ def build(ctx):
     hair_obj = alba_hair.build(push=guard.push, rest=guard.under, extras=alba_rose.hair_ornament)
     fringe = alba_hair.build.front
 
-    mats = _materials()
     bare = set(bare)
-    for obj in [body_obj, head_obj, hair_obj, *clothes]:
+    grip = grip_frame(p)
+    layout = sk.bone_layout(p, joints, grip)
+    path = lambda name: os.path.join(ctx["export_dir"], f"{name}.png")
+    face = alba_face.draw_atlas(path(FACE_TEXTURE), FACE_TEXTURE, palette, alba_head.facing_table(), alba_face.fringe_shadow(fringe))
+    body = alba_cloth_paint.paint_texture(path(BODY_TEXTURE), BODY_TEXTURE, palette[c.SKIN])
+    hair = alba_hair_paint.paint_texture(path(HAIR_TEXTURE), HAIR_TEXTURE)
+    slot = lambda obj, poly: 1 if obj is hair_obj else 2 if obj is head_obj or (obj is body_obj and poly.index in bare) else 0
+    return finish(MESH_NAME, [body_obj, head_obj, hair_obj, *clothes], slot, p, grip, layout, (body, hair, face), [path(FACE_TEXTURE), path(BODY_TEXTURE), path(HAIR_TEXTURE)])
+
+
+def finish(name, objects, slot, p, grip, layout, images, textures):
+    """Une las piezas en una malla con el esqueleto común, oclusión en el tono, pesos limpios y los tres materiales pintados.
+    `slot(objeto, cara)`: ranura (0 Body, 1 Hair, 2 Face); `images`: texturas en ese orden."""
+    mats = _materials()
+    for obj in objects:
         c.ensure_attributes(obj)
         obj.data.materials.clear()
         for m in mats:
             obj.data.materials.append(m)
         for poly in obj.data.polygons:
-            poly.material_index = 1 if obj is hair_obj else 2 if obj is head_obj or (obj is body_obj and poly.index in bare) else 0
-    mesh = c.join([body_obj, head_obj, hair_obj, *clothes], MESH_NAME)
+            poly.material_index = slot(obj, poly)
+    mesh = c.join(objects, name)
     shade = _occlusion(mesh)
     _soft_normals(mesh)
     c.transform_to_export(mesh)
-
-    grip = grip_frame(p)
-    layout = sk.bone_layout(p, joints, grip)
     armature = sk.create_armature(layout, grip[1])
-    for name in sk.BONE_NAMES:
-        if name not in sk.NON_DEFORM and mesh.vertex_groups.get(name) is None:
-            mesh.vertex_groups.new(name=name)
+    for bone in sk.BONE_NAMES:
+        if bone not in sk.NON_DEFORM and mesh.vertex_groups.get(bone) is None:
+            mesh.vertex_groups.new(name=bone)
     _limit_weights(mesh)
     sk.bind(mesh, armature)
     c.write_region_colors(mesh)
     _finish_colors(mesh, shade)
-
-    path = lambda name: os.path.join(ctx["export_dir"], f"{name}.png")
-    face = alba_face.draw_atlas(path(FACE_TEXTURE), FACE_TEXTURE, palette, alba_head.facing_table(), alba_face.fringe_shadow(fringe))
-    body = alba_cloth_paint.paint_texture(path(BODY_TEXTURE), BODY_TEXTURE, palette[c.SKIN])
-    hair = alba_hair_paint.paint_texture(path(HAIR_TEXTURE), HAIR_TEXTURE)
-    _painted_materials(mats, body, hair, face)
+    _painted_materials(mats, *images)
     return {
         "mesh": mesh,
         "armature": armature,
         "export_objects": [armature, mesh],
-        "textures": [path(FACE_TEXTURE), path(BODY_TEXTURE), path(HAIR_TEXTURE)],
+        "textures": textures,
         "layout": layout,
         "grip": grip,
         "params": p,
         "face_material": mats[2],
-        "face_image": face,
+        "face_image": images[2],
     }
 
 

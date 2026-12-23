@@ -23,6 +23,16 @@ CHARTS = {
     "gold": (0.05, 0.12, 1.60), "gem": (0.05, 0.05, 1.80), "rose_v": (0.09, 0.10, 1.50), "rose_r": (0.09, 0.10, 1.20), "leaf": (0.09, 0.14, 1.20), "ribbon": (0.05, 0.30, 1.20), "leather": (0.08, 0.08, 1.0),
 }
 ATLAS = Atlas(SIZE, CHARTS)
+
+
+def use(charts, atlas):
+    """Cambia el reparto con el que trabajan `Chart` y las herramientas de costura; devuelve el de antes. Cada gemelo tiene el suyo."""
+    global CHARTS, ATLAS
+    before = (CHARTS, ATLAS)
+    CHARTS, ATLAS = charts, atlas
+    return before
+
+
 CORSET_SEAMS = (0.075, 0.20, 0.33, 0.47, 0.62, 0.79)          # costuras del corsé (0 delante, 1 espalda)
 RNG = 7
 

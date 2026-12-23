@@ -27,7 +27,11 @@ from alba_head import choker_z, curve, neck_point
 from alba_rose import SMALL, leaf, rose
 
 FRONT = math.radians(270)
-uv = cp.ATLAS.uv
+
+
+def uv(name, a, b, limit=True):
+    """UV en el reparto en uso (`alba_cloth_paint.use`)."""
+    return cp.ATLAS.uv(name, a, b, limit)
 
 
 # ---------------------------------------------------------------------------
@@ -43,7 +47,7 @@ def grid_normals(P, closed=False):
     return n / np.maximum(ln, 1e-12)
 
 
-def sheet(b, P, wf, uvf, region, tone=None, closed=False, out=None, back=None, edge=None):
+def sheet(b, P, wf, uvf, region, tone=None, closed=False, out=None, back=None, edge=None, rim="gold"):
     """Tela sobre una rejilla de puntos. `uvf(i, j)`: UV del vértice (j puede llegar a `columnas` si es cerrada);
     `out`: dirección de fuera (función del punto); `back` = (grosor, uvf, región, tono) añade el revés y el canto."""
     P = np.asarray(P, float)
@@ -82,7 +86,7 @@ def sheet(b, P, wf, uvf, region, tone=None, closed=False, out=None, back=None, e
             loops = [[(0, j) for j in range(cols)], [(rows - 1, j) for j in range(cols)]]
         else:
             loops = [[(0, j) for j in range(cols)] + [(i, cols - 1) for i in range(1, rows)] + [(rows - 1, j) for j in range(cols - 2, -1, -1)] + [(i, 0) for i in range(rows - 2, 0, -1)]]
-        g = uv("gold", 0.3, 0.5)
+        g = uv(rim, 0.3, 0.5)
         for n_l, loop in enumerate(loops):
             for (i0, j0), (i1, j1) in zip(loop, loop[1:] + loop[:1]):
                 vs = [front[i0][j0], front[i1][j1], rear[i1][j1], rear[i0][j0]]
