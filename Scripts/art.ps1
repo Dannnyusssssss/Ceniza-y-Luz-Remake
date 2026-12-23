@@ -7,14 +7,15 @@
 #                                         Anims (the shared A_* clips) needs alba.blend and ciro.blend
 #                                         Each enemy exports SK_<Name>.fbx and its clips A_<Name>_<Clip>.fbx;
 #                                         Projectile exports SM_TiradorProjectile.fbx. Enemy previews: previews\hito3\B\
+#   ./Scripts/art.ps1 -Only Oren          Hito 4 D: Oren | Villager | LumbreProps (previews\hito4\D\)
 #   ./Scripts/art.ps1 -PreviewsOnly       only renders the previews from the existing .blend files
 #   ./Scripts/art.ps1 -NoPreviews         builds and exports without rendering previews
 #   ./Scripts/art.ps1 -OutRoot <dir>      writes .blend/FBX/textures under <dir>\Art\... instead of the repo (trials)
 # Models listed in $HandEdited were retouched by hand: their .blend is exported as is, never regenerated.
 # Fails with a non-zero exit code if Blender fails or a model breaks its budget or checks.
 param(
-	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile')]
-	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile'),
+	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps')]
+	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps'),
 	[switch]$PreviewsOnly,
 	[switch]$NoPreviews,
 	[string]$PreviewDir = '',
@@ -30,6 +31,7 @@ $entry = Join-Path $RepoRoot 'Art\scripts\build.py'
 if (-not (Test-Path $entry -PathType Leaf)) { Fail "No existe $entry." }
 $logDir = Get-OutputDir 'Logs'
 $enemyModels = @('Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile')
+$lumbreModels = @('Oren', 'Villager', 'LumbreProps')  # Hito 4 D
 $customPreviewDir = -not [string]::IsNullOrWhiteSpace($PreviewDir)
 if ($customPreviewDir) { New-Item -ItemType Directory -Force -Path $PreviewDir | Out-Null }
 
@@ -38,7 +40,7 @@ foreach ($model in $Only)
 {
 	if (-not $customPreviewDir)
 	{
-		$PreviewDir = if ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } else { Get-OutputDir 'previews\hito2\B' }
+		$PreviewDir = if ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } elseif ($lumbreModels -contains $model) { Get-OutputDir 'previews\hito4\D' } else { Get-OutputDir 'previews\hito2\B' }
 	}
 	$mode = if ($PreviewsOnly) { 'previews' } elseif ($HandEdited -contains $model) { 'export' } else { 'generate' }
 	$log = Join-Path $logDir "art_$($model.ToLower()).log"
@@ -77,6 +79,7 @@ foreach ($model in $Only)
 			foreach ($t in @($r.textures)) { Write-Host "  textura $($t.file): $($t.size -join ' x ')" }
 		}
 		if ($props -contains 'same_skeleton_as_alba') { Write-Host "  mismo esqueleto que Alba (lista y orden): $($r.same_skeleton_as_alba)" }
+		if ($props -contains 'same_skeleton_as_twins') { Write-Host "  mismo esqueleto que los gemelos (lista, orden y pose): $($r.same_skeleton_as_twins), diferencia $($r.rest_pose_max_diff_cm) cm" }
 	}
 	if ($enemyModels -contains $model -and $props -contains 'clips')
 	{
@@ -91,6 +94,15 @@ foreach ($model in $Only)
 			if ($vp -contains 'fbx_frames') { $line += "; FBX $($v.fbx_frames) fotogramas" }
 			if ($vp -contains 'mesh_lowest_cm') { $line += "; punto mas bajo $($v.mesh_lowest_cm) cm" }
 			Write-Host $line
+		}
+	}
+	if ($model -eq 'LumbreProps' -and $props -contains 'props')  # Hito 4 D
+	{
+		foreach ($q in $r.props.PSObject.Properties)
+		{
+			$v = $q.Value
+			Write-Host ("  {0}: triangulos {1}  materiales {2} ({3})  tamano {4} cm" -f $q.Name, $v.triangles, @($v.materials).Count,
+				(@($v.materials) -join ', '), ($v.size_cm -join ' x '))
 		}
 	}
 	if ($model -eq 'Anims' -and $props -contains 'clips')

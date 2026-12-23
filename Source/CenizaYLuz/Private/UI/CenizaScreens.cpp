@@ -48,6 +48,23 @@ namespace
 		return SNew(SCenizaButton).Label(Label).OnPressed(FSimpleDelegate::CreateLambda([OnPressed]() { OnPressed(); }));
 	}
 
+	/** The last button of a screen whose other column can be longer: reaching it scrolls to the foot. */
+	TSharedRef<SCenizaButton> MakeLastButton(
+		const FText& Label, TFunction<void()> OnPressed, const TSharedRef<TWeakPtr<SCenizaScreen>>& Owner)
+	{
+		return SNew(SCenizaButton)
+			.Label(Label)
+			.OnPressed(FSimpleDelegate::CreateLambda([OnPressed]() { OnPressed(); }))
+			.OnFocused(FSimpleDelegate::CreateLambda(
+				[Owner]()
+				{
+					if (const TSharedPtr<SCenizaScreen> Screen = Owner->Pin())
+					{
+						Screen->ScrollToFoot();
+					}
+				}));
+	}
+
 	void Call(const TFunction<void()>& Action)
 	{
 		if (Action)
@@ -70,6 +87,7 @@ namespace
 			{TEXT("Controls.Camera.Action"), TEXT("Controls.Camera.Key")},
 			{TEXT("Controls.Attack.Action"), TEXT("Controls.Attack.Key")},
 			{TEXT("Controls.Dodge.Action"), TEXT("Controls.Dodge.Key")},
+			{TEXT("Controls.LockOn.Action"), TEXT("Controls.LockOn.Key")},
 			{TEXT("Controls.Pulse.Action"), TEXT("Controls.Pulse.Key")},
 			{TEXT("Controls.Dash.Action"), TEXT("Controls.Dash.Key")},
 			{TEXT("Controls.Interact.Action"), TEXT("Controls.Interact.Key")},
@@ -138,14 +156,34 @@ namespace CenizaScreens
 		return Screen;
 	}
 
-	TSharedRef<SCenizaScreen> MakeStart(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions, bool bShowCorruptNotice)
+	TSharedRef<SCenizaScreen> MakeStart(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions, const FCenizaStartView& View)
 	{
-		TSharedRef<SCenizaButton> Start = MakeButton(Context.T("Menu.Start"), Actions.StartPressed);
+		TSharedRef<SCenizaButton> Start =
+			MakeButton(Context.T(View.bHasGame ? TEXT("Menu.NewGame") : TEXT("Menu.Start")), Actions.StartPressed);
+		TSharedPtr<SCenizaButton> Continue;
+		const TSharedRef<TWeakPtr<SCenizaScreen>> Owner = MakeShared<TWeakPtr<SCenizaScreen>>();
 		TSharedRef<SVerticalBox> Banner = SNew(SVerticalBox);
-		if (bShowCorruptNotice)
+		const auto AddBanner = [&Banner](const FText& Text)
+		{ Banner->AddSlot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[MakeNoticeBanner(Text)]; };
+		if (View.bCorruptSettings)
 		{
-			Banner->AddSlot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[MakeNoticeBanner(Context.T("Settings.Corrupt"))];
+			AddBanner(Context.T("Settings.Corrupt"));
 		}
+		if (!View.SaveWarning.IsNone() && Context.Texts)
+		{
+			AddBanner(Context.Texts->Get(View.SaveWarning));
+		}
+		if (View.bDataCleared)
+		{
+			AddBanner(Context.T("Settings.Cleared"));
+		}
+		TSharedRef<SVerticalBox> Play = SNew(SVerticalBox);
+		if (View.bHasGame)
+		{
+			Continue = MakeButton(Context.T("Menu.Continue"), Actions.ContinuePressed);
+			Play->AddSlot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[Continue.ToSharedRef()];
+		}
+		Play->AddSlot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[Start];
 
 		TSharedRef<SCenizaScreen> Screen =
 			SNew(SCenizaScreen)
@@ -161,18 +199,18 @@ namespace CenizaScreens
 									.AutoWidth()
 									.VAlign(VAlign_Top)
 									.Padding(0.0f, 0.0f, 48.0f, 0.0f)[SNew(SBox).WidthOverride(MenuButtonWidth)
-											[SNew(SVerticalBox) +
-												SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[Start] +
-												SVerticalBox::Slot().AutoHeight().Padding(
-													0.0f, 0.0f, 0.0f, 6.0f)[MakeButton(Context.T("Menu.Arena"), Actions.ArenaPressed)] +
+											[SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Play] +
+												SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
+													6.0f)[MakeButton(Context.T("Menu.Arena"), Actions.ArenaPressed)] +
 												SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[MakeText(
 													Context.T("Menu.Arena.Hint"), CenizaUi::SmallSize, false, CenizaUi::TextDimColor)] +
 												SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
 													ScreensGap)[MakeButton(Context.T("Menu.Settings"), Actions.OpenSettings)] +
 												SVerticalBox::Slot()
-													.AutoHeight()[MakeButton(Context.T("Menu.Quit"), Actions.QuitRequested)]]] +
+													.AutoHeight()[MakeLastButton(Context.T("Menu.Quit"), Actions.QuitRequested, Owner)]]] +
 								SHorizontalBox::Slot().AutoWidth()[MakeControlsPanel(Context, Context.T("Menu.ControlsTitle"))]]];
-		Screen->SetDefaultFocus(Start);
+		*Owner = Screen;
+		Screen->SetDefaultFocus(Continue.IsValid() ? Continue : TSharedPtr<SCenizaButton>(Start));
 		return Screen;
 	}
 
@@ -247,6 +285,7 @@ namespace CenizaScreens
 	TSharedRef<SCenizaScreen> MakePause(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions, bool bByFocusLoss)
 	{
 		TSharedRef<SCenizaButton> Resume = MakeButton(Context.T("Pause.Resume"), Actions.Resume);
+		const TSharedRef<TWeakPtr<SCenizaScreen>> Owner = MakeShared<TWeakPtr<SCenizaScreen>>();
 		TSharedRef<SCenizaScreen> Screen =
 			SNew(SCenizaScreen)
 				.MaxWidth(1600.0f)
@@ -270,9 +309,10 @@ namespace CenizaScreens
 														 SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[Resume] +
 														 SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
 															 ScreensGap)[MakeButton(Context.T("Pause.Settings"), Actions.OpenSettings)] +
-														 SVerticalBox::Slot().AutoHeight()[MakeButton(
-															 Context.T("Pause.ToStart"), Actions.ToStartRequested)]]] +
+														 SVerticalBox::Slot().AutoHeight()[MakeLastButton(
+															 Context.T("Pause.ToStart"), Actions.ToStartRequested, Owner)]]] +
 								SHorizontalBox::Slot().AutoWidth()[MakeControlsPanel(Context, Context.T("Pause.Controls"))]]];
+		*Owner = Screen;
 		Screen->SetDefaultFocus(Resume);
 		return Screen;
 	}

@@ -47,13 +47,22 @@ public:
 	/** The player resumes by an explicit action (a menu button). */
 	void ResumeGame();
 
-	/** The player chose a character: the game starts with it (the character appears in the level). */
-	void StartSession(FName CharacterId);
+	/** A new game with this twin: it is saved and the level of the first zone opens. */
+	void StartNewAdventure(FName CharacterId);
+
+	/** The saved game goes on in its zone. False if there is none that can be used. */
+	bool ContinueAdventure();
+
+	/** A screen of the adventure (conversation, shop, inventory) opened or closed: the game waits while one is up. */
+	void OnPanelChanged();
+
+	/** The pause key while one of those screens is up: the pause menu comes over it. */
+	void PauseFromPanel();
 
 	/** The player chose the practice arena and a character: the arena level opens and the game starts in it at once. */
 	void StartArenaSession(FName CharacterId);
 
-	/** The death screen's "Retry": full health, the current wave starts over. */
+	/** The death screen's "Retry": full health; in a zone, back to the beacon; in the arena, the wave starts over. */
 	void RetryAfterDeath();
 
 	/** True while the game runs behind no menu (the HUD shows only then). */
@@ -78,6 +87,9 @@ public:
 
 private:
 	void OnPauseKey();
+	void OnInteractKey();
+	void OnInventoryKey();
+	void OpenZone(FName Zone);
 	void OnApplicationActivationChanged(bool bIsActive);
 	void ApplyPauseState();
 	void ShowDeathScreen();

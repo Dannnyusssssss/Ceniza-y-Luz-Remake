@@ -20,9 +20,8 @@ namespace
 	/** The clips are 30 fps: a frame of margin when a length or a time is compared with the data. */
 	constexpr double CharacterClipFrame = 1.0 / 30.0;
 	constexpr int32 CharacterBoneCount = 79;
-	constexpr int32 CharacterMaxTriangles = 60000;
-	/** Alba is modelled lock by lock and petal by petal (docs/ART.md); the engine's LODs take care of the distance. */
-	constexpr int32 AlbaMaxTriangles = 280000;
+	/** The twins are modelled lock by lock and strap by strap (docs/ART.md); the engine's LODs take care of the distance. */
+	constexpr int32 CharacterMaxTriangles = 280000;
 	constexpr int32 CharacterMaxMaterials = 6;
 	constexpr int32 DummyMaxTriangles = 5000;
 	const TCHAR* const CharacterIds[] = {TEXT("Alba"), TEXT("Ciro")};
@@ -42,11 +41,6 @@ namespace
 		TArray<FGuid> Ids;
 		Material->GetAllScalarParameterInfo(Infos, Ids);
 		return Infos.ContainsByPredicate([Name](const FMaterialParameterInfo& Info) { return Info.Name == FName(Name); });
-	}
-
-	int32 CharacterTriangleBudget(const TCHAR* Id)
-	{
-		return FName(Id) == FName(TEXT("Alba")) ? AlbaMaxTriangles : CharacterMaxTriangles;
 	}
 
 	UAnimSequence* CharacterLoadClip(Ceniza::EAnimClip Clip)
@@ -146,7 +140,7 @@ bool FCenizaCharacterBudgetTest::RunTest(const FString& Parameters)
 		{
 			const int32 Triangles = Render->LODRenderData[0].GetTotalFaces();
 			AddInfo(FString::Printf(TEXT("%s: LOD0 has %d triangles, %d LODs"), Id, Triangles, Render->LODRenderData.Num()));
-			const int32 Budget = CharacterTriangleBudget(Id);
+			const int32 Budget = CharacterMaxTriangles;
 			TestTrue(*FString::Printf(TEXT("%s: LOD0 has at most %d triangles"), Id, Budget), Triangles <= Budget);
 		}
 		TestTrue(*FString::Printf(TEXT("%s has at most %d materials"), Id, CharacterMaxMaterials),

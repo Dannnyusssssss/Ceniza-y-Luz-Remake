@@ -32,6 +32,11 @@ namespace
 	/** How long a notice stays, in seconds. They are read, not hurried: no timer anywhere asks the player for anything. */
 	constexpr double WaveNoticeSeconds = 3.5;
 	constexpr double ArenaNoticeSeconds = 6.0;
+	constexpr double ZoneNoticeSeconds = 6.0;
+	/** Width at which a long notice wraps, in design pixels. */
+	constexpr float NoticeWrapWidth = 820.0f;
+	/** In a zone the lock hint shows with an enemy this close, in cm. */
+	constexpr double LockHintRange = 1500.0;
 	/** Two notices at most on screen at once. */
 	constexpr int32 NoticeLines = 2;
 	/** Panel colour: dark and mostly solid, so the text keeps its contrast over any scene. */
@@ -77,10 +82,94 @@ bool FCenizaHud::IsShown() const
 	return GetHero() && Controller.IsGameplayActive();
 }
 
+UCenizaZoneSubsystem* FCenizaHud::GetZone() const
+{
+	UWorld* World = Controller.GetWorld();
+	return World ? World->GetSubsystem<UCenizaZoneSubsystem>() : nullptr;
+}
+
 bool FCenizaHud::IsArenaOn() const
 {
 	const UCenizaArenaSubsystem* Arena = GetArena();
 	return Arena && Arena->IsRunning();
+}
+
+bool FCenizaHud::IsWaveOn() const
+{
+	const UCenizaArenaSubsystem* Arena = GetArena();
+	return Arena && Arena->IsWaveMode();
+}
+
+bool FCenizaHud::IsZoneOn() const
+{
+	const UCenizaZoneSubsystem* Zone = GetZone();
+	return Zone && Zone->IsReady();
+}
+
+FText FCenizaHud::GetSparksText() const
+{
+	const UCenizaZoneSubsystem* Zone = GetZone();
+	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
+	if (!Zone || !Texts)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::Format(FText::FromString(TEXT("{0}: {1}")), Texts->Get(TEXT("Hud.Sparks")), FText::AsNumber(Zone->GetSparks()));
+}
+
+EVisibility FCenizaHud::GetPromptVisibility() const
+{
+	const UCenizaZoneSubsystem* Zone = GetZone();
+	return Zone && !Zone->GetPrompt().Key.IsNone() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+}
+
+FText FCenizaHud::GetPromptText()
+{
+	const UCenizaZoneSubsystem* Zone = GetZone();
+	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
+	const UGameInstance* Instance = Controller.GetGameInstance();
+	const UCenizaSettingsSubsystem* Settings = Instance ? Instance->GetSubsystem<UCenizaSettingsSubsystem>() : nullptr;
+	if (!Zone || !Texts || !Settings)
+	{
+		return FText::GetEmpty();
+	}
+	const FCenizaZonePrompt& Prompt = Zone->GetPrompt();
+	const bool bGamepad = Texts->IsUsingGamepad();
+	const int32 Slot = bGamepad ? KeyboardSlotCount : 0;
+	const FString& Bound = Settings->GetSettings().Bindings.Get(EGameAction::Interact).Slots[Slot];
+	if (!(Prompt == ShownPrompt) || bGamepad != bShownGamepad || Bound != ShownPromptKeys || PromptText.IsEmpty())
+	{
+		ShownPrompt = Prompt;
+		bShownGamepad = bGamepad;
+		ShownPromptKeys = Bound;
+		FText Action = Prompt.Key.IsNone() ? FText::GetEmpty() : Texts->Get(Prompt.Key);
+		if (!Prompt.ArgKey.IsNone())
+		{
+			Action = FText::Format(Action, Texts->Get(Prompt.ArgKey));
+		}
+		PromptText = FText::Format(Texts->Get(TEXT("Prompt.Press")), Texts->GetWithKeys(TEXT("Prompt.Key")), Action);
+	}
+	return PromptText;
+}
+
+void FCenizaHud::TakeZoneMessages()
+{
+	UCenizaZoneSubsystem* Zone = GetZone();
+	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
+	FZoneMessage Message;
+	while (Zone && Texts && Zone->PopMessage(Message))
+	{
+		FText Text = Texts->GetWithKeys(Message.Key);
+		if (Message.Numbers.Num() == 1)
+		{
+			Text = FText::Format(Text, FText::AsNumber(Message.Numbers[0]));
+		}
+		else if (Message.Numbers.Num() > 1)
+		{
+			Text = FText::Format(Text, FText::AsNumber(Message.Numbers[0]), FText::AsNumber(Message.Numbers[1]));
+		}
+		AddNotice(Text, ZoneNoticeSeconds);
+	}
 }
 
 float FCenizaHud::GetScale() const
@@ -148,12 +237,14 @@ bool FCenizaHud::Install()
 																				.Font(CenizaUi::Font(CenizaUi::HeadingSize, true))
 																				.ColorAndOpacity(CenizaUi::AccentColor)
 																				.Justification(ETextJustify::Center)
-																				.AutoWrapText(true),
+																				.WrapTextAt(NoticeWrapWidth),
 				28.0f, 14.0f)]];
 	}
 
 	const auto ShownWhenPlaying = [this]() { return IsShown() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
 	const auto ShownInArena = [this]() { return IsShown() && IsArenaOn() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
+	const auto ShownInWaves = [this]() { return IsShown() && IsWaveOn() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
+	const auto ShownInZone = [this]() { return IsShown() && IsZoneOn() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
 
 	SAssignNew(Root, SDPIScaler)
 		.DPIScale_Lambda(
@@ -171,8 +262,12 @@ bool FCenizaHud::Install()
 			   SOverlay::Slot()
 				   .HAlign(HAlign_Right)
 				   .VAlign(VAlign_Top)
-				   .Padding(32.0f, 24.0f)[SNew(SBox).Visibility_Lambda(ShownInArena)[Panel(
-					   Label(TAttribute<FText>::CreateLambda([this]() { return GetWaveText(); }), CenizaUi::BodySize, true))]] +
+				   .Padding(32.0f,
+					   24.0f)[SNew(SVerticalBox) +
+							  SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda(ShownInWaves)[Panel(
+								  Label(TAttribute<FText>::CreateLambda([this]() { return GetWaveText(); }), CenizaUi::BodySize, true))]] +
+							  SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda(ShownInZone)[Panel(Label(
+								  TAttribute<FText>::CreateLambda([this]() { return GetSparksText(); }), CenizaUi::BodySize, true))]]] +
 			   SOverlay::Slot()
 				   .HAlign(HAlign_Center)
 				   .VAlign(VAlign_Top)
@@ -180,19 +275,28 @@ bool FCenizaHud::Install()
 			   SOverlay::Slot()
 				   .HAlign(HAlign_Center)
 				   .VAlign(VAlign_Bottom)
-				   .Padding(0.0f, 0.0f, 0.0f, 40.0f)[SNew(SBox).Visibility_Lambda(ShownInArena)
-						   [SNew(SVerticalBox) +
-							   SVerticalBox::Slot()
-								   .AutoHeight()
-								   .Padding(0.0f, 4.0f)
-								   .HAlign(HAlign_Center)[SNew(SBox).Visibility_Lambda(
-									   [this]() { return GetLockNameVisibility(); })[Panel(Label(
-									   TAttribute<FText>::CreateLambda([this]() { return GetLockName(); }), CenizaUi::BodySize, true))]] +
-							   SVerticalBox::Slot()
-								   .AutoHeight()
-								   .Padding(0.0f, 4.0f)
-								   .HAlign(
-									   HAlign_Center)[Panel(Label(TAttribute<FText>::CreateLambda([this]() { return GetLockHint(); })))]]]];
+				   .Padding(0.0f, 0.0f, 0.0f, 40.0f)
+					   [SNew(SVerticalBox) +
+						   SVerticalBox::Slot()
+							   .AutoHeight()
+							   .Padding(0.0f, 4.0f)
+							   .HAlign(HAlign_Center)[SNew(SBox).Visibility_Lambda(
+								   ShownInZone)[SNew(SBox).Visibility_Lambda([this]() { return GetPromptVisibility(); })[Panel(Label(
+								   TAttribute<FText>::CreateLambda([this]() { return GetPromptText(); }), CenizaUi::BodySize, true))]]] +
+						   SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda(ShownInArena)
+								   [SNew(SVerticalBox) +
+									   SVerticalBox::Slot()
+										   .AutoHeight()
+										   .Padding(0.0f, 4.0f)
+										   .HAlign(HAlign_Center)[SNew(SBox).Visibility_Lambda([this]() { return GetLockNameVisibility(); })
+												   [Panel(Label(TAttribute<FText>::CreateLambda([this]() { return GetLockName(); }),
+													   CenizaUi::BodySize, true))]] +
+									   SVerticalBox::Slot()
+										   .AutoHeight()
+										   .Padding(0.0f, 4.0f)
+										   .HAlign(HAlign_Center)[SNew(SBox).Visibility_Lambda([this]()
+											   { return IsLockHintOn() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+												   [Panel(Label(TAttribute<FText>::CreateLambda([this]() { return GetLockHint(); })))]]]]]];
 	Root->SetVisibility(EVisibility::SelfHitTestInvisible);
 	GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(), HudZOrder);
 	bInstalled = true;
@@ -294,8 +398,28 @@ EVisibility FCenizaHud::GetNoticeVisibility(int32 Index)
 {
 	// The arena may have started after the HUD was put up: bind then (the check is cheap).
 	BindArena();
+	TakeZoneMessages();
 	return Notices.IsValidIndex(Index) && FPlatformTime::Seconds() < Notices[Index].Expires ? EVisibility::SelfHitTestInvisible
 																							: EVisibility::Collapsed;
+}
+
+bool FCenizaHud::IsLockHintOn() const
+{
+	const ACenizaPlayerCharacter* Hero = GetHero();
+	const UCenizaArenaSubsystem* Arena = GetArena();
+	if (!Hero || !Arena)
+	{
+		return false;
+	}
+	if (Arena->IsWaveMode())
+	{
+		return true;
+	}
+	const FVector From = Hero->GetActorLocation();
+	bool bNear = false;
+	Arena->ForEachActiveEnemy([&bNear, &From](ACenizaEnemy& Enemy)
+		{ bNear |= FVector::DistSquared2D(Enemy.GetActorLocation(), From) < FMath::Square(LockHintRange); });
+	return bNear;
 }
 
 FText FCenizaHud::GetLockHint() const

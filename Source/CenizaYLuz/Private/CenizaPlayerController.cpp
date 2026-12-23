@@ -1,6 +1,7 @@
 #include "CenizaPlayerController.h"
 
 #include "Camera/CameraActor.h"
+#include "CenizaAdventureSubsystem.h"
 #include "CenizaArenaSubsystem.h"
 #include "CenizaCharacterAssets.h"
 #include "CenizaDisplaySettings.h"
@@ -12,6 +13,7 @@
 #include "UI/CenizaScreenHost.h"
 #include "CenizaSessionSubsystem.h"
 #include "CenizaSettingsSubsystem.h"
+#include "CenizaZoneSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -29,6 +31,8 @@
 #include "Containers/Ticker.h"
 #include "HAL/PlatformTime.h"
 #include "InputKeyEventArgs.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #endif
 
 DEFINE_LOG_CATEGORY_STATIC(LogCenizaPause, Log, All);
@@ -59,7 +63,12 @@ void ACenizaPlayerController::BeginPlay()
 	}
 
 	// Only the real game pauses when the window loses the focus (not the editor's play-in-editor session).
-	if (IsRunningGame() && FSlateApplication::IsInitialized())
+	bool bPauseOnFocusLoss = IsRunningGame();
+#if !UE_BUILD_SHIPPING
+	// Development: an unattended walkthrough keeps running behind other windows.
+	bPauseOnFocusLoss &= !FParse::Param(FCommandLine::Get(), TEXT("NoFocusPause"));
+#endif
+	if (bPauseOnFocusLoss && FSlateApplication::IsInitialized())
 	{
 		ActivationHandle = FSlateApplication::Get().OnApplicationActivationStateChanged().AddUObject(
 			this, &ACenizaPlayerController::OnApplicationActivationChanged);
@@ -91,7 +100,8 @@ void ACenizaPlayerController::BeginPlay()
 			}
 			else
 			{
-				Screens->Begin((Session && Session->WasCharacterForced()) || Entry == ECenizaEntry::Arena);
+				Screens->Begin(
+					(Session && Session->WasCharacterForced()) || Entry == ECenizaEntry::Arena || Entry == ECenizaEntry::Adventure);
 			}
 			Hud = MakeShared<FCenizaHud>(*this);
 			if (!Hud->Install())
@@ -166,6 +176,14 @@ void ACenizaPlayerController::SetupInputComponent()
 		{
 			Input->BindAction(Pause, ETriggerEvent::Started, this, &ACenizaPlayerController::OnPauseKey);
 		}
+		if (const UInputAction* Interact = Actions->GetButtonAction(EGameAction::Interact))
+		{
+			Input->BindAction(Interact, ETriggerEvent::Started, this, &ACenizaPlayerController::OnInteractKey);
+		}
+		if (const UInputAction* Inventory = Actions->GetButtonAction(EGameAction::Inventory))
+		{
+			Input->BindAction(Inventory, ETriggerEvent::Started, this, &ACenizaPlayerController::OnInventoryKey);
+		}
 	}
 #if !UE_BUILD_SHIPPING
 	// Development: F3 shows or hides the debug panel (it is not a game action and does not exist in Shipping builds).
@@ -230,7 +248,8 @@ void ACenizaPlayerController::ApplyPauseState()
 			Hero->ClearHeldInput();
 		}
 	}
-	SetPause(bPaused);
+	// A screen of the adventure under the pause menu keeps the game waiting after it.
+	SetPause(bPaused || (Screens.IsValid() && Screens->IsPanelOpen()));
 	if (Screens.IsValid())
 	{
 		if (bPaused)
@@ -248,17 +267,81 @@ void ACenizaPlayerController::ApplyPauseState()
 	}
 }
 
-void ACenizaPlayerController::StartSession(FName CharacterId)
+void ACenizaPlayerController::OnInteractKey()
+{
+	UCenizaZoneSubsystem* Zone = GetWorld()->GetSubsystem<UCenizaZoneSubsystem>();
+	if (!IsGameplayActive() || !Zone)
+	{
+		return;
+	}
+	FCenizaZonePanelRequest Request;
+	if (Zone->Interact(Request) && Screens.IsValid())
+	{
+		Screens->OpenPanel(Request);
+	}
+}
+
+void ACenizaPlayerController::OnInventoryKey()
+{
+	const ACenizaPlayerCharacter* Hero = Cast<ACenizaPlayerCharacter>(GetPawn());
+	if (Screens.IsValid() && IsGameplayActive() && Hero && !Hero->IsDefeated())
+	{
+		Screens->OpenInventory();
+	}
+}
+
+void ACenizaPlayerController::OnPanelChanged()
+{
+	const bool bOpen = Screens.IsValid() && Screens->IsPanelOpen();
+	if (bOpen)
+	{
+		if (ACenizaPlayerCharacter* Hero = Cast<ACenizaPlayerCharacter>(GetPawn()))
+		{
+			Hero->ClearHeldInput();
+		}
+		// A key held as the screen opens would never be released for the game.
+		FlushPressedKeys();
+	}
+	SetPause(PauseState.IsPaused() || bOpen);
+}
+
+void ACenizaPlayerController::PauseFromPanel()
+{
+	PauseState.Toggle();
+	ApplyPauseState();
+}
+
+void ACenizaPlayerController::OpenZone(FName Zone)
 {
 	UGameInstance* Instance = GetGameInstance();
 	if (UCenizaSessionSubsystem* Session = Instance ? Instance->GetSubsystem<UCenizaSessionSubsystem>() : nullptr)
 	{
-		Session->SetCharacterId(CharacterId);
+		Session->SetEntry(ECenizaEntry::Adventure);
 	}
-	if (ACenizaGameMode* Mode = GetWorld()->GetAuthGameMode<ACenizaGameMode>())
+	UGameplayStatics::OpenLevel(this, FName(*UCenizaAdventureSubsystem::MapPathForZone(Zone)));
+}
+
+void ACenizaPlayerController::StartNewAdventure(FName CharacterId)
+{
+	UGameInstance* Instance = GetGameInstance();
+	UCenizaSessionSubsystem* Session = Instance ? Instance->GetSubsystem<UCenizaSessionSubsystem>() : nullptr;
+	UCenizaAdventureSubsystem* Adventure = Instance ? Instance->GetSubsystem<UCenizaAdventureSubsystem>() : nullptr;
+	if (Session && Adventure && Session->SetCharacterId(CharacterId) && Adventure->StartNewGame(Session->GetCharacterId()))
 	{
-		Mode->BeginSession(this);
+		OpenZone(Adventure->GetProgress().Place.Zone);
 	}
+}
+
+bool ACenizaPlayerController::ContinueAdventure()
+{
+	UGameInstance* Instance = GetGameInstance();
+	UCenizaAdventureSubsystem* Adventure = Instance ? Instance->GetSubsystem<UCenizaAdventureSubsystem>() : nullptr;
+	if (!Adventure || !Adventure->ContinueGame())
+	{
+		return false;
+	}
+	OpenZone(Adventure->GetProgress().Place.Zone);
+	return true;
 }
 
 void ACenizaPlayerController::WatchHero(APawn* InPawn)
@@ -288,6 +371,13 @@ void ACenizaPlayerController::RetryAfterDeath()
 	{
 		Screens->HideDeath();
 	}
+	UCenizaZoneSubsystem* Zone = GetWorld()->GetSubsystem<UCenizaZoneSubsystem>();
+	if (Zone && Zone->IsInZone())
+	{
+		// The zone puts the character back at its beacon (the level may change).
+		Zone->RespawnHero();
+		return;
+	}
 	if (ACenizaPlayerCharacter* Hero = Cast<ACenizaPlayerCharacter>(GetPawn()))
 	{
 		Hero->Revive();
@@ -314,28 +404,15 @@ void ACenizaPlayerController::ReturnToStart()
 {
 	PauseState.Resume();
 	SetPause(false);
-	bool bLeftArena = false;
-	if (ACenizaGameMode* Mode = GetWorld()->GetAuthGameMode<ACenizaGameMode>())
+	// Leaving a game opens the start level clean, at the start screen. What was not saved at a beacon or on arriving at a
+	// zone is left behind.
+	UGameInstance* Instance = GetGameInstance();
+	if (UCenizaSessionSubsystem* Session = Instance ? Instance->GetSubsystem<UCenizaSessionSubsystem>() : nullptr)
 	{
-		bLeftArena = Mode->IsArenaMap();
-		Mode->EndSession(this);
+		Session->SetEntry(ECenizaEntry::StartScreen);
 	}
-	if (bLeftArena)
-	{
-		// The arena is its own level: leaving it opens the adventure's level at the start screen.
-		UGameInstance* Instance = GetGameInstance();
-		if (UCenizaSessionSubsystem* Session = Instance ? Instance->GetSubsystem<UCenizaSessionSubsystem>() : nullptr)
-		{
-			Session->SetEntry(ECenizaEntry::StartScreen);
-		}
-		UE_LOG(LogCenizaPause, Log, TEXT("Leaving the arena for the start screen."));
-		UGameplayStatics::OpenLevel(this, FName(*UGameMapsSettings::GetGameDefaultMap()));
-		return;
-	}
-	if (Screens.IsValid())
-	{
-		Screens->OnReturnedToStart();
-	}
+	UE_LOG(LogCenizaPause, Log, TEXT("Back to the start screen."));
+	UGameplayStatics::OpenLevel(this, FName(*UGameMapsSettings::GetGameDefaultMap()));
 }
 
 void ACenizaPlayerController::QuitGame()

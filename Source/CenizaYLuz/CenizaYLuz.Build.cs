@@ -13,5 +13,7 @@ public class CenizaYLuz : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 		// Enemies: walking over the NavMesh; EngineSettings: the project's default map (official modules, no network).
 		PrivateDependencyModuleNames.AddRange(new string[] { "NavigationSystem", "EngineSettings" });
+		// Reading Data/*.json in the tests that compare the maps with it (official module, no network).
+		PrivateDependencyModuleNames.Add("Json");
 	}
 }

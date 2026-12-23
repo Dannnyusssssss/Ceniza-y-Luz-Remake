@@ -23,6 +23,9 @@ namespace CenizaSettingsStorage
 	/** `<Saved>/Settings/Settings.txt` */
 	CENIZAYLUZ_API FString GetDefaultPath();
 
+	/** Removes the `.bak` and temporary copies beside a settings file (clearing data). True if none is left. */
+	CENIZAYLUZ_API bool DeleteCopies(const FString& Path);
+
 	/**
 	 * Reads and validates the file. Missing file: defaults, no error. Corrupt, empty, too big or unreadable file:
 	 * defaults, and a `.bak` copy of it is left beside the file. Never throws and never closes the game.

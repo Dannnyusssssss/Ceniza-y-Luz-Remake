@@ -20,11 +20,29 @@ struct FCenizaUiContext
 	FText Keys(const TCHAR* Key) const;
 };
 
+/** What the start screen has to show. */
+struct FCenizaStartView
+{
+	/** The settings file was damaged and the player has not been told yet. */
+	bool bCorruptSettings = false;
+	/** There is a saved game to continue. */
+	bool bHasGame = false;
+	/** The saved game was damaged: the text that says so (NAME_None: nothing to say). */
+	FName SaveWarning;
+	/** The data was just cleared. */
+	bool bDataCleared = false;
+};
+
 /** What the screens ask the host to do. Each one is set before a screen is built. */
 struct FCenizaScreenActions
 {
 	TFunction<void()> NoticeAccepted;
+	/** A new game (or the first one). */
 	TFunction<void()> StartPressed;
+	/** Takes up the saved game. */
+	TFunction<void()> ContinuePressed;
+	/** "Delete data" of the settings, only from the start screen (not set elsewhere). Asks for confirmation first. */
+	TFunction<void()> ClearData;
 	/** The practice arena entry of the start screen: next comes the choice of character. */
 	TFunction<void()> ArenaPressed;
 	/** The death screen's retry. */
@@ -48,8 +66,7 @@ namespace CenizaScreens
 {
 	TSharedRef<SCenizaScreen> MakeNotice(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions);
 
-	/** bShowCorruptNotice: the settings file was damaged and the player has not been told yet. */
-	TSharedRef<SCenizaScreen> MakeStart(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions, bool bShowCorruptNotice);
+	TSharedRef<SCenizaScreen> MakeStart(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions, const FCenizaStartView& View);
 
 	TSharedRef<SCenizaScreen> MakeSelect(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions, FName CurrentCharacter);
 

@@ -14,8 +14,10 @@ void ACenizaPlayerCharacter::ResolveSwing()
 	const FCombo& Combo = Motion.GetCombo();
 	const FVector Location = GetActorLocation();
 	const int32 EventsBefore = Events.Num();
-	CombatSubsystem->ResolveSwing(FVector2D(Location.X, Location.Y), Motion.GetYaw(), Combo.GetStepParams(Tuning.Player.Combo),
-		Combo.GetSwingId(), StepCounter, Events);
+	// The temple of the Blade makes each blow bite harder.
+	FComboStepParams Swing = Combo.GetStepParams(Tuning.Player.Combo);
+	Swing.Damage *= BladeDamageFactor;
+	CombatSubsystem->ResolveSwing(FVector2D(Location.X, Location.Y), Motion.GetYaw(), Swing, Combo.GetSwingId(), StepCounter, Events);
 
 	// A blow that landed gives the camera its small kick.
 	for (int32 Index = EventsBefore; Index < Events.Num(); ++Index)

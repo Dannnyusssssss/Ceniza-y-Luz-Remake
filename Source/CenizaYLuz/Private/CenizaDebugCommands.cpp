@@ -2,12 +2,16 @@
 #include "CenizaArenaSubsystem.h"
 #include "CenizaPlayerCharacter.h"
 #include "CenizaPlayerController.h"
+#include "CenizaZoneSubsystem.h"
 
 #if !UE_BUILD_SHIPPING
 
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformMisc.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
 
 namespace
 {
@@ -57,6 +61,57 @@ namespace
 			Hero->DebugDefeat();
 		}
 	}
+
+	void GoTo(const TArray<FString>& Args, UWorld* World)
+	{
+		UCenizaZoneSubsystem* Zone = World ? World->GetSubsystem<UCenizaZoneSubsystem>() : nullptr;
+		if (!Zone || (Args.Num() != 2 && Args.Num() != 4))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Usage: Ceniza.Goto <Kind> <Id> [dx dy] (in a zone)."));
+			return;
+		}
+		const FVector2D Offset = Args.Num() == 4 ? FVector2D(FCString::Atod(*Args[2]), FCString::Atod(*Args[3])) : FVector2D(-120.0, 0.0);
+		const bool bDone = Zone->DebugGoto(FName(*Args[0]), FName(*Args[1]), Offset);
+		UE_LOG(LogTemp, Log, TEXT("Ceniza.Goto %s %s: %s."), *Args[0], *Args[1], bDone ? TEXT("done") : TEXT("not found"));
+	}
+
+	void LogState(UWorld* World)
+	{
+		if (const UCenizaZoneSubsystem* Zone = World ? World->GetSubsystem<UCenizaZoneSubsystem>() : nullptr)
+		{
+			Zone->DebugLogState();
+		}
+	}
+
+	/** A screenshot with the interface into %LOCALAPPDATA%\CenizaYLuz-Dev\Captures. The name is a plain file name. */
+	void Shot(const TArray<FString>& Args, UWorld* World)
+	{
+		bool bValid = Args.Num() == 1 && !Args[0].IsEmpty() && Args[0].Len() <= 64;
+		for (int32 Index = 0; bValid && Index < Args[0].Len(); ++Index)
+		{
+			bValid = FChar::IsAlnum(Args[0][Index]) || Args[0][Index] == TEXT('_');
+		}
+		const FString Base = FPlatformMisc::GetEnvironmentVariable(TEXT("LOCALAPPDATA"));
+		if (!bValid || Base.IsEmpty())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Usage: Ceniza.Shot <name> (letters, digits and underscore)."));
+			return;
+		}
+		const FString File = FPaths::Combine(Base, TEXT("CenizaYLuz-Dev"), TEXT("Captures"), Args[0] + TEXT(".png"));
+		FScreenshotRequest::RequestScreenshot(File, true, false);
+		UE_LOG(LogTemp, Log, TEXT("Ceniza.Shot: %s."), *Args[0]);
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs GoToCommand(TEXT("Ceniza.Goto"),
+		TEXT("Puts the character beside a thing of the zone. Usage: Ceniza.Goto <Kind> <Id> [dx dy]"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&GoTo));
+
+	FAutoConsoleCommandWithWorld StateCommand(TEXT("Ceniza.State"), TEXT("Writes the progress of the adventure to the log."),
+		FConsoleCommandWithWorldDelegate::CreateStatic(&LogState));
+
+	FAutoConsoleCommandWithWorldAndArgs ShotCommand(TEXT("Ceniza.Shot"),
+		TEXT("Takes a screenshot with the interface. Usage: Ceniza.Shot <name>"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Shot));
 
 	FAutoConsoleCommandWithWorldAndArgs KeyCommand(TEXT("Ceniza.Key"),
 		TEXT("Presses and releases a key as a player would: menus get it as a key press, the game as player input. Usage: Ceniza.Key "

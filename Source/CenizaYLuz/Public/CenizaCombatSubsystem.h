@@ -26,7 +26,7 @@ public:
 	/** An enemy was defeated by a blow (EnemyId is the logic id of the enemy). */
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnEnemyDefeated, int32 /*EnemyId*/);
 
-	/** A defeated enemy dropped sparks (there is no spark object yet: the count is reported and logged). */
+	/** A defeated enemy dropped sparks (the zone scatters them on the ground; elsewhere they are only logged). */
 	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnSparksDropped, int32 /*EnemyId*/, int32 /*Count*/);
 
 	void RegisterDummy(ACenizaDummy* Dummy);

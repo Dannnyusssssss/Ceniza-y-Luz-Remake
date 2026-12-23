@@ -104,4 +104,22 @@ bool FSettingsStorageEmptyAndHugeFileTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSettingsStorageDeleteCopiesTest, "CenizaYLuz.Settings.Storage.ClearingDataRemovesCopies", StorageTestFlags)
+bool FSettingsStorageDeleteCopiesTest::RunTest(const FString& Parameters)
+{
+	const FTempSettingsDir Temp(TEXT("Copies"));
+	const FString Backup = Temp.FilePath() + TEXT(".bak");
+	const FString Unfinished = Temp.FilePath() + TEXT(".tmp");
+	TestTrue(TEXT("A settings file"), CenizaSettingsStorage::Save(Temp.FilePath(), Ceniza::FSettings()));
+	FFileHelper::SaveStringToFile(TEXT("old"), *Backup);
+	FFileHelper::SaveStringToFile(TEXT("half"), *Unfinished);
+	TestTrue(TEXT("Copies removed"), CenizaSettingsStorage::DeleteCopies(Temp.FilePath()));
+	TestFalse(TEXT("No backup left"), IFileManager::Get().FileExists(*Backup));
+	TestFalse(TEXT("No temporary file left"), IFileManager::Get().FileExists(*Unfinished));
+	TestTrue(TEXT("The settings themselves stay"), IFileManager::Get().FileExists(*Temp.FilePath()));
+	TestTrue(TEXT("Nothing to remove is fine"), CenizaSettingsStorage::DeleteCopies(Temp.FilePath()));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

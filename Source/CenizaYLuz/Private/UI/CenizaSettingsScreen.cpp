@@ -77,38 +77,42 @@ void SCenizaSettingsScreen::Construct(
 	TSharedRef<SCenizaButton> Apply =
 		SNew(SCenizaButton).Label(Context.T("Settings.Apply")).OnPressed(FSimpleDelegate::CreateLambda([this]() { ApplyDraft(); }));
 
+	TSharedRef<SHorizontalBox> Footer = SNew(SHorizontalBox);
+	Footer->AddSlot().FillWidth(1.0f).Padding(0.0f, 0.0f, SettingsGap, 0.0f)[Apply];
+	Footer->AddSlot().FillWidth(1.0f).Padding(
+		0.0f, 0.0f, SettingsGap, 0.0f)[MakeFooterButton(Context.T("Settings.Reset"), [this]() { ResetDraft(); })];
+	if (Actions.ClearData)
+	{
+		Footer->AddSlot().FillWidth(1.0f).Padding(
+			0.0f, 0.0f, SettingsGap, 0.0f)[MakeFooterButton(Context.T("Settings.ClearData"), Actions.ClearData)];
+	}
+	Footer->AddSlot().FillWidth(1.0f)[MakeFooterButton(Context.T("Settings.Back"), [this]() { Close(); })];
+
 	SAssignNew(Frame, SCenizaScreen)
 		.MaxWidth(SettingsWidth)
 		.bFillHeight(true)
 		.OnBack(FSimpleDelegate::CreateLambda(
-			[this]()
-			{
-				Close();
-			}))[SNew(SVerticalBox) +
-				SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(STextBlock)
-						.Text(Context.T("Settings.Title"))
-						.Font(CenizaUi::Font(CenizaUi::TitleSize, true))
-						.ColorAndOpacity(CenizaUi::TextColor)] +
-				SVerticalBox::Slot().AutoHeight().Padding(
-					0.0f, 0.0f, 0.0f, SettingsGap)[MakeBanner(TEXT("Settings.Corrupt"), [this]() { return bShowCorrupt; })] +
-				SVerticalBox::Slot().AutoHeight().Padding(
-					0.0f, 0.0f, 0.0f, SettingsGap)[MakeBanner(TEXT("Settings.SaveFailed"), [this]() { return bSaveFailed; })] +
-				SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[Tabs] +
-				SVerticalBox::Slot().FillHeight(1.0f).Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBorder)
-						.BorderImage(CenizaUi::Solid())
-						.BorderBackgroundColor(CenizaUi::PanelColor)
-						.Padding(FMargin(12.0f))[Rows.ToSharedRef()]] +
-				SVerticalBox::Slot().AutoHeight().Padding(
-					0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBox).HeightOverride(HelpHeight)[SNew(STextBlock)
-						.Text_Lambda([this]() { return HelpText; })
-						.Font(CenizaUi::Font(CenizaUi::SmallSize))
-						.ColorAndOpacity(CenizaUi::TextDimColor)
-						.AutoWrapText(true)]] +
-				SVerticalBox::Slot().AutoHeight()
-					[SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1.0f).Padding(0.0f, 0.0f, SettingsGap, 0.0f)[Apply] +
-						SHorizontalBox::Slot().FillWidth(1.0f).Padding(0.0f, 0.0f, SettingsGap,
-							0.0f)[MakeFooterButton(Context.T("Settings.Reset"), [this]() { ResetDraft(); })] +
-						SHorizontalBox::Slot().FillWidth(1.0f)[MakeFooterButton(Context.T("Settings.Back"), [this]() { Close(); })]]];
+			[this]() { Close(); }))[SNew(SVerticalBox) +
+									SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(STextBlock)
+											.Text(Context.T("Settings.Title"))
+											.Font(CenizaUi::Font(CenizaUi::TitleSize, true))
+											.ColorAndOpacity(CenizaUi::TextColor)] +
+									SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
+										SettingsGap)[MakeBanner(TEXT("Settings.Corrupt"), [this]() { return bShowCorrupt; })] +
+									SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
+										SettingsGap)[MakeBanner(TEXT("Settings.SaveFailed"), [this]() { return bSaveFailed; })] +
+									SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[Tabs] +
+									SVerticalBox::Slot().FillHeight(1.0f).Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBorder)
+											.BorderImage(CenizaUi::Solid())
+											.BorderBackgroundColor(CenizaUi::PanelColor)
+											.Padding(FMargin(12.0f))[Rows.ToSharedRef()]] +
+									SVerticalBox::Slot().AutoHeight().Padding(
+										0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBox).HeightOverride(HelpHeight)[SNew(STextBlock)
+											.Text_Lambda([this]() { return HelpText; })
+											.Font(CenizaUi::Font(CenizaUi::SmallSize))
+											.ColorAndOpacity(CenizaUi::TextDimColor)
+											.AutoWrapText(true)]] +
+									SVerticalBox::Slot().AutoHeight()[Footer]];
 
 	ChildSlot[Frame.ToSharedRef()];
 	Frame->SetDefaultFocus(TabButtons[0]);

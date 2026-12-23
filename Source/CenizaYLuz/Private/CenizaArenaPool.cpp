@@ -170,6 +170,11 @@ int32 UCenizaArenaSubsystem::DebugDefeatAll()
 		{
 			HandleDefeated(Event.TargetId);
 		}
+		else if (Event.Type == ELogicEventType::SparksDropped && Combat)
+		{
+			// As a blow would: whoever scatters the sparks hears about them.
+			Combat->OnSparksDropped.Broadcast(Event.SourceId, FMath::RoundToInt(Event.Value));
+		}
 	}
 	return Count;
 }

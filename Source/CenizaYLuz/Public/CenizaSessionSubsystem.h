@@ -19,6 +19,8 @@ enum class ECenizaEntry : uint8
 	StartScreen,
 	/** Into the arena: the character is chosen, the game starts at once. */
 	Arena,
+	/** Into a zone of the adventure (new game, continued, through an exit): the game starts at once. */
+	Adventure,
 };
 
 UCLASS()

@@ -8,9 +8,12 @@
 #include "CenizaPlayerCharacter.h"
 #include "CenizaPlayerController.h"
 #include "CenizaSessionSubsystem.h"
+#include "CenizaZoneSubsystem.h"
 #include "Components/CapsuleComponent.h"
+#include "Engine/TargetPoint.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCenizaGameMode, Log, All);
 
@@ -29,7 +32,10 @@ void ACenizaGameMode::InitGame(const FString& MapName, const FString& Options, F
 	{
 		if (const UCenizaSessionSubsystem* Session = Instance->GetSubsystem<UCenizaSessionSubsystem>())
 		{
-			bSessionActive = Session->WasCharacterForced() || Session->GetEntry() == ECenizaEntry::Arena;
+			// Coming back to the start screen nobody is playing, not even in a session with a forced character.
+			const ECenizaEntry Entry = Session->GetEntry();
+			bSessionActive = Entry == ECenizaEntry::Arena || Entry == ECenizaEntry::Adventure ||
+							 (Session->WasCharacterForced() && Entry != ECenizaEntry::StartScreen);
 		}
 	}
 }
@@ -50,7 +56,16 @@ void ACenizaGameMode::RestartPlayer(AController* NewPlayer)
 		}
 		else
 		{
-			PlaceDummy(*NewPlayer->GetPawn());
+			ACenizaPlayerCharacter* Hero = Cast<ACenizaPlayerCharacter>(NewPlayer->GetPawn());
+			UCenizaZoneSubsystem* Zone = GetWorld()->GetSubsystem<UCenizaZoneSubsystem>();
+			if (Hero && Zone && Zone->StartZone(*Hero))
+			{
+				PlaceZoneDummy();
+			}
+			else
+			{
+				PlaceDummy(*NewPlayer->GetPawn());
+			}
 		}
 	}
 }
@@ -69,43 +84,8 @@ void ACenizaGameMode::StartArena(APawn& Hero)
 	}
 }
 
-void ACenizaGameMode::BeginSession(APlayerController* Player)
-{
-	if (!Player || bSessionActive)
-	{
-		return;
-	}
-	bSessionActive = true;
-	RestartPlayer(Player);
-}
-
-void ACenizaGameMode::EndSession(APlayerController* Player)
-{
-	bSessionActive = false;
-	RemoveDummy();
-	if (UWorld* World = GetWorld())
-	{
-		if (UCenizaArenaSubsystem* Arena = World->GetSubsystem<UCenizaArenaSubsystem>())
-		{
-			Arena->StopArena();
-		}
-	}
-	if (Player)
-	{
-		if (APawn* Hero = Player->GetPawn())
-		{
-			Player->UnPossess();
-			Hero->Destroy();
-		}
-		// The view goes back to the controller itself: the screens cover it.
-		Player->SetViewTarget(Player);
-	}
-}
-
 void ACenizaGameMode::PlaceDummy(const APawn& Hero)
 {
-	RemoveDummy();
-
 	// How far ahead of the character it stands comes from the data (Dummy.StartDistance).
 	double Distance = 0.0;
 	if (!CenizaEnemyData::LoadDummyStartDistance(CenizaBalance::LoadBalanceTable(), Distance))
@@ -122,18 +102,26 @@ void ACenizaGameMode::PlaceDummy(const APawn& Hero)
 		FeetHeight -= Capsule->GetScaledCapsuleHalfHeight();
 	}
 	const FVector Where = Hero.GetActorLocation() + Forward * static_cast<float>(Distance);
-	const FTransform Place(FRotationMatrix::MakeFromX(-Forward).Rotator(), FVector(Where.X, Where.Y, FeetHeight));
+	SpawnDummy(FTransform(FRotationMatrix::MakeFromX(-Forward).Rotator(), FVector(Where.X, Where.Y, FeetHeight)));
+}
 
+void ACenizaGameMode::PlaceZoneDummy()
+{
+	// The map marks the spot with the tags [Dummy, Dummy] (Data/Zones.json: only Lumbre has one).
+	const FName DummyTag(TEXT("Dummy"));
+	for (TActorIterator<ATargetPoint> It(GetWorld()); It; ++It)
+	{
+		if (It->ActorHasTag(DummyTag))
+		{
+			SpawnDummy(It->GetActorTransform());
+			return;
+		}
+	}
+}
+
+void ACenizaGameMode::SpawnDummy(const FTransform& Place)
+{
 	FActorSpawnParameters Parameters;
 	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Dummy = GetWorld()->SpawnActor<ACenizaDummy>(ACenizaDummy::StaticClass(), Place, Parameters);
-}
-
-void ACenizaGameMode::RemoveDummy()
-{
-	if (ACenizaDummy* Existing = Dummy.Get())
-	{
-		Existing->Destroy();
-	}
-	Dummy.Reset();
 }

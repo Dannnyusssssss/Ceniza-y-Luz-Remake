@@ -3,14 +3,19 @@
 #include "CoreMinimal.h"
 #include "Widgets/SWidget.h"
 
+#include "CenizaAdventureScreens.h"
+#include "CenizaDialogue.h"
+#include "CenizaEconomy.h"
 #include "CenizaScreenFlow.h"
 #include "CenizaScreens.h"
+#include "CenizaZoneSubsystem.h"
 
 class ACenizaPlayerController;
 class FCenizaInputWatcher;
 class SBox;
 class SCenizaScreen;
 class SWidget;
+class UCenizaAdventureSubsystem;
 
 /**
  * Shows the screen that belongs to the game's state: notice, start, character choice, pause (and the settings and the yes/no
@@ -53,8 +58,15 @@ public:
 	/** The game resumed: the menu goes away. */
 	void HidePause();
 
-	/** The player left the game for the start screen (the controller already ended the session). */
-	void OnReturnedToStart();
+	/** A conversation, a sign or a shop of the zone, over the game. */
+	void OpenPanel(const FCenizaZonePanelRequest& Request);
+
+	void OpenInventory();
+
+	void ClosePanel();
+
+	/** True while one of those is open (also under the pause menu): the game waits. */
+	bool IsPanelOpen() const { return PanelView != EPanelView::None; }
 
 	/** The window got the focus back: put the focus on a button again. */
 	void RefocusMenu();
@@ -63,6 +75,15 @@ public:
 	bool HandlePauseKeyInMenu(const FKey& Key);
 
 private:
+	enum class EPanelView : uint8
+	{
+		None,
+		Dialogue,
+		Sign,
+		Shop,
+		Inventory,
+	};
+
 	void Show();
 	void ApplyInputMode(const TSharedPtr<SWidget>& WidgetToFocus);
 	void FocusWidget(const TSharedPtr<SWidget>& Widget);
@@ -74,6 +95,23 @@ private:
 	void CloseSettings();
 	void ShowConfirm(const FText& Message, const FText& Yes, const FText& No, TFunction<void()> OnYes);
 	void CloseConfirm();
+
+	/** CenizaScreenHost.cpp: the choices of the start screen. */
+	FCenizaStartView MakeStartView(const FCenizaUiContext& Context) const;
+	void ChooseNewGame();
+	void ClearData();
+
+	/** CenizaScreenHostPanels.cpp. */
+	TSharedPtr<SCenizaScreen> MakePanel(const FCenizaUiContext& Context);
+	FCenizaShopView MakeShopView(const FCenizaUiContext& Context);
+	FCenizaInventoryView MakeInventoryView(const FCenizaUiContext& Context);
+	bool HandlePanelKey(const FKey& Key);
+	void NextLine();
+	void BuyLine(int32 Index);
+	void SellPotion();
+	void Drink();
+	UCenizaZoneSubsystem* GetZone() const;
+	UCenizaAdventureSubsystem* GetAdventure() const;
 
 	ACenizaPlayerController& Controller;
 	Ceniza::FScreenFlow Flow;
@@ -98,4 +136,14 @@ private:
 	bool bArenaIntent = false;
 	bool bConfirmOpen = false;
 	bool bCorruptNoticeDone = false;
+	/** The data was just cleared: the start screen says so. */
+	bool bDataCleared = false;
+
+	EPanelView PanelView = EPanelView::None;
+	FCenizaZonePanelRequest Panel;
+	Ceniza::FDialogueCursor Talk;
+	TArray<Ceniza::FShopOffer> Offers;
+	FText PanelFeedback;
+	/** Button of the shop that keeps the focus when it is drawn again. */
+	int32 PanelFocus = 0;
 };

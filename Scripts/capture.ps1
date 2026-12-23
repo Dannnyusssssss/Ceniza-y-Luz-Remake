@@ -1,10 +1,12 @@
 # Runs the game in -game mode (Development) on a look-test map with the fixed camera, takes a HighResShot at the
 # requested quality and, optionally, a 30 s CSV performance profile. Output: %LOCALAPPDATA%\CenizaYLuz-Dev\Captures\
 #   ./Scripts/capture.ps1 -Quality Low
+#   ./Scripts/capture.ps1 -Quality Epic -ShadowMethod Maps -Profile   force virtual shadow maps on (Virtual) or off (Maps) to compare
 #   ./Scripts/capture.ps1 -Quality Epic -Route 1 -Profile
 #   ./Scripts/capture.ps1 -Quality Epic -Route 1 -Camera Twins    fixed map camera by tag (Cam_<Camera>; Hero = default camera, no switch)
 #   ./Scripts/capture.ps1 -Camera CiroFace -Pose Ciro:A_Attack3@0.2 -Expression Alba:1 -Prefix D_   freeze a clip time / face cell
 #   ./Scripts/capture.ps1 -Quality Epic -Route Both -Profile -Width 2560 -Height 1440
+#   ./Scripts/capture.ps1 -Quality Epic -Map Bosque -Camera Puzzle -Prefix H4_   a zone map (build_zones.py); -Camera Hero = the player's view
 #   ./Scripts/capture.ps1 -Quality Epic -Enemies -Prefix H3_    enemies, projectile and lock-on marker spawned at run time on L_LookTest (needs ./Scripts/import.ps1 -Script build_enemy_shots.py first; no definitive map is touched): <Prefix>Enemies_<Quality>_lineup|windup|dissolve|hit.png
 param(
 	[ValidateSet('Low', 'Medium', 'High', 'Epic')][string]$Quality = 'Epic',
@@ -19,7 +21,9 @@ param(
 	[ValidatePattern('^$|^[A-Za-z]+:[0-9]$')][string]$Expression = '',
 	[ValidatePattern('^[A-Za-z0-9_]*$')][string]$Prefix = '',
 	[ValidateSet('Alba', 'Ciro')][string]$Character = 'Alba',
-	[switch]$Enemies
+	[switch]$Enemies,
+	[ValidateSet('', 'Lumbre', 'Bosque')][string]$Map = '',
+	[ValidateSet('Default', 'Virtual', 'Maps')][string]$ShadowMethod = 'Default'
 )
 . "$PSScriptRoot/Common.ps1"
 
@@ -29,17 +33,22 @@ $outDir = Get-OutputDir 'Captures'
 $logDir = Get-OutputDir 'Logs'
 $level = @{ Low = 0; Medium = 1; High = 2; Epic = 3 }[$Quality]
 $resQuality = @(67, 77, 87, 100)[$level]
-$maps = @{ '1' = 'L_LookTest'; '2' = 'L_LookTest_Mat'; 'E' = 'L_EnemyShots' }
-$mapDirs = @{ '1' = '/Game/Maps'; '2' = '/Game/Maps'; 'E' = '/Game/Developers/EnemyShots' }
-$routes = if ($Enemies) { @('E') } elseif ($Route -eq 'Both') { @('1', '2') } else { @($Route) }
+$maps = @{ '1' = 'L_LookTest'; '2' = 'L_LookTest_Mat'; 'E' = 'L_EnemyShots'; 'Z' = "L_$Map" }
+$mapDirs = @{ '1' = '/Game/Maps'; '2' = '/Game/Maps'; 'E' = '/Game/Developers/EnemyShots'; 'Z' = '/Game/Maps' }
+$routes = if ($Enemies) { @('E') } elseif ($Map) { @('Z') } elseif ($Route -eq 'Both') { @('1', '2') } else { @($Route) }
 
 # Quality groups of the engine (sg.*); the map and the camera come from the project.
 $groups = 'ViewDistance', 'AntiAliasing', 'Shadow', 'GlobalIllumination', 'Reflection', 'PostProcess', 'Texture', 'Effects', 'Foliage', 'Shading'
 $quals = ($groups | ForEach-Object { "sg.${_}Quality $level" }) -join ','
 
+# Console priority: wins over the value of the quality group. Only for comparisons.
+$shadowCmd = switch ($ShadowMethod) { 'Virtual' { ',r.Shadow.Virtual.Enable 1' } 'Maps' { ',r.Shadow.Virtual.Enable 0' } default { '' } }
+
 foreach ($r in $routes)
 {
 	$name = if ($Enemies) { "${Prefix}Enemies_$Quality" } elseif ($Camera -eq 'Hero') { "${Prefix}Route${r}_$Quality" } else { "${Prefix}Route${r}_${Quality}_$Camera" }
+	if ($Map) { $name = "${Prefix}${Map}_${Quality}_$Camera" }
+	if ($ShadowMethod -ne 'Default') { $name = "${name}_$ShadowMethod" }
 	$shot = Join-Path $outDir "$name.png"
 	if ($Enemies) { $shot = Join-Path $outDir "${name}_lineup.png" }
 	$log = Join-Path $logDir "capture_$name.log"
@@ -48,7 +57,7 @@ foreach ($r in $routes)
 	$script = if ($Enemies) { 'capture_enemies.py' } else { 'capture_shots.py' }
 	$shotArg = if ($Enemies) { (Join-Path $outDir $name) } else { $shot }
 	$pyArgs = "$((Join-Path $RepoRoot "Content\Python\$script").Replace('\','/')) $($shotArg.Replace('\','/')) $Width $Height $WarmupSeconds $prof $($mapDirs[$r])/$($maps[$r]).$($maps[$r])$(if ($Camera -ne 'Hero') { " Cam_$Camera" })$(if ($Expression) { " expr=$Expression" })$(if ($Pose) { " pose=$Pose" })"
-	$execCmds = "$quals,sg.ResolutionQuality $resQuality,r.ScreenPercentage $resQuality,py $pyArgs"
+	$execCmds = "$quals,sg.ResolutionQuality $resQuality,r.ScreenPercentage $resQuality$shadowCmd,py $pyArgs"
 	$args = @($ProjectFile, "$($mapDirs[$r])/$($maps[$r])", '-game', '-windowed', "-ResX=$Width", "-ResY=$Height", '-ForceRes',
 		'-nosplash', '-NoSound', '-unattended', '-nohmd', "-Character=$Character", "-abslog=$log", "-ExecCmds=$execCmds")
 

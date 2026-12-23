@@ -89,8 +89,7 @@ int32 UCenizaCombatSubsystem::ResolveSwing(const FVector2D& AttackerPos, double 
 			}
 			else if (Event.Type == Ceniza::ELogicEventType::SparksDropped)
 			{
-				UE_LOG(LogCenizaCombat, Log, TEXT("Enemy %d dropped %d sparks (no spark object yet)."), Event.SourceId,
-					FMath::RoundToInt(Event.Value));
+				UE_LOG(LogCenizaCombat, Log, TEXT("Enemy %d dropped %d sparks."), Event.SourceId, FMath::RoundToInt(Event.Value));
 				OnSparksDropped.Broadcast(Event.SourceId, FMath::RoundToInt(Event.Value));
 			}
 		}

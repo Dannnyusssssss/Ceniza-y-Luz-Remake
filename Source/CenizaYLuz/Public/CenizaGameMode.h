@@ -10,10 +10,11 @@ class ACenizaDummy;
 /**
  * Game mode of Ceniza y Luz: the player's character and controller (set in the project's GameMapsSettings).
  *
- * The character does not appear when the level loads: the screens come first and the character appears when the player
- * has chosen one (BeginSession), and goes away when the player leaves for the start screen (EndSession). A development
- * shortcut (-Character=Alba) starts the session at once. While a session runs, the practice dummy stands in front of the
- * character. In the combat arena map (L_Arena) the arena director runs the waves instead of the dummy.
+ * The character does not appear in a level opened for the menus: the screens come first, and choosing what to play opens
+ * a level where the character appears at once (the session entry says so). A development shortcut (-Character=Alba) does
+ * the same. In a zone of the adventure the zone subsystem gives behaviour to the map, and the practice dummy stands on
+ * its point; in the look test map the dummy stands in front of the character; in the combat arena map (L_Arena) the arena
+ * director runs the waves instead.
  */
 UCLASS()
 class CENIZAYLUZ_API ACenizaGameMode : public AGameModeBase
@@ -27,12 +28,6 @@ public:
 	virtual bool PlayerCanRestart_Implementation(APlayerController* Player) override;
 	virtual void RestartPlayer(AController* NewPlayer) override;
 
-	/** The player chose a character: spawns it and the practice dummy. */
-	void BeginSession(APlayerController* Player);
-
-	/** The player left the game: removes the character and the dummy. */
-	void EndSession(APlayerController* Player);
-
 	bool IsSessionActive() const { return bSessionActive; }
 
 	/** True in the combat arena level (L_Arena). */
@@ -41,7 +36,9 @@ public:
 private:
 	void StartArena(APawn& Hero);
 	void PlaceDummy(const APawn& Hero);
-	void RemoveDummy();
+	/** In a zone: the dummy stands on the map's point for it, if the zone has one. */
+	void PlaceZoneDummy();
+	void SpawnDummy(const FTransform& Place);
 
 	TWeakObjectPtr<ACenizaDummy> Dummy;
 	bool bSessionActive = false;

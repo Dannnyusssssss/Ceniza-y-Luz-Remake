@@ -10,6 +10,7 @@
 #include "CenizaEnemyData.h"
 #include "CenizaFeedbackSubsystem.h"
 #include "CenizaInputTuning.h"
+#include "CenizaProgress.h"
 #include "CenizaSessionSubsystem.h"
 #include "CenizaSettingsSubsystem.h"
 #include "Components/CapsuleComponent.h"
@@ -341,7 +342,7 @@ void ACenizaPlayerCharacter::RunLogicStep()
 	Intent.Move = MoveInput;
 	Intent.bWalk = bWalkHeld;
 	Intent.bDodge = bDodgeQueued;
-	Intent.bAttack = bAttackQueued;
+	Intent.bAttack = bAttackQueued && bArmed;
 	bDodgeQueued = false;
 	bAttackQueued = false;
 	if (Health.IsDefeated())
@@ -432,6 +433,31 @@ void ACenizaPlayerCharacter::ApplyAnimationFrame(double Alpha)
 	if (AnimInstance)
 	{
 		AnimInstance->SetFrame(AnimSelector.GetPose(), Alpha);
+	}
+}
+
+void ACenizaPlayerCharacter::ApplyAdventureGear(const FProgress& Progress, const FGameCatalog& Catalog)
+{
+	Motion.GetMutableDodge().SetCooldownFactor(DodgeCooldownFactor(Progress, Catalog));
+	BladeDamageFactor = TempleDamageFactor(Progress, Catalog);
+	bArmed = Progress.HasFlag(StoryFlags::BladeTaken);
+	BladeMesh->SetVisibility(bArmed);
+}
+
+void ACenizaPlayerCharacter::PlaceAt(const FVector& Location, double YawDegrees, bool bTurnCamera)
+{
+	const FRotator Facing(0.0, YawDegrees, 0.0);
+	StartTransform = FTransform(Facing, Location, GetActorScale3D());
+	SetActorLocationAndRotation(Location, Facing, false, nullptr, ETeleportType::TeleportPhysics);
+	GetCharacterMovement()->Velocity = FVector::ZeroVector;
+	const double Yaw = FMath::DegreesToRadians(YawDegrees);
+	Motion.Reset(Yaw);
+	LastAppliedYaw = static_cast<float>(YawDegrees);
+	if (bTurnCamera)
+	{
+		// Only as the level starts: afterwards the camera turns when the player turns it, never by itself.
+		Rig = MakeCameraRig(Yaw, Tuning.Camera);
+		ApplyCameraRig();
 	}
 }
 

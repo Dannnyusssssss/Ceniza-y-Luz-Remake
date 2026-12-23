@@ -92,29 +92,17 @@ bool UCenizaArenaSubsystem::CollectSpawnPoints()
 	return !SpawnPoints3D.IsEmpty();
 }
 
-bool UCenizaArenaSubsystem::StartArena(APawn* InPlayer)
+bool UCenizaArenaSubsystem::Prepare(APawn& InPlayer)
 {
-	StopArena();
-	if (!InPlayer || !GetWorld())
-	{
-		return false;
-	}
 	if (!CenizaEnemyData::LoadAll(Data))
 	{
 		UE_LOG(LogCenizaArena, Error, TEXT("The arena data has problems (see the errors above): what is wrong is left out."));
 	}
-	if (Data.Enemies.IsEmpty() || Data.Waves.IsEmpty())
+	if (Data.Enemies.IsEmpty())
 	{
-		UE_LOG(LogCenizaArena, Error, TEXT("The arena has no enemies or no waves: it does not start."));
+		UE_LOG(LogCenizaArena, Error, TEXT("There are no enemies in the data."));
 		return false;
 	}
-	if (!CollectSpawnPoints())
-	{
-		UE_LOG(LogCenizaArena, Error, TEXT("The map has no TargetPoint tagged %s: the arena does not start."),
-			CenizaEnemyAssets::SpawnPointTag);
-		return false;
-	}
-
 	FCenizaAnimTuning AnimTuning;
 	AnimFade = CenizaBalance::LoadAnimTuning(AnimTuning) ? AnimTuning.Anim.BlendAction : 0.0;
 
@@ -128,12 +116,29 @@ bool UCenizaArenaSubsystem::StartArena(APawn* InPlayer)
 	Stepper.Reset();
 	Events.Reset();
 	Projectiles.Clear();
-	Player = InPlayer;
+	Player = &InPlayer;
 	bPlayerAlive = true;
 	Combat = GetWorld()->GetSubsystem<UCenizaCombatSubsystem>();
 	if (Combat)
 	{
 		Combat->OnEnemyDefeated.AddUObject(this, &UCenizaArenaSubsystem::HandleDefeated);
+	}
+	return true;
+}
+
+bool UCenizaArenaSubsystem::StartArena(APawn* InPlayer)
+{
+	StopArena();
+	if (!InPlayer || !GetWorld() || !Prepare(*InPlayer))
+	{
+		return false;
+	}
+	if (Data.Waves.IsEmpty() || !CollectSpawnPoints())
+	{
+		UE_LOG(LogCenizaArena, Error, TEXT("The arena has no waves or the map no TargetPoint tagged %s: it does not start."),
+			CenizaEnemyAssets::SpawnPointTag);
+		StopArena();
+		return false;
 	}
 
 	// The practice arena goes on lap after lap, tougher each time.
@@ -142,9 +147,53 @@ bool UCenizaArenaSubsystem::StartArena(APawn* InPlayer)
 	Prewarm();
 
 	bRunning = true;
-	UE_LOG(LogCenizaArena, Log, TEXT("Arena started: %d enemy kinds, %d waves, %d spawn points, seed %llu."), Data.Enemies.Num(),
-		Runner.GetWaveCount(), SpawnPoints2D.Num(), Seed);
+	UE_LOG(LogCenizaArena, Log, TEXT("Arena started: %d enemy kinds, %d waves, %d spawn points."), Data.Enemies.Num(),
+		Runner.GetWaveCount(), SpawnPoints2D.Num());
 	return true;
+}
+
+bool UCenizaArenaSubsystem::StartRoaming(APawn* InPlayer, TConstArrayView<FCenizaRoamSpawn> Spawns)
+{
+	StopArena();
+	if (!InPlayer || !GetWorld() || !Prepare(*InPlayer))
+	{
+		return false;
+	}
+	bRoaming = true;
+	bRunning = true;
+	RoamSpawns = TArray<FCenizaRoamSpawn>(Spawns);
+	ResetRoaming();
+	UE_LOG(LogCenizaArena, Log, TEXT("Zone enemies in place: %d."), GetActiveEnemyCount());
+	return true;
+}
+
+void UCenizaArenaSubsystem::ResetRoaming()
+{
+	if (!bRunning || !bRoaming)
+	{
+		return;
+	}
+	for (ACenizaEnemy* Enemy : EnemyPool)
+	{
+		if (Enemy && Enemy->IsActive())
+		{
+			Enemy->Deactivate();
+		}
+	}
+	ReleaseAllProjectiles();
+	Projectiles.Clear();
+	bPlayerAlive = true;
+	for (const FCenizaRoamSpawn& Spawn : RoamSpawns)
+	{
+		if (ACenizaEnemy* Enemy = AcquireEnemy(Spawn.Kind))
+		{
+			Enemy->Activate(NextEnemyId++, Spawn.Location, Spawn.YawRadians, 1.0, true);
+		}
+		else
+		{
+			UE_LOG(LogCenizaArena, Error, TEXT("Could not create an enemy of kind %s."), *Spawn.Kind.ToString());
+		}
+	}
 }
 
 void UCenizaArenaSubsystem::StopArena()
@@ -163,11 +212,13 @@ void UCenizaArenaSubsystem::StopArena()
 	ReleaseAllProjectiles();
 	Projectiles.Clear();
 	bRunning = false;
+	bRoaming = false;
+	RoamSpawns.Reset();
 }
 
 bool UCenizaArenaSubsystem::RetryWave()
 {
-	if (!bRunning)
+	if (!IsWaveMode())
 	{
 		return false;
 	}
@@ -204,7 +255,7 @@ void UCenizaArenaSubsystem::SpawnEnemy(const FSpawnOrder& Order, const FVector2D
 
 void UCenizaArenaSubsystem::HandleDefeated(int32 EnemyId)
 {
-	if (FindEnemy(EnemyId))
+	if (!bRoaming && FindEnemy(EnemyId))
 	{
 		Runner.NotifyEnemyDefeated();
 	}
@@ -234,7 +285,10 @@ void UCenizaArenaSubsystem::RunStep()
 
 	// The waves: when one starts, its enemies appear at points not too close to the player.
 	Orders.Reset();
-	Runner.Advance(FixedStepSeconds, SpawnPoints2D, Context.PlayerPos, Rng, StepIndex, Events, Orders);
+	if (!bRoaming)
+	{
+		Runner.Advance(FixedStepSeconds, SpawnPoints2D, Context.PlayerPos, Rng, StepIndex, Events, Orders);
+	}
 	for (const FSpawnOrder& Order : Orders)
 	{
 		SpawnEnemy(Order, Context.PlayerPos);

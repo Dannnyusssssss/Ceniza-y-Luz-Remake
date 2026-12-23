@@ -4,14 +4,16 @@
 #include "Widgets/SWidget.h"
 
 #include "CenizaLogicEvent.h"
+#include "CenizaZoneSubsystem.h"
 
 class ACenizaPlayerCharacter;
 class ACenizaPlayerController;
 class UCenizaArenaSubsystem;
 
 /**
- * What the player sees while playing: the hearts (by quarters, also written in words), the wave and the enemies left, the notices of
- * the arena (a wave starts, a wave is cleared, the arena is done) and the target lock (the key to press and who is held). Slate,
+ * What the player sees while playing: the hearts (by quarters, also written in words), in a zone the sparks, what the interaction
+ * key would do and the messages of what happens; in the arena the wave and the enemies left and its notices; and with enemies
+ * about, the target lock (the key to press and who is held). Slate,
  * in the style of the menus. Everything is plain text on solid panels: it reads without sound and nothing flashes or fades (a
  * notice just appears and goes away after a few seconds). The widgets read the state each frame; nothing ticks by itself.
  */
@@ -28,14 +30,25 @@ public:
 private:
 	const ACenizaPlayerCharacter* GetHero() const;
 	UCenizaArenaSubsystem* GetArena() const;
+	UCenizaZoneSubsystem* GetZone() const;
 	bool IsShown() const;
+	/** Enemies are about (arena or zone). */
 	bool IsArenaOn() const;
+	bool IsWaveOn() const;
+	bool IsZoneOn() const;
 	float GetScale() const;
 
 	FText GetHeartsLabel() const;
 	FText GetWaveText() const;
+	FText GetSparksText() const;
+	FText GetPromptText();
+	EVisibility GetPromptVisibility() const;
+	/** Messages of the zone waiting to be shown become notices. */
+	void TakeZoneMessages();
 	FText GetNoticeText(int32 Index) const;
 	EVisibility GetNoticeVisibility(int32 Index);
+	/** The waves are on, or in a zone an enemy is close. */
+	bool IsLockHintOn() const;
 	FText GetLockHint() const;
 	FText GetLockName() const;
 	EVisibility GetLockNameVisibility() const;
@@ -54,5 +67,10 @@ private:
 	TSharedPtr<SWidget> Root;
 	TWeakObjectPtr<UCenizaArenaSubsystem> BoundArena;
 	TArray<FNotice> Notices;
+	/** The prompt's line, composed again only when what it says changes. */
+	FCenizaZonePrompt ShownPrompt;
+	FString ShownPromptKeys;
+	bool bShownGamepad = false;
+	FText PromptText;
 	bool bInstalled = false;
 };

@@ -34,6 +34,12 @@ class UCenizaFeedbackSubsystem;
 class UCenizaSettingsSubsystem;
 struct FInputActionValue;
 
+namespace Ceniza
+{
+	struct FGameCatalog;
+	struct FProgress;
+} // namespace Ceniza
+
 /**
  * The playable character. It holds no rules: the motion (movement relative to the camera, the dodge, the 3-hit combo) and
  * the camera orbit are Ceniza::FPlayerMotion and Ceniza::FCameraRig, advanced at 60 Hz fixed steps from the one Tick; this
@@ -80,6 +86,18 @@ public:
 
 	/** The player tries again: full health, back where it started, nothing held. The arena is restarted by the controller. */
 	void Revive();
+
+	/** The adventure: wait between rolls, bite of the Blade and whether it is carried yet, from what the player has. */
+	void ApplyAdventureGear(const Ceniza::FProgress& Progress, const Ceniza::FGameCatalog& Catalog);
+
+	/** Health for the rules of the adventure (beacon, potion, loading a game). */
+	Ceniza::FPlayerHealth& GetMutableHealth() { return Health; }
+
+	/** Puts the character on an arrival point, where it also comes back to after falling. bTurnCamera only on entering a level. */
+	void PlaceAt(const FVector& Location, double YawDegrees, bool bTurnCamera);
+
+	/** False in the adventure until the Blade of Light is taken: it is not shown and the attack does nothing. */
+	bool IsArmed() const { return bArmed; }
 
 #if !UE_BUILD_SHIPPING
 	/** Development: takes all the health at once (the defeat follows as if an enemy had done it). */
@@ -204,6 +222,8 @@ private:
 	/** Seconds since the last damage taken (large when none): drives the hurt animation and the effort face. */
 	double HurtTime = 1.0e6;
 	double LockMarkerClock = 0.0;
+	double BladeDamageFactor = 1.0;
+	bool bArmed = true;
 	bool bDeathScreenSent = false;
 	bool bStickSwitchArmed = true;
 	Ceniza::FAnimSelector AnimSelector;

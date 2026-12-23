@@ -1,8 +1,12 @@
 #include "CenizaScreenHost.h"
 
+#include "CenizaAdventureSubsystem.h"
 #include "CenizaArenaSubsystem.h"
+#include "CenizaColorVision.h"
+#include "CenizaDisplaySettings.h"
 #include "CenizaPlayerController.h"
 #include "CenizaSettingsChoices.h"
+#include "CenizaSettingsStorage.h"
 #include "CenizaSettingsSubsystem.h"
 #include "CenizaTextSubsystem.h"
 #include "Engine/Engine.h"
@@ -162,12 +166,28 @@ FCenizaScreenActions FCenizaScreenHost::MakeActions()
 		Flow.Advance();
 		Show();
 	};
-	Actions.StartPressed = [this]()
+	Actions.StartPressed = [this]() { ChooseNewGame(); };
+	Actions.ContinuePressed = [this]()
 	{
-		bArenaIntent = false;
-		Flow.Advance();
-		Show();
+		if (Flow.Get() != EScreen::Start)
+		{
+			return;
+		}
+		if (!Controller.ContinueAdventure())
+		{
+			// The file stopped being usable since the screen was drawn: draw it again, with the warning.
+			Show();
+		}
 	};
+	if (Flow.Get() == EScreen::Start)
+	{
+		Actions.ClearData = [this]()
+		{
+			const FCenizaUiContext Context = MakeContext();
+			ShowConfirm(Context.T("Settings.ClearConfirm"), Context.T("Settings.ClearYes"), Context.T("Settings.ClearNo"),
+				[this]() { ClearData(); });
+		};
+	}
 	Actions.ArenaPressed = [this]()
 	{
 		bArenaIntent = true;
@@ -196,7 +216,7 @@ FCenizaScreenActions FCenizaScreenHost::MakeActions()
 		}
 		else
 		{
-			Controller.StartSession(CharacterId);
+			Controller.StartNewAdventure(CharacterId);
 		}
 		Show();
 	};
@@ -241,8 +261,7 @@ void FCenizaScreenHost::Show()
 			Screen = CenizaScreens::MakeNotice(Context, Actions);
 			break;
 		case EScreen::Start:
-			Screen = CenizaScreens::MakeStart(
-				Context, Actions, Context.Settings && Context.Settings->WasSettingsFileCorrupt() && !bCorruptNoticeDone);
+			Screen = CenizaScreens::MakeStart(Context, Actions, MakeStartView(Context));
 			break;
 		case EScreen::Select:
 			Screen = CenizaScreens::MakeSelect(Context, Actions, Controller.GetChosenCharacter());
@@ -254,9 +273,12 @@ void FCenizaScreenHost::Show()
 		{
 			const UWorld* World = Controller.GetWorld();
 			const UCenizaArenaSubsystem* Arena = World ? World->GetSubsystem<UCenizaArenaSubsystem>() : nullptr;
-			Screen = CenizaScreens::MakeDeath(Context, Actions, Arena && Arena->IsRunning());
+			Screen = CenizaScreens::MakeDeath(Context, Actions, Arena && Arena->IsWaveMode());
 			break;
 		}
+		case EScreen::Panel:
+			Screen = MakePanel(Context);
+			break;
 		case EScreen::Playing:
 			break;
 	}
@@ -317,9 +339,61 @@ void FCenizaScreenHost::HidePause()
 	Show();
 }
 
-void FCenizaScreenHost::OnReturnedToStart()
+FCenizaStartView FCenizaScreenHost::MakeStartView(const FCenizaUiContext& Context) const
 {
-	Flow.ToStart();
+	FCenizaStartView View;
+	View.bCorruptSettings = Context.Settings && Context.Settings->WasSettingsFileCorrupt() && !bCorruptNoticeDone;
+	View.bDataCleared = bDataCleared;
+	if (UCenizaAdventureSubsystem* Adventure = GetAdventure())
+	{
+		const FCenizaSaveLoadResult Save = Adventure->ReadSave();
+		View.bHasGame = Save.HasGame();
+		if (Save.NeedsWarning())
+		{
+			View.SaveWarning = Save.Parse.bWasCorrupt ? TEXT("Save.Corrupt") : TEXT("Save.Repaired");
+		}
+	}
+	return View;
+}
+
+void FCenizaScreenHost::ChooseNewGame()
+{
+	const auto Choose = [this]()
+	{
+		bArenaIntent = false;
+		bDataCleared = false;
+		Flow.Advance();
+		Show();
+	};
+	UCenizaAdventureSubsystem* Adventure = GetAdventure();
+	if (Adventure && Adventure->ReadSave().HasGame())
+	{
+		const FCenizaUiContext Context = MakeContext();
+		ShowConfirm(Context.T("Menu.NewGameConfirm"), Context.T("Menu.NewGameYes"), Context.T("Menu.NewGameNo"), Choose);
+		return;
+	}
+	Choose();
+}
+
+void FCenizaScreenHost::ClearData()
+{
+	const FCenizaUiContext Context = MakeContext();
+	bool bCleared = false;
+	if (UCenizaAdventureSubsystem* Adventure = GetAdventure())
+	{
+		bCleared = Adventure->DeleteGame();
+	}
+	if (Context.Settings)
+	{
+		bCleared = Context.Settings->ResetToDefaults() && bCleared;
+		bCleared = CenizaSettingsStorage::DeleteCopies(CenizaSettingsStorage::GetDefaultPath()) && bCleared;
+		const FSettings& Settings = Context.Settings->GetSettings();
+		CenizaDisplay::Apply(Settings);
+		CenizaColorVision::Apply(Settings.Colorblind);
+	}
+	RefreshTextScale();
+	CloseSettings();
+	bDataCleared = bCleared;
 	Show();
 }
 
@@ -342,7 +416,9 @@ void FCenizaScreenHost::RefocusMenu()
 
 bool FCenizaScreenHost::HandlePauseKeyInMenu(const FKey& Key)
 {
-	if (Flow.Get() != EScreen::Paused || Flow.IsSettingsOpen() || bConfirmOpen)
+	// In a panel of the adventure Escape and the gamepad's B close it; the other pause keys open the pause menu over it.
+	const bool bFromPanel = Flow.Get() == EScreen::Panel && Key != EKeys::Escape && Key != EKeys::Gamepad_FaceButton_Right;
+	if ((Flow.Get() != EScreen::Paused && !bFromPanel) || Flow.IsSettingsOpen() || bConfirmOpen)
 	{
 		return false;
 	}
@@ -356,7 +432,14 @@ bool FCenizaScreenHost::HandlePauseKeyInMenu(const FKey& Key)
 	{
 		if (!Slot.IsEmpty() && Slot == Name)
 		{
-			Controller.ResumeGame();
+			if (bFromPanel)
+			{
+				Controller.PauseFromPanel();
+			}
+			else
+			{
+				Controller.ResumeGame();
+			}
 			return true;
 		}
 	}

@@ -31,6 +31,21 @@ namespace CenizaSettingsStorage
 		return FPaths::Combine(FPaths::ProjectSavedDir(), SettingsFolder, SettingsFileName);
 	}
 
+	bool DeleteCopies(const FString& Path)
+	{
+		IFileManager& FileManager = IFileManager::Get();
+		bool bNoneLeft = true;
+		for (const TCHAR* Suffix : {BackupSuffix, TempSuffix})
+		{
+			const FString Copy = Path + Suffix;
+			if (FileManager.FileExists(*Copy))
+			{
+				bNoneLeft &= FileManager.Delete(*Copy, false, true, true);
+			}
+		}
+		return bNoneLeft;
+	}
+
 	FCenizaSettingsLoadResult Load(const FString& Path)
 	{
 		FCenizaSettingsLoadResult Result;
