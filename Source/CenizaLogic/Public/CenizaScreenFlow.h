@@ -18,6 +18,8 @@ namespace Ceniza
 		Paused,
 		/** The player was defeated: the death screen (retry, or back to the start). */
 		Dead,
+		/** A panel of the game over the world (dialogue, shop, inventory): the world waits. */
+		Panel,
 	};
 
 	/**
@@ -33,6 +35,7 @@ namespace Ceniza
 		{
 			Screen = bSkipMenus ? EScreen::Playing : EScreen::Notice;
 			bSettings = false;
+			bPausedFromPanel = false;
 		}
 
 		/** Starts at the start screen (coming back from the arena: the notice was already read). */
@@ -74,7 +77,7 @@ namespace Ceniza
 			}
 		}
 
-		/** Back: closes Settings; Select to Start; Paused to Playing. Notice, Start and Playing have no back. */
+		/** Back: closes Settings; Select to Start; Paused to where it came from; Panel to Playing. The rest have no back. */
 		bool Back()
 		{
 			if (bSettings)
@@ -88,6 +91,10 @@ namespace Ceniza
 					Screen = EScreen::Start;
 					return true;
 				case EScreen::Paused:
+					Screen = bPausedFromPanel ? EScreen::Panel : EScreen::Playing;
+					bPausedFromPanel = false;
+					return true;
+				case EScreen::Panel:
 					Screen = EScreen::Playing;
 					return true;
 				default:
@@ -105,13 +112,35 @@ namespace Ceniza
 			return true;
 		}
 
-		/** The game pauses (key, or the window lost the focus). Only from Playing. */
-		bool Pause()
+		/** A game panel opens over the world. Only from Playing. */
+		bool OpenPanel()
 		{
 			if (Screen != EScreen::Playing)
 			{
 				return false;
 			}
+			Screen = EScreen::Panel;
+			return true;
+		}
+
+		bool ClosePanel()
+		{
+			if (Screen != EScreen::Panel)
+			{
+				return false;
+			}
+			Screen = EScreen::Playing;
+			return true;
+		}
+
+		/** The game pauses (key, or the window lost the focus). From Playing or from a panel, which comes back after. */
+		bool Pause()
+		{
+			if (Screen != EScreen::Playing && Screen != EScreen::Panel)
+			{
+				return false;
+			}
+			bPausedFromPanel = Screen == EScreen::Panel;
 			Screen = EScreen::Paused;
 			return true;
 		}
@@ -147,11 +176,13 @@ namespace Ceniza
 			}
 			Screen = EScreen::Start;
 			bSettings = false;
+			bPausedFromPanel = false;
 			return true;
 		}
 
 	private:
 		EScreen Screen = EScreen::Notice;
 		bool bSettings = false;
+		bool bPausedFromPanel = false;
 	};
 } // namespace Ceniza

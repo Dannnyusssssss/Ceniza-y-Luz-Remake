@@ -55,6 +55,9 @@ namespace Ceniza
 		/** Full health with StartHearts hearts, alive, nothing pending. */
 		void Reset(const FHealthParams& Params);
 
+		/** Alive with that many hearts and that life (a loaded game), nothing pending. Both are kept within the limits. */
+		void Restore(const FHealthParams& Params, int32 Hearts, int32 InQuarters);
+
 		/** Full health again with the same hearts (retry after a defeat). Keeps the hearts gained. */
 		void Revive();
 

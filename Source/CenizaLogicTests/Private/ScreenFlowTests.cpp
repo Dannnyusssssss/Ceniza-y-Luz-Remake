@@ -183,4 +183,32 @@ bool FScreenFlowDeathTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScreenFlowPanelTest, "CenizaYLuz.Logic.Screens.PanelPausesAndComesBack", CENIZA_LOGIC_TEST_FLAGS)
+bool FScreenFlowPanelTest::RunTest(const FString& Parameters)
+{
+	FScreenFlow Flow;
+	Flow.Begin(true);
+	TestTrue(TEXT("A panel opens over the game"), Flow.OpenPanel());
+	TestTrue(TEXT("It is a menu"), Flow.IsMenuUp());
+	TestFalse(TEXT("Not twice"), Flow.OpenPanel());
+	TestFalse(TEXT("Nobody falls in a panel"), Flow.Die());
+	TestTrue(TEXT("Pause from a panel"), Flow.Pause());
+	TestTrue(TEXT("Settings"), Flow.OpenSettings());
+	TestTrue(TEXT("Back closes the settings"), Flow.Back());
+	TestTrue(TEXT("Back resumes"), Flow.Back());
+	TestEqual(TEXT("To the panel again"), Flow.Get(), EScreen::Panel);
+	TestTrue(TEXT("Back closes the panel"), Flow.Back());
+	TestEqual(TEXT("Playing"), Flow.Get(), EScreen::Playing);
+	TestFalse(TEXT("Nothing to close"), Flow.ClosePanel());
+
+	TestTrue(TEXT("Open"), Flow.OpenPanel());
+	TestTrue(TEXT("Pause"), Flow.Pause());
+	TestTrue(TEXT("To start"), Flow.ToStart());
+	Flow.Begin(true);
+	TestTrue(TEXT("Pause while playing"), Flow.Pause());
+	TestTrue(TEXT("Back"), Flow.Back());
+	TestEqual(TEXT("The old panel is forgotten"), Flow.Get(), EScreen::Playing);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

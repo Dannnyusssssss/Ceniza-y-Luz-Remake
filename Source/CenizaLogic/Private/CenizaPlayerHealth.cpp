@@ -17,6 +17,13 @@ namespace Ceniza
 		Quarters = MaxQuarters;
 	}
 
+	void FPlayerHealth::Restore(const FHealthParams& Params, int32 Hearts, int32 InQuarters)
+	{
+		*this = FPlayerHealth();
+		MaxQuarters = QuartersFor(FMath::Min(Hearts, Params.MaxHearts), Params);
+		Quarters = FMath::Clamp(InQuarters, 1, MaxQuarters);
+	}
+
 	void FPlayerHealth::Revive()
 	{
 		Quarters = MaxQuarters;

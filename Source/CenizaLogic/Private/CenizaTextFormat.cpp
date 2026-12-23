@@ -70,6 +70,7 @@ namespace Ceniza
 			OneKey(TEXT("Controls.Pulse.Key"), EGameAction::Pulse),
 			OneKey(TEXT("Controls.Dash.Key"), EGameAction::Dash),
 			OneKey(TEXT("Controls.Interact.Key"), EGameAction::Interact),
+			OneKey(TEXT("Controls.LockOn.Key"), EGameAction::LockOn),
 			OneKey(TEXT("Controls.Inventory.Key"), EGameAction::Inventory),
 			TwoKeys(TEXT("Controls.Pause.Key"), EGameAction::Pause, 0, EGameAction::Pause, 1),
 			OneKey(TEXT("Controls.Mute.Key"), EGameAction::Mute),
