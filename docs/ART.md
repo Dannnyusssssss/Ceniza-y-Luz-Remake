@@ -38,7 +38,7 @@ acción `A_*` de `anims.blend`).
 | Fuente | Salida | Contenido |
 |---|---|---|
 | `Art/scripts/characters/alba.py` | `SK_Alba.fbx`, `T_Alba_Face.png`, `T_Alba_Body.png`, `T_Alba_Hair.png` | Alba |
-| `Art/scripts/characters/ciro.py` | `SK_Ciro.fbx`, `T_Ciro_Face.png` | Ciro |
+| `Art/scripts/characters/ciro.py` | `SK_Ciro.fbx`, `T_Ciro_Face.png`, `T_Ciro_Body.png`, `T_Ciro_Hair.png` | Ciro |
 | `Art/scripts/props/blade.py` | `SM_Blade.fbx` | La Hoja de Luz |
 | `Art/scripts/props/dummy.py` | `SM_Dummy.fbx` | Muñeco de práctica |
 | `Art/scripts/characters/anim.py` | `A_Idle.fbx` … `A_Fall.fbx` | Clips compartidos de los gemelos |
@@ -74,13 +74,13 @@ exportan nada: `enemies/brumilla_variants.py` (las variantes de diseño de la Br
 - **Materiales (ranuras):** personajes `Body`, `Hair` y `Face`; la Hoja `Blade` y `Hilt`; el muñeco `Body`;
   enemigos y proyectil `Body` y `Glow` (`Glow` lleva todo lo que brilla: ojos, brasas y su brillo blanco; es la
   ranura que se enciende como aviso de ataque). Los colores no van horneados: los pone el material del motor
-  según la región. La excepción es Alba, que lleva texturas pintadas (ver «Texturas de Alba»).
+  según la región. La excepción son los gemelos, que llevan texturas pintadas (ver «Texturas de Alba» y «Texturas de Ciro»).
 
 ### Regiones en el color de vértice
 
 Cada cara lleva un índice de región en el canal **R** del color de vértice (`R = índice × 16`, en bytes) y un
 tono en el canal **G** (255 = normal; menos en caras interiores, como el forro de la capa o del pelo). El canal **B**
-vale 255 en lo que no lleva contorno (el globo del ojo y las pestañas de Alba) y 0 en lo demás. A = 255.
+vale 255 en lo que no lleva contorno (el globo del ojo y las pestañas de los gemelos) y 0 en lo demás. A = 255.
 
 | Índice | Región | Índice | Región |
 |---|---|---|---|
@@ -131,7 +131,7 @@ cerrados (parpadeo), 2 esfuerzo o daño, 3 libre (copia de la neutra). RGB es el
 cobertura: el material mezcla la piel con RGB según A. Las caras del material `Face` tienen una UV plana que
 apunta a la celda 0; para cambiar de expresión se desplaza U en `celda / 4`.
 
-La celda de Alba mide 1024 (4096 × 1024 en total). La franja de arriba de cada celda, que siempre tapa el pelo,
+La celda de los gemelos mide 1024 (4096 × 1024 en total). La franja de arriba de cada celda, que siempre tapa el pelo,
 lleva pintados el cuello y el escote: van en la ranura `Face` para que la piel tenga el mismo tono que la cara.
 
 ### Texturas de Alba
@@ -144,12 +144,20 @@ calculada en reposo: el material (`M_CharPainted`) multiplica la textura por ese
 el contorno y permite ver a Alba con colores planos (`M_CharBody`) si faltan las texturas. `EdgeAmount` regula el filo de luz
 que llega por detrás, desde arriba a la izquierda de la pantalla (0 lo apaga).
 
+### Texturas de Ciro
+
+`T_Ciro_Body.png` y `T_Ciro_Hair.png`, 2048 × 2048, sRGB, con las mismas reglas que las de Alba. Las piezas propias
+son `ciro_face.py` (medidas de la cabeza y pintura de la cara), `ciro_hair.py` y `ciro_hair_paint.py` (pelo), `ciro_outfit.py` (ropa
+y equipo) y `ciro_cloth_paint.py` (reparto y pintura de la ropa). La construcción de la cabeza, las manos y las costuras es la de
+`alba_*.py`: Ciro pone en uso sus tablas con `in_use()` y al terminar deja las de Alba. `outfit_ciro.py` es la ropa anterior y ya no
+se usa. Los huesos `scarf_*` se conservan sin pesos: su bufanda nueva no lleva colas.
+
 ### Esqueleto común
 
 Alba y Ciro comparten **el mismo esqueleto**: la misma lista de huesos, en el mismo orden y con la misma pose de
 referencia (pose A). Por eso un solo juego de animaciones sirve para los dos. La altura de Ciro
 (`HeightScale` en `Data/Characters.csv`) la aplica el juego como escala de la malla; su cuerpo mide lo mismo
-que el de Alba y el pelo en punta suma unos 4 cm (173,5 cm en total sin escalar).
+que el de Alba y el pelo suma unos 5 cm (174,5 cm en total sin escalar).
 
 79 huesos:
 
@@ -161,8 +169,8 @@ que el de Alba y el pelo en punta suma unos 4 cm (173,5 cm en total sin escalar)
   hoja, Z hacia el filo que sigue a los nudillos e Y como normal de la palma. `SM_Blade` está construida en esos
   ejes: se acopla al hueso sin desplazamiento.
 - Pelo: `hair_side_l/r_01..02`, `hair_back_l/c/r_01..03`, `hair_top_01`.
-- Ropa: `cape_l/c/r_01..03` (capa de Alba), `scarf_l/r_01..04` (bufanda de Ciro) y
-  `skirt_front|side|back_l/r` (falda de Alba, un hueso por panel, de la cintura al bajo).
+- Ropa: `cape_l/c/r_01..03` (capa de Alba), `scarf_l/r_01..04` (sin pesos) y
+  `skirt_front|side|back_l/r` (falda de Alba y faldones del chaleco de Ciro, un hueso por panel, de la cintura al bajo).
 
 Cada gemelo solo pesa los huesos de su ropa; los demás existen sin pesos para mantener el esqueleto común.
 Máximo 4 huesos por vértice, pesos normalizados.
@@ -236,7 +244,7 @@ CSV. Si cambian esos tiempos, se vuelven a generar los clips.
 | Modelo | Triángulos | Materiales | Huesos | Texturas |
 |---|---|---|---|---|
 | `SK_Alba` | ≤ 280 000 | ≤ 6 | ≤ 90 | ≤ 2048² (la cara, 4096 × 1024) |
-| `SK_Ciro` | ≤ 60 000 | ≤ 6 | ≤ 90 | ≤ 2048² |
+| `SK_Ciro` | ≤ 280 000 | ≤ 6 | ≤ 90 | ≤ 2048² (la cara, 4096 × 1024) |
 | Objetos (`SM_Blade`, `SM_Dummy`, `SM_TiradorProjectile`) | ≤ 5 000 | ≤ 2 | 0 | — |
 | Enemigos (`SK_Brumilla`, `SK_Acechador`, `SK_Coloso`, `SK_Tirador`) | ≤ 25 000 | ≤ 4 | ≤ 40 | ≤ 2048² |
 
@@ -249,3 +257,71 @@ impacto la Hoja esté delante.
 En los enemigos: ranuras `Body` y `Glow` (cada cara en la suya según su región), huesos del módulo, pesos,
 alto, que los ojos miren a +X y, en cada clip, duración frente a los CSV (±1 fotograma), raíz quieta y que la
 malla deformada no baje del suelo.
+
+## Lumbre: personajes no jugables y objetos
+
+| Comando | Fuente | Salida |
+|---|---|---|
+| `./Scripts/art.ps1 -Only Oren` | `npcs/oren.py` | `SK_Oren.fbx`, `T_Oren_Face.png`, `T_Oren_Body.png`, `T_Oren_Hair.png` |
+| `./Scripts/art.ps1 -Only Villager` | `npcs/villager.py` | `SK_Villager.fbx`, `T_Villager_Face_<Nombre>.png` (una por aldeano) |
+| `./Scripts/art.ps1 -Only LumbreProps` | `props/lumbre_props.py` | `SM_Chest`, `SM_ChestLid`, `SM_Beacon`, `SM_Spark`, `SM_Key`, `SM_Switch`, `SM_PressurePlate` (`.fbx`) |
+
+Los `.blend` son `Art/source/oren.blend`, `villager.blend` y `lumbre_props.blend`; vistas previas en
+`previews\hito4\D\`. La parte común de los personajes está en `npcs/npc_kit.py`.
+
+### Oren y el aldeano base
+
+- **Esqueleto:** el de los gemelos, idéntico (79 huesos, misma lista, orden y pose de referencia que `SK_Ciro`; la
+  comprobación lo compara hueso a hueso). Se importan sobre `SKEL_Twins` y usan sus clips. El volumen propio (la barriga
+  de Oren) solo cambia la malla. Ranuras `Body`, `Hair` y `Face`, regiones como los gemelos (sin `Cloth`, `Blade`,
+  `Hilt` ni `Guard`) y oclusión ambiental multiplicada en el canal **G**.
+- **Colores:** su fila de `Data/Npcs.csv` (`SkinColor` … `BootsColor`); la columna `HeightScale` la aplica el juego como
+  escala de la malla.
+- **Oren:** texturas pintadas en las tres ranuras, como Alba (`M_CharPainted`): `T_Oren_Body` (2048², horneada desde
+  su paleta con variaciones de pincel), `T_Oren_Hair` (1024², una tira de la raíz a la punta que comparten todos los
+  mechones) y el atlas `T_Oren_Face` con bigote y perilla. Si cambian sus colores en `Npcs.csv`, se vuelve a generar.
+- **Aldeano:** una sola malla para todas las filas con `Model = Villager`. El cuerpo y el pelo van con colores por
+  región (`M_CharBody`): cada aldeano es una instancia de material con los colores de su fila. Solo el atlas de la
+  cara cambia por aldeano (iris y cejas): `T_Villager_Face_<Nombre>`.
+
+### Objetos de Lumbre
+
+Mallas fijas con ranuras `Body` y `Glow` (`SM_Spark`, solo `Glow`); `Glow` lleva lo que brilla y es la ranura que el
+juego enciende o apaga (interruptor, placa, faro). La región va en el canal **R** con significado propio:
+
+| Índice | Parte | Color sugerido | Ranura |
+|---|---|---|---|
+| 0 | Brillo blanco | `#fff4d6` | Glow |
+| 1 | Madera | `#8a5a3b` | Body |
+| 2 | Brasa | `#ffad4a` | Glow |
+| 3 | Interior / hierro oscuro | `#2b2228` | Body |
+| 4 | Madera clara | `#a8744a` | Body |
+| 5 | Madera oscura | `#5e3b27` | Body |
+| 6 | Latón | `#d4a24c` | Body |
+| 7 | Piedra | `#9a958f` | Body |
+| 8 | Piedra oscura | `#6b6670` | Body |
+| 9 | Hierro | `#4d4852` | Body |
+
+| Malla | Medidas (cm) | Origen y notas |
+|---|---|---|
+| `SM_Chest` | 83 × 56 × 40 | Suelo, centro. Hueco con fondo de brasa |
+| `SM_ChestLid` | 80 × 55 × 24 | Bisagra (arista trasera de arriba), a (-26,2; 0; 40) del origen del cofre. Se abre girando sobre su eje Y local (en Unreal, cabeceo positivo, unos 105°) |
+| `SM_Beacon` | 81 × 81 × 183 | Suelo, centro. La luz va en (0; 0; 152), en el centro del cristal |
+| `SM_Spark` | 8 × 13 × 14 | Centro (flota y gira) |
+| `SM_Key` | 20 × 3 × 8 | Centro |
+| `SM_Switch` | 40 × 40 × 102 | Suelo, centro |
+| `SM_PressurePlate` | 100 × 100 × 8 | Suelo, centro |
+
+Presupuestos: `SK_Oren` ≤ 60 000 triángulos, `SK_Villager` ≤ 30 000 (≤ 6 materiales, ≤ 90 huesos, texturas ≤ 2048²); cada
+objeto ≤ 5 000 triángulos y ≤ 2 materiales. La comprobación de los objetos mira triángulos, ranuras (cada cara en la de su
+región), regiones válidas, que no haya esqueleto y el origen de cada malla.
+
+### Luciérnagas
+`NS_Fireflies` (`/Game/VFX`, Niagara) lo crea `Content/Python/build_fireflies.py`, que `build_lumbre_materials.py` lanza como
+segunda fase: puntos cálidos que flotan dentro de una caja de 12 × 12 × 2 m (unos 60 a la vez, en CPU). Usa el material
+`M_Firefly`. El plugin oficial `CascadeToNiagaraConverter` solo se activa en esa sesión del editor; el juego no lo necesita.
+
+## Lectura de los FBX en Unreal
+Las mallas con esqueleto se importan con el lector `ufbx` de Interchange (`Content/Python/fbx_reader.py`). El lector por
+defecto rechaza la pose de enlace de estos esqueletos y deja los pies girados alrededor del tobillo; el aviso del registro
+habla de poses de vinculación no válidas. Los clips y las mallas estáticas usan el lector por defecto.
