@@ -17,6 +17,9 @@ PROPS = "/Game/Props/Lumbre/"
 SHAPES = "/Engine/BasicShapes/"
 DOME = "/Game/Maps/Meshes/SM_ZoneDome"
 MIST = MAT + "/Env/M_ZoneMist"
+# Materials with their own version in the village (build_env_materials.LUMBRE).
+LUMBRE_SKIN = ("Path", "Stone", "StoneMoss", "Wood", "WoodDark", "Plaster", "Roof")
+SKY_MAT = MAT + "/Env/M_SkyPainted"
 
 
 def load(path):
@@ -93,9 +96,46 @@ class Level:
 
     def shape(self, name, loc, size, material, **kw):
         """Basic shape given by its full size in cm; material = suffix of MI_Env_ or a full path."""
+        if material and self.zone["id"] == "Lumbre" and material in LUMBRE_SKIN:
+            material += "_Lumbre"
         if material and not material.startswith("/"):
             material = ENV + "MI_Env_" + material
         return self.mesh(SHAPES + name, loc, (size[0] / 100.0, size[1] / 100.0, size[2] / 100.0), material, **kw)
+
+    def instances(self, path, transforms, kind, material=None, slot=None, collide=False, shadow=True, cull=(0.0, 0.0),
+                  wpo_off=0):
+        """One actor with a hierarchical instanced component: many copies of a mesh in few draw calls."""
+        if not transforms:
+            return None
+        a = ELL.spawn_actor_from_class(unreal.Actor, unreal.Vector(0, 0, 0), rot())
+        sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+        root = sds.k2_gather_subobject_data_for_instance(a)[0]
+        handle, reason = sds.add_new_subobject(unreal.AddNewSubobjectParams(
+            parent_handle=root, new_class=unreal.HierarchicalInstancedStaticMeshComponent))
+        data = sds.k2_find_subobject_data_from_handle(handle)
+        c = unreal.SubobjectDataBlueprintFunctionLibrary.get_associated_object(data)
+        if c is None:
+            raise RuntimeError("No se pudo crear el componente de instancias: " + str(reason))
+        c.set_mobility(unreal.ComponentMobility.STATIC)
+        c.set_static_mesh(load(path))
+        if material:
+            c.set_material(c.get_material_index(slot), load(material))
+        if not collide:
+            c.set_collision_profile_name("NoCollision")
+            c.set_editor_property("can_ever_affect_navigation", False)
+        else:
+            c.set_collision_profile_name("BlockAll")
+        c.set_editor_property("cast_shadow", shadow)
+        c.set_editor_property("affect_distance_field_lighting", False)
+        c.set_editor_property("instance_start_cull_distance", int(cull[0]))
+        c.set_editor_property("instance_end_cull_distance", int(cull[1]))
+        c.set_editor_property("world_position_offset_disable_distance", int(wpo_off))
+        # The sway is a few centimetres: keep the virtual shadow cached.
+        c.set_editor_property("shadow_cache_invalidation_behavior", unreal.ShadowCacheInvalidationBehavior.RIGID)
+        c.add_instances(transforms, False, True)
+        self.register(a, "", kind)
+        unreal.log("ZONES %s instances %s %s: %d" % (self.zone["id"], kind, path.rsplit("/", 1)[1], c.get_instance_count()))
+        return a
 
     def point(self, loc, yaw, ident, kind):
         a = ELL.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(*loc), rot(yaw=yaw))
@@ -207,46 +247,89 @@ def build_mist():
     eal.save_loaded_asset(m, only_if_is_dirty=False)
 
 
-# Per zone: sun (pitch, yaw, colour), fog (density, colour), sky light intensity.
+# Per zone: sun (pitch, yaw, colour), sun size in degrees, fog (density, start, inscattering), sky light (intensity, tint).
+# Lumbre: late warm afternoon, violet fill so that shade keeps its colour, painted sky (no physical atmosphere, no
+# volumetric fog). Its fog colour is given as the colour seen on screen.
 MOODS = {
-    "Lumbre": ((-38.0, 55.0), (255, 230, 196), 0.008, (0.85, 0.72, 0.62), 1.7),
-    "Bosque": ((-50.0, 62.0), (255, 242, 212), 0.016, (0.3, 0.68, 0.72), 1.8),
+    "Lumbre": ((-30.0, 55.0), (255, 232, 188), 2.0),
+    "Bosque": ((-50.0, 62.0), (255, 242, 212), 0.5357),
 }
+BOSQUE_FOG = (0.016, 1500.0, (0.3, 0.68, 0.72))
+BOSQUE_SKY = (2.0, 2.6, 2.8)
+LUMBRE_FOG = (0.012, 2500.0, "e9c6ac")
+LUMBRE_SKY_LIGHT = (1.15, (214, 222, 255))
+# Exposure of the maps (manual, bias 7.5): scene radiance x this = input of the tone curve. Used to paint exact colours.
+EXPOSURE_SCALE = 1.0
 
 
-SKY = {"Lumbre": (2.6, 2.6, 2.8), "Bosque": (2.0, 2.6, 2.8)}
+def screen_colour(hex_colour, scale=EXPOSURE_SCALE):
+    """Radiance that shows as the given sRGB colour: inverse of the tone curve used by M_PP_Anime."""
+    m, n, s = 0.89, 1.68, 3.65
+    out = []
+    for i in (0, 2, 4):
+        v = int(hex_colour[i:i + 2], 16) / 255.0
+        lin = min(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4, m * 0.985)
+        out.append((s * lin / (m - lin)) ** (1.0 / n) / scale)
+    return unreal.LinearColor(out[0], out[1], out[2], 1.0)
+
+
+def spawn_sky_dome():
+    """Painted sky: a huge inverted sphere, part of the sky light capture, beyond the fog."""
+    a = ELL.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), rot())
+    c = a.static_mesh_component
+    c.set_static_mesh(load(SHAPES + "Sphere"))
+    c.set_material(0, load(SKY_MAT))
+    a.set_actor_scale3d(unreal.Vector(1000, 1000, 1000))  # radius 500 m
+    c.set_collision_profile_name("NoCollision")
+    c.set_editor_property("can_ever_affect_navigation", False)
+    c.set_cast_shadow(False)
+    c.set_editor_property("affect_distance_field_lighting", False)
+    a.set_actor_label("SkyDome")
 
 
 def spawn_light_and_post(zone_id):
     """Same setup as L_Arena (Lumen, manual exposure, anime post-process, bloom), with the mood of the zone."""
-    (pitch, yaw), sun_color, density, fog_color, sky_intensity = MOODS[zone_id]
+    (pitch, yaw), sun_color, sun_size = MOODS[zone_id]
+    village = zone_id == "Lumbre"
     sun = ELL.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 500), rot(pitch, yaw))
     sun.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
     lc = sun.get_component_by_class(unreal.DirectionalLightComponent)
     lc.set_editor_property("intensity", 10.0)
     lc.set_editor_property("light_color", unreal.Color(r=sun_color[0], g=sun_color[1], b=sun_color[2], a=255))
-    lc.set_editor_property("atmosphere_sun_light", True)
+    lc.set_editor_property("light_source_angle", sun_size)  # soft shadow edges
+    lc.set_editor_property("atmosphere_sun_light", not village)
     lc.set_editor_property("cast_shadows", True)
     sun.set_actor_label("Sun")
-    atmosphere = ELL.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0))
-    atmosphere.set_actor_label("SkyAtmosphere")
-    # The manual exposure of the anime look leaves the physical sky murky: lift only what is seen of it.
-    atmosphere.get_component_by_class(unreal.SkyAtmosphereComponent).set_editor_property(
-        "sky_luminance_factor", unreal.LinearColor(*SKY[zone_id], 1.0))
+    if village:
+        spawn_sky_dome()
+    else:
+        atmosphere = ELL.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0))
+        atmosphere.set_actor_label("SkyAtmosphere")
+        # The manual exposure of the anime look leaves the physical sky murky: lift only what is seen of it.
+        atmosphere.get_component_by_class(unreal.SkyAtmosphereComponent).set_editor_property(
+            "sky_luminance_factor", unreal.LinearColor(*BOSQUE_SKY, 1.0))
     sky = ELL.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 300))
     sky.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
     skc = sky.get_component_by_class(unreal.SkyLightComponent)
     skc.set_editor_property("real_time_capture", True)
-    skc.set_editor_property("intensity", sky_intensity)
+    skc.set_editor_property("intensity", LUMBRE_SKY_LIGHT[0] if village else 1.8)
+    if village:
+        r, g, b = LUMBRE_SKY_LIGHT[1]
+        skc.set_editor_property("light_color", unreal.Color(r=r, g=g, b=b, a=255))
     sky.set_actor_label("SkyLight")
     fog = ELL.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 100))
     fc = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
+    density, start, colour = LUMBRE_FOG if village else BOSQUE_FOG
     fc.set_editor_property("fog_density", density)
     fc.set_editor_property("fog_height_falloff", 0.25)
-    fc.set_editor_property("start_distance", 1500.0)
-    fc.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(*fog_color, 1.0))
-    fc.set_editor_property("enable_volumetric_fog", True)
-    fc.set_editor_property("volumetric_fog_distance", 6000.0)
+    fc.set_editor_property("start_distance", start)
+    fc.set_editor_property("fog_inscattering_luminance", screen_colour(colour) if village
+                           else unreal.LinearColor(*colour, 1.0))
+    if village:
+        fc.set_editor_property("fog_cutoff_distance", 40000.0)  # the painted sky stays clean
+    else:
+        fc.set_editor_property("enable_volumetric_fog", True)
+        fc.set_editor_property("volumetric_fog_distance", 6000.0)
     fog.set_actor_label("Fog")
 
     ppv = ELL.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
@@ -270,7 +353,7 @@ def spawn_light_and_post(zone_id):
     put("bloom_intensity", 3.5)
     put("bloom_threshold", 0.2)
     put("bloom_size_scale", 8.0)
-    wb = unreal.WeightedBlendables(array=[unreal.WeightedBlendable(weight=1.0, object=load(MAT + "/M_PP_Anime"))])
+    wb = unreal.WeightedBlendables(array=[unreal.WeightedBlendable(weight=1.0, object=load(MAT + ("/MI_PP_Anime_Lumbre" if village else "/M_PP_Anime")))])
     s.set_editor_property("weighted_blendables", wb)
     ppv.set_editor_property("settings", s)
     ppv.set_actor_label("PostProcess_" + zone_id)

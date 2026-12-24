@@ -10,6 +10,13 @@ from zones_common import ELL, MAT, MIST, PROPS, SHAPES, load, rot, turn
 GLOW = MAT + "/MI_Lumbre_GlowOn"
 
 
+def outline(actor, round_shape=False):
+    """Outline of what the player can use or open (inverted hull as overlay material of the component)."""
+    hull = load(MAT + ("/MI_OutlineProp_Round" if round_shape else "/MI_OutlineProp_Box"))
+    actor.static_mesh_component.set_editor_property("overlay_material", hull)
+    return actor
+
+
 def house(lv, s):
     x, y, sx, sy = s["X"], s["Y"], s["sizeX"], s["sizeY"]
     ident = s["id"]
@@ -92,8 +99,8 @@ def lantern(lv, s):
 
 def sanctuary(lv, s):
     x, y, sx, sy, ident = s["X"], s["Y"], s["sizeX"], s["sizeY"], s["id"]
-    root = lv.shape("Cube", (x, y, 0), (sx, sy, 4), "Stone", ident=ident, kind="Structure", collide=False)
-    lv.shape("Cylinder", (x, y, 1), (sx * 0.7, sy * 0.7, 4), "StoneMoss", parent=root, ident=ident, collide=False)
+    # The paving is part of the ground material; the flat actor only carries the id of the structure.
+    root = lv.shape("Cube", (x, y, 0), (sx, sy, 4), "Stone", ident=ident, kind="Structure", collide=False, visible=False)
     for px in (-450, 450):
         for py in (-450, 450):
             lv.shape("Cube", (x + 50 + px, y + py, 370), (120, 120, 30), "StoneMoss", parent=root, ident=ident, collide=False)
@@ -114,7 +121,7 @@ def stones(lv, s):
     x, y, ident = s["X"], s["Y"], s["id"]
     radius = s["sizeX"] / 2.0
     root = lv.shape("Cylinder", (x, y, 0), (s["sizeX"] * 0.8, s["sizeY"] * 0.8, 3), "StoneMoss", ident=ident,
-                    kind="Structure", collide=False)
+                    kind="Structure", collide=False, visible=False)  # its floor is painted by the ground material
     for i in range(10):
         a = 36.0 * i
         if 45 < a < 135:
@@ -149,13 +156,14 @@ def gate(lv, g):
         n = max(3, int(half * 2 // 55))
         for i in range(n):
             t = -half + (i + 0.5) * half * 2 / n
-            lv.shape("Cylinder", at(t, h * 0.45), (18, 18, h * 0.9), "WoodDark", parent=root, ident=ident, collide=False)
-            lv.shape("Cone", at(t, h * 0.9 + 14), (30, 30, 30), "Stone", parent=root, ident=ident, collide=False)
+            outline(lv.shape("Cylinder", at(t, h * 0.45), (18, 18, h * 0.9), "WoodDark", parent=root, ident=ident,
+                             collide=False), True)
+            outline(lv.shape("Cone", at(t, h * 0.9 + 14), (30, 30, 30), "Stone", parent=root, ident=ident, collide=False), True)
         for z in (h * 0.22, h * 0.72):
             size = (26, half * 2, 18) if along_y else (half * 2, 26, 18)
-            lv.shape("Cube", at(0, z), size, "Wood", parent=root, ident=ident, collide=False)
+            outline(lv.shape("Cube", at(0, z), size, "Wood", parent=root, ident=ident, collide=False))
         if g["opens"]["kind"] == "key":
-            lv.shape("Sphere", at(0, h * 0.47), (44, 44, 44), GLOW, parent=root, ident=ident, collide=False)
+            outline(lv.shape("Sphere", at(0, h * 0.47), (44, 44, 44), GLOW, parent=root, ident=ident, collide=False), True)
     for side in (-1, 1):
         lv.shape("Cube", at(side * (half + 28), h * 0.55), (70, 56, h * 1.1) if along_y else (56, 70, h * 1.1), "Stone",
                  kind="GatePost")
@@ -164,16 +172,16 @@ def gate(lv, g):
 def chest(lv, c):
     x, y, yaw, ident = c["X"], c["Y"], c["YawDegrees"], c["id"]
     z = lv.ground(x, y)
-    base = lv.mesh(PROPS + "SM_Chest", (x, y, z), rotation=rot(yaw=yaw), ident=ident, kind="Chest")
+    base = outline(lv.mesh(PROPS + "SM_Chest", (x, y, z), rotation=rot(yaw=yaw), ident=ident, kind="Chest"))
     px, py = turn(-26.2, 0.0, yaw)
-    lv.mesh(PROPS + "SM_ChestLid", (x + px, y + py, z + 40), rotation=rot(yaw=yaw), parent=base, ident=ident, collide=False,
-            movable=True)
+    outline(lv.mesh(PROPS + "SM_ChestLid", (x + px, y + py, z + 40), rotation=rot(yaw=yaw), parent=base, ident=ident,
+                    collide=False, movable=True))
 
 
 def beacon(lv, b):
     x, y, ident = b["X"], b["Y"], b["id"]
     z = lv.ground(x, y)
-    base = lv.mesh(PROPS + "SM_Beacon", (x, y, z), ident=ident, kind="Beacon")
+    base = outline(lv.mesh(PROPS + "SM_Beacon", (x, y, z), ident=ident, kind="Beacon"), True)
     lv.light((x, y, z + 152), (255, 204, 120), 14.0, 800.0, ident=ident, parent=base)
 
 
@@ -205,8 +213,9 @@ def sign(lv, s, yaw):
     """yaw = direction the written face looks at."""
     x, y, ident = s["X"], s["Y"], s["id"]
     z = lv.ground(x, y)
-    board = lv.shape("Cube", (x, y, z + 118), (10, 110, 70), "Wood", rotation=rot(yaw=yaw), ident=ident, kind="Sign")
-    lv.shape("Cylinder", (x, y, z + 45), (14, 14, 90), "WoodDark", parent=board, ident=ident, collide=False)
+    board = outline(lv.shape("Cube", (x, y, z + 118), (10, 110, 70), "Wood", rotation=rot(yaw=yaw), ident=ident,
+                             kind="Sign"))
+    outline(lv.shape("Cylinder", (x, y, z + 45), (14, 14, 90), "WoodDark", parent=board, ident=ident, collide=False), True)
     for dz, width in ((18, 76), (0, 84), (-18, 60)):
         px, py = turn(6, 0, yaw)
         lv.shape("Cube", (x + px, y + py, z + 118 + dz), (2, width, 6), "WoodDark", rotation=rot(yaw=yaw), parent=board,
@@ -242,7 +251,8 @@ def sequence_puzzle(lv, p):
     for sw in p["switches"]:
         x, y, ident = sw["X"], sw["Y"], sw["id"]
         z = lv.ground(x, y)
-        stone = lv.shape("Cube", (x, y, z + 75), (100, 60, 150), "StoneMoss", ident=ident, kind="Switch", movable=True)
+        stone = outline(lv.shape("Cube", (x, y, z + 75), (100, 60, 150), "StoneMoss", ident=ident, kind="Switch",
+                                 movable=True))
         symbol(lv, sw["symbol"], x, y + 32, z + 100, stone, ident, "StoneMoss")
 
 
@@ -269,27 +279,24 @@ def blocks_puzzle(lv, p):
     def cell(c):
         return origin["X"] + c["row"] * size, origin["Y"] + c["col"] * size
 
-    for row in range(p["rows"]):
-        for col in range(p["cols"]):
-            x, y = cell({"col": col, "row": row})
-            lv.shape("Cube", (x, y, 0), (size - 8, size - 8, 3), "Stone" if (row + col) % 2 else "StoneMoss",
-                     kind="PuzzleFloor", collide=False)
+    # The grid on the floor is painted by the ground material (env_textures.set_zone_ground).
     for i, c in enumerate(p["solids"]):
         x, y = cell(c)
         lv.shape("Cube", (x, y, 80), (size - 20, size - 20, 160), "StoneMoss", ident="%s.Solid%02d" % (ident, i + 1),
                  kind="Solid")
     for i, c in enumerate(p["plates"]):
         x, y = cell(c)
-        lv.mesh(PROPS + "SM_PressurePlate", (x, y, 2), ident="%s.Plate%02d" % (ident, i + 1), kind="Plate", movable=True,
-                collide=False)
+        outline(lv.mesh(PROPS + "SM_PressurePlate", (x, y, 2), ident="%s.Plate%02d" % (ident, i + 1), kind="Plate",
+                        movable=True, collide=False))
     for i, c in enumerate(p["blocks"]):
         x, y = cell(c)
         name = "%s.Block%02d" % (ident, i + 1)
-        block = lv.shape("Cube", (x, y, 80), (160, 160, 160), "Wood", ident=name, kind="PushBlock", movable=True)
+        block = outline(lv.shape("Cube", (x, y, 80), (160, 160, 160), "Wood", ident=name, kind="PushBlock", movable=True))
         block.static_mesh_component.set_editor_property("can_ever_affect_navigation", False)
         for dx, dy, sx, sy in ((81, 0, 4, 130), (-81, 0, 4, 130), (0, 81, 130, 4), (0, -81, 130, 4)):
             for dz in (-55, 55):
-                lv.shape("Cube", (x + dx, y + dy, 80 + dz), (sx, sy, 20), "WoodDark", parent=block, ident=name, collide=False)
+                outline(lv.shape("Cube", (x + dx, y + dy, 80 + dz), (sx, sy, 20), "WoodDark", parent=block, ident=name,
+                                 collide=False))
     reset = p["reset"]
-    lv.mesh(PROPS + "SM_Switch", (reset["X"], reset["Y"], lv.ground(reset["X"], reset["Y"])), ident=reset["id"],
-            kind="Reset", movable=True)
+    outline(lv.mesh(PROPS + "SM_Switch", (reset["X"], reset["Y"], lv.ground(reset["X"], reset["Y"])), ident=reset["id"],
+                    kind="Reset", movable=True), True)

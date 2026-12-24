@@ -1,7 +1,8 @@
 """Builds /Game/Maps/L_Lumbre and /Game/Maps/L_Bosque from Data/Zones.json and Data/Puzzles.json (centimetres): ground, hills,
 paths, blocks, structures, trees and rocks (fixed seed), chests, beacons, people, signs, gates, puzzle pieces, entry points,
 exits, enemy points, light, post-process and the NavMesh of both agents. Placement only. It rebuilds the maps in place, so do
-not edit them by hand. Run: ./Scripts/import.ps1 -Script build_zones.py   (needs the materials, props and characters).
+not edit them by hand. Run: ./Scripts/import.ps1 -Script build_zones.py   (needs the materials, props, characters and
+import_nature.py).
 
 Actors the game looks up: label and first tag = id, second tag = kind (see zones_common.py). Kinds: Entry, Chest, Beacon, Npc,
 Sign, Gate, Exit, EnemyGroup, Switch, Mural, Reset, PushBlock, Plate, Solid, Structure, Block. Also "PlayerStart" (default
@@ -20,7 +21,9 @@ import time
 import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import env_textures  # noqa: E402
 import zones_pieces as pieces  # noqa: E402
+from zones_corner import corner  # noqa: E402
 from zones_scatter import scatter, segment_distance  # noqa: E402
 from zones_common import DOME, ELL, ENV, MAT, Level, build_dome, build_mist, eal, rot, spawn_light_and_post  # noqa: E402
 
@@ -37,6 +40,10 @@ CAMERAS = {
         "Cam_Sanctuary": ((500, -500, 380), (1650, -1450, 120)),
         "Cam_Gate": ((1500, 250, 300), (2500, 0, 140)),
         "Cam_Top": ((-3300, -2600, 3600), (100, 100, 0)),
+        # The corner of Oren: entering from the path, under a tree and the grass up close.
+        "Cam_Corner": ((-60, 130, 280), (1150, 1500, 190)),
+        "Cam_CornerTree": ((1330, 420, 210), (2150, 1150, 290)),
+        "Cam_CornerGrass": ((1900, 1250, 95), (2420, 1750, 40)),
     },
     "Bosque": {
         "Cam_Start": ((-3900, 0, 320), (-2400, 100, 80)),
@@ -68,17 +75,11 @@ def terrain(lv):
     for b in z["bumps"]:
         lv.mesh(DOME, (b["X"], b["Y"], 0), (b["radius"] / 100.0, b["radius"] / 100.0, b["height"] / 100.0),
                 ENV + "MI_Env_" + grass, ident=b["id"], kind="Bump", shadow=False)
-    for i, p in enumerate(z["paths"]):
-        length = math.hypot(p["BX"] - p["AX"], p["BY"] - p["AY"])
-        yaw = math.degrees(math.atan2(p["BY"] - p["AY"], p["BX"] - p["AX"]))
-        plaza = p["id"] == "Lumbre.Path04"
-        mat = "Stone" if plaza else "Path"
-        top = 0.3 + 0.08 * i + (0.7 if plaza else 0.0)  # almost flush: no rim for the contour to draw
-        lv.shape("Cube", ((p["AX"] + p["BX"]) / 2, (p["AY"] + p["BY"]) / 2, top - 2), (length, p["width"], 4), mat,
-                 rotation=rot(yaw=yaw), ident=p["id"], kind="Path", collide=False, shadow=False)
-        for n, (x, y) in enumerate(((p["AX"], p["AY"]), (p["BX"], p["BY"]))):
-            lv.shape("Cylinder", (x, y, top - 2.03 - 0.01 * n), (p["width"], p["width"], 4), mat, kind="PathEnd",
-                     collide=False, shadow=False)
+    # Paths, paving and the puzzle grid are painted by the ground material (mask made from the data); each path keeps a
+    # point with its id.
+    for p in z["paths"]:
+        x, y = (p["AX"] + p["BX"]) / 2, (p["AY"] + p["BY"]) / 2
+        lv.point((x, y, lv.ground(x, y)), 0.0, p["id"], "Path")
     # Unseen walls at the edge of the zone.
     for x, y, sx, sy in ((hx + 60, 0, 100, hy * 2 + 220), (-hx - 60, 0, 100, hy * 2 + 220),
                          (0, hy + 60, hx * 2 + 220, 100), (0, -hy - 60, hx * 2 + 220, 100)):
@@ -179,6 +180,8 @@ def build_zone(zone, puzzles, npcs):
         (pieces.blocks_puzzle if p["kind"] == "blocks" else pieces.sequence_puzzle)(lv, p)
     markers(lv)
     scatter(lv, puzzles)
+    if zone["id"] == "Lumbre":
+        corner(lv)
     side = lambda half: (half + 100.0) * 2.0 / 200.0  # noqa: E731
     vol = ELL.spawn_actor_from_class(unreal.NavMeshBoundsVolume, unreal.Vector(0, 0, 300))
     vol.set_actor_scale3d(unreal.Vector(side(zone["halfX"]), side(zone["halfY"]), 4.0))
@@ -280,7 +283,10 @@ def run():
     eal.make_directory(MAPS)
     build_dome()
     build_mist()
-    for zone_id in ZONES:
+    env_textures.refresh_masks()
+    # CENIZA_ZONES=Lumbre rebuilds only that map (the other one stays byte for byte).
+    wanted = [z for z in ZONES if z in os.environ.get("CENIZA_ZONES", ",".join(ZONES)).split(",")]
+    for zone_id in wanted:
         if eal.does_asset_exist(map_path(zone_id)):
             ELL.load_level(map_path(zone_id))
             keep = ("Brush", "WorldSettings", "DefaultPhysicsVolume")
@@ -296,7 +302,7 @@ def run():
                                     "Part" if a.tags else a.get_class().get_name() for a in actors)
         unreal.log("ZONES KINDS %s %s" % (zone_id, dict(sorted(kinds.items()))))
         unreal.log("MAP %s (geometry saved, %d actors)" % (map_path(zone_id), len(actors)))
-    for zone_id in ZONES:
+    for zone_id in wanted:
         launch_navmesh_phase(zone_id)
 
 

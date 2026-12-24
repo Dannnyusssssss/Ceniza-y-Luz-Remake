@@ -59,18 +59,25 @@ def cheap(actor, far=0.0):
     return c
 
 
+def in_corner(lv, x, y):
+    """Corner of Oren in the village, dressed by zones_corner.py with the new models instead of primitives."""
+    return lv.zone["id"] == "Lumbre" and x > 300 and y > 400
+
+
 def tree(lv, rng, x, y, leaves, near):
+    skip = in_corner(lv, x, y)  # the random numbers are drawn anyway: the rest of the map does not change
     z = lv.ground(x, y)
     height = rng.uniform(300, 430)
     trunk = rng.uniform(42, 66)
-    lv.shape("Cylinder", (x, y, z + height / 2), (trunk, trunk, height), "Bark", kind="Tree", collide=near)
+    if not skip:
+        lv.shape("Cylinder", (x, y, z + height / 2), (trunk, trunk, height), "Bark", kind="Tree", collide=near)
     crown = rng.uniform(250, 370)
     mat = rng.choice(leaves)
     blobs = [(0.0, 0.0, 40.0, crown)]
     for i in range(3 if near else 1):
         a = math.radians(120 * i + rng.uniform(0, 90))
         blobs.append((math.cos(a) * crown * 0.33, math.sin(a) * crown * 0.33, rng.uniform(-10, 130), crown * rng.uniform(0.52, 0.72)))
-    for dx, dy, dz, d in blobs:
+    for dx, dy, dz, d in [] if skip else blobs:
         a = lv.shape("Sphere", (x + dx, y + dy, z + height + dz), (d, d, d * 0.8), mat, kind="Canopy", collide=False)
         c = cheap(a)
         c.set_editor_property("world_position_offset_disable_distance", 2500)
@@ -117,9 +124,11 @@ def scatter(lv, puzzles):
 
     def rock(x, y):
         d = rng.uniform(60, 170)
-        lv.shape("Sphere", (x, y, lv.ground(x, y) + d * 0.18), (d, d * rng.uniform(0.6, 0.9), d * rng.uniform(0.45, 0.7)),
-                 "StoneMoss" if rng.random() < 0.5 else "Stone", rotation=rot(yaw=rng.uniform(0, 360)), kind="Rock",
-                 collide=d > 90)
+        size = (d, d * rng.uniform(0.6, 0.9), d * rng.uniform(0.45, 0.7))
+        mat = "StoneMoss" if rng.random() < 0.5 else "Stone"
+        turned = rot(yaw=rng.uniform(0, 360))
+        if not in_corner(lv, x, y):
+            lv.shape("Sphere", (x, y, lv.ground(x, y) + d * 0.18), size, mat, rotation=turned, kind="Rock", collide=d > 90)
 
     place(s["rocks"], 100, True, rock, gap=200)
 
@@ -129,6 +138,8 @@ def scatter(lv, puzzles):
             px, py = x + rng.uniform(-55, 55), y + rng.uniform(-55, 55)
             gz = lv.ground(px, py)
             h = rng.uniform(10, 20)
+            if in_corner(lv, x, y):
+                continue
             cheap(lv.shape("Cylinder", (px, py, gz + h / 2), (3, 3, h), "Leaves", kind="Flower", collide=False, shadow=False), 4000)
             cheap(lv.shape("Sphere", (px, py, gz + h), (24, 24, 10), colour, kind="Flower", collide=False, shadow=False), 4000)
 

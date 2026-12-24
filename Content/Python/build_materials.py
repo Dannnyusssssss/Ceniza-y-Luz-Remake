@@ -1,6 +1,6 @@
 """Creates the master materials of the look test in /Game/Materials (reproducible, no manual steps).
 
-Route 1: M_Lit (Default Lit, lit by Lumen) + M_PP_Anime (post-process: bands and contour).
+Route 1: M_Lit (Default Lit, lit by Lumen) + M_PP_Anime (post-process: bands).
 Route 2: M_Toon (anime shading inside the mesh material, controlled light) + M_Outline (inverted hull).
 Shared: M_Water.
 """
@@ -235,97 +235,69 @@ def build_water():
 
 
 PP_CODE = """
-float2 px = View.ViewSizeAndInvSize.zw * Thick;
-float2 uv0 = ViewportUVToSceneTextureUV(UV, 14);
 float3 c = SC0.rgb;
-// Depth, normal and stencil have the render resolution (below the output one with screen percentage < 100): every lookup is
-// clamped to the rendered rectangle, or the last row and column read outside of it and draw a dark line on the edges.
-float2 uvDepth = ClampSceneTextureUV(ViewportUVToSceneTextureUV(UV, 1), 1);
-float3 wnDummy = WN.xyz * 0.0;
-
-// --- bands (quantised in perceptual space so dark scenes still show clear steps) ---
-float L = dot(c, float3(0.299, 0.587, 0.114));
-float Lg = pow(max(L, 1e-4), 0.4545);
+// Sky and very far scenery keep their own gradient: the bands fade out with depth, without a visible step.
+float k = BandStrength * saturate((FarEnd - SceneZ.r) / max(FarEnd - FarStart, 1.0));
+// WorldBands < 1 softens the bands of the scenery only: characters (stencil, and not hidden behind something) keep them.
+float seen = step(0.5, Stencil.r) * step(Custom.r, SceneZ.r + 8.0);
+k *= lerp(WorldBands, 1.0, seen);
+if (k <= 0.0) return c;
+// The colour is linear HDR (before temporal upscaling and tone mapping). The levels are chosen in the space of the screen:
+// the luminance is exposed like the engine will do, mapped through the measured tone curve of the engine
+// (display = M v^n / (v^n + s), then sRGB), quantised there and mapped back with the inverse of the same curve.
+const float M = 0.89, N = 1.68, S = 3.65;
+float L = max(dot(c, float3(0.299, 0.587, 0.114)), 0.0);
+float v = max(L * View.OneOverPreExposure * Exposure, 1e-4);
+float vn = pow(v, N);
+float dl = M * vn / (vn + S);
+float d = dl <= 0.0031308 ? 12.92 * dl : 1.055 * pow(dl, 1.0 / 2.4) - 0.055;
+float Lg = pow(max(d, 1e-4), 0.4545);
 float x = saturate((Lg - BandLo) / (BandHi - BandLo)) * Bands;
 float f = floor(x);
-float s = smoothstep(0.5 - Soft, 0.5 + Soft, x - f);
+// The edge is never thinner than the change between neighbouring pixels: no stair steps that crawl.
+float w = clamp(fwidth(x), Soft, 0.5);
+float s = smoothstep(0.5 - w, 0.5 + w, x - f);
 float Lq = BandLo + (f + s) / Bands * (BandHi - BandLo);
-float ratio = pow(Lq / max(Lg, 0.03), 2.2);
-ratio = clamp(ratio, 0.3, 2.0);
+float ratio = clamp(pow(Lq / max(Lg, 0.03), 2.2), MinRatio, 2.0);
 if (Lg < BandLo) ratio = min(ratio, 1.0);
-// Characters (custom stencil > 0) keep highlights above the top band: the glow of the Light Blade must stay near white
-// instead of being capped to the brightest band (that read as flat beige). Everything else keeps the cap.
-float stHere = SceneTextureLookup(uvDepth, STENCIL_ID, false).x;
-if (stHere > 0.5 && Lg > BandHi) ratio = 1.0;
-float3 banded = c * ratio;
-banded = lerp(float3(L, L, L) * ratio, banded, Sat);
-banded = lerp(banded, banded * ShadowTint, saturate(1.0 - Lq * 1.5));
-float3 outc = lerp(c, banded, BandStrength);
-
-// --- contour ---
-// Depth: second difference of the INVERSE depth. 1/z is linear in screen space on any plane, so flat ground at a
-// grazing angle gives zero (the plain depth second difference gave horizontal stripes on distant ground);
-// only silhouettes and creases give a real response.
-float2 uvl = saturate(UV + float2(-px.x, 0));
-float2 uvr = saturate(UV + float2( px.x, 0));
-float2 uvu = saturate(UV + float2(0, -px.y));
-float2 uvd = saturate(UV + float2(0,  px.y));
-float i0 = 1.0 / max(CalcSceneDepth(ClampSceneTextureUV(ViewportUVToSceneTextureUV(UV, 1), 1)), 1.0);
-float il = 1.0 / max(CalcSceneDepth(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvl, 1), 1)), 1.0);
-float ir = 1.0 / max(CalcSceneDepth(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvr, 1), 1)), 1.0);
-float iu = 1.0 / max(CalcSceneDepth(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvu, 1), 1)), 1.0);
-float id = 1.0 / max(CalcSceneDepth(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvd, 1), 1)), 1.0);
-float d0 = 1.0 / i0;
-float ed = (abs(il + ir - 2.0 * i0) + abs(iu + id - 2.0 * i0)) / i0;
-float edge = saturate((ed - DepthThr) / DepthThr);
-
-float3 n0 = SceneTextureLookup(uvDepth, 8, false).xyz;
-float3 nl = SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvl, 8), 8), 8, false).xyz;
-float3 nr = SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvr, 8), 8), 8, false).xyz;
-float3 nu = SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvu, 8), 8), 8, false).xyz;
-float3 nd = SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(uvd, 8), 8), 8, false).xyz;
-float en = 4.0 - dot(n0, nl) - dot(n0, nr) - dot(n0, nu) - dot(n0, nd);
-edge = max(edge, saturate((en - NormalThr) / NormalThr));
-edge *= OutlineStrength * saturate(1.0 - (d0 - FadeStart) / FadeLen);
-
-// Characters (custom stencil > 0, set on their components) get no post-process lines inside or next to their
-// silhouette: the inverted hull of the mesh draws the outer line.
-float st = SceneTextureLookup(uvDepth, STENCIL_ID, false).x;
-st = max(st, SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(saturate(UV + float2(-px.x, 0) * 2.0), STENCIL_ID), STENCIL_ID), STENCIL_ID, false).x);
-st = max(st, SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(saturate(UV + float2( px.x, 0) * 2.0), STENCIL_ID), STENCIL_ID), STENCIL_ID, false).x);
-st = max(st, SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(saturate(UV + float2(0, -px.y) * 2.0), STENCIL_ID), STENCIL_ID), STENCIL_ID, false).x);
-st = max(st, SceneTextureLookup(ClampSceneTextureUV(ViewportUVToSceneTextureUV(saturate(UV + float2(0,  px.y) * 2.0), STENCIL_ID), STENCIL_ID), STENCIL_ID, false).x);
-edge *= 1.0 - saturate(st * 4.0);
-return lerp(outc, OutlineColor, saturate(edge)) + wnDummy;
+// Highlights of characters (custom stencil > 0: the glow of the Light Blade) and very bright sources (flames, lamps)
+// are not capped to the brightest band.
+float keep = smoothstep(HotStart, HotStart * 1.6, v);
+if (Stencil.r > 0.5 && Lg > BandHi) keep = 1.0;
+ratio = lerp(ratio, max(ratio, 1.0), keep);
+float d2 = d * ratio;
+float dl2 = min(d2 <= 0.04045 ? d2 / 12.92 : pow((d2 + 0.055) / 1.055, 2.4), M * 0.985);
+float gain = lerp(pow(S * dl2 / (M - dl2), 1.0 / N) / v, 1.0, keep);
+float3 banded = max(lerp(float3(L, L, L) * gain, c * gain, Sat), 0.0);
+banded = lerp(banded, banded * pow(max(ShadowTint, 0.0), 2.2), saturate(1.0 - Lq * 1.5));
+return lerp(c, banded, k);
 """
 
 
 def build_post():
+    """Anime bands only (the outlines are inverted hulls on the meshes). Before temporal upscaling, so that the edges of
+    the bands are antialiased like the geometry."""
     m = get_material("M_PP_Anime")
     m.set_editor_property("material_domain", unreal.MaterialDomain.MD_POST_PROCESS)
-    m.set_editor_property("blendable_location", unreal.BlendableLocation.BL_SCENE_COLOR_AFTER_TONEMAPPING)
-    uv = node(m, unreal.MaterialExpressionTextureCoordinate, -1400, 0)
-    params = [
-        ("Thick", 1.2), ("Bands", 3.0), ("Soft", 0.06), ("Sat", 1.25), ("BandStrength", 1.0), ("BandLo", 0.12), ("BandHi", 0.78),
-        ("DepthThr", 0.02), ("NormalThr", 0.35), ("OutlineStrength", 1.0), ("FadeStart", 6000.0), ("FadeLen", 6000.0),
-    ]
-    sc0 = node(m, unreal.MaterialExpressionSceneTexture, -1400, -300,
-               scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0)
-    wn = node(m, unreal.MaterialExpressionSceneTexture, -1400, -150,
-              scene_texture_id=unreal.SceneTextureId.PPI_WORLD_NORMAL)
-    names = ["UV", "SC0", "WN"]
-    nodes = [uv, sc0, wn]
-    y = 150
-    for n, d in params:
-        nodes.append(scalar(m, n, d, -1400, y))
-        names.append(n)
-        y += 130
-    st = vec(m, "ShadowTint", (0.82, 0.78, 1.1, 1), -1400, y)
-    oc = vec(m, "OutlineColor", (0.05, 0.03, 0.09, 1), -1400, y + 150)
-    nodes += [st, oc]
-    names += ["ShadowTint", "OutlineColor"]
-    code = PP_CODE.replace("STENCIL_ID", str(int(unreal.SceneTextureId.PPI_CUSTOM_STENCIL.value)))
-    c = custom(m, code, names, F3, -900, 300, "AnimePost")
+    m.set_editor_property("blendable_location", unreal.BlendableLocation.BL_SCENE_COLOR_AFTER_DOF)
+    nodes, names = [], []
+    for name, tex, y in (("SC0", unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0, -450),
+                         ("SceneZ", unreal.SceneTextureId.PPI_SCENE_DEPTH, -300),
+                         ("Stencil", unreal.SceneTextureId.PPI_CUSTOM_STENCIL, -150),
+                         ("Custom", unreal.SceneTextureId.PPI_CUSTOM_DEPTH, -600)):
+        nodes.append(node(m, unreal.MaterialExpressionSceneTexture, -1400, y, scene_texture_id=tex))
+        names.append(name)
+    nodes.append(node(m, unreal.MaterialExpressionEyeAdaptation, -1400, 0))
+    names.append("Exposure")
+    params = [("Bands", 3.0), ("Soft", 0.08), ("Sat", 1.15), ("BandStrength", 1.0), ("BandLo", 0.12), ("BandHi", 0.78),
+              ("MinRatio", 0.3), ("HotStart", 4.0), ("FarStart", 12000.0), ("FarEnd", 30000.0),
+              ("WorldBands", 1.0)]
+    for i, (name, value) in enumerate(params):
+        nodes.append(scalar(m, name, value, -1400, 150 + 130 * i))
+        names.append(name)
+    nodes.append(vec(m, "ShadowTint", (0.82, 0.78, 1.1, 1), -1400, 150 + 130 * len(params)))
+    names.append("ShadowTint")
+    c = custom(m, PP_CODE, names, F3, -900, 300, "AnimeBands")
     for src, pin in zip(nodes, names):
         link(src, c, pin)
     mel.connect_material_property(c, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
@@ -370,7 +342,7 @@ return c;
 
 def build_char_body():
     """Character body: region index in vertex colour R = round(R*255/16) (contract with the Blender export), one
-    colour parameter per region. Default Lit: lit by Lumen, bands and contour come from M_PP_Anime."""
+    colour parameter per region. Default Lit: lit by Lumen, the bands come from M_PP_Anime."""
     m = get_material("M_CharBody")
     usages(m)
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
