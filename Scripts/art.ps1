@@ -8,14 +8,15 @@
 #                                         Each enemy exports SK_<Name>.fbx and its clips A_<Name>_<Clip>.fbx;
 #                                         Projectile exports SM_TiradorProjectile.fbx. Enemy previews: previews\hito3\B\
 #   ./Scripts/art.ps1 -Only Oren          Hito 4 D: Oren | Villager | LumbreProps (previews\hito4\D\)
+#   ./Scripts/art.ps1 -Only Nature        Hito 4.5 C: tree, grass and hills with their LODs (previews\hito45\C\)
 #   ./Scripts/art.ps1 -PreviewsOnly       only renders the previews from the existing .blend files
 #   ./Scripts/art.ps1 -NoPreviews         builds and exports without rendering previews
 #   ./Scripts/art.ps1 -OutRoot <dir>      writes .blend/FBX/textures under <dir>\Art\... instead of the repo (trials)
 # Models listed in $HandEdited were retouched by hand: their .blend is exported as is, never regenerated.
 # Fails with a non-zero exit code if Blender fails or a model breaks its budget or checks.
 param(
-	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps')]
-	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps'),
+	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature')]
+	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature'),
 	[switch]$PreviewsOnly,
 	[switch]$NoPreviews,
 	[string]$PreviewDir = '',
@@ -40,7 +41,7 @@ foreach ($model in $Only)
 {
 	if (-not $customPreviewDir)
 	{
-		$PreviewDir = if ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } elseif ($lumbreModels -contains $model) { Get-OutputDir 'previews\hito4\D' } else { Get-OutputDir 'previews\hito2\B' }
+		$PreviewDir = if ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } elseif ($lumbreModels -contains $model) { Get-OutputDir 'previews\hito4\D' } elseif ($model -eq 'Nature') { Get-OutputDir 'previews\hito45\C' } else { Get-OutputDir 'previews\hito2\B' }
 	}
 	$mode = if ($PreviewsOnly) { 'previews' } elseif ($HandEdited -contains $model) { 'export' } else { 'generate' }
 	$log = Join-Path $logDir "art_$($model.ToLower()).log"
@@ -103,6 +104,16 @@ foreach ($model in $Only)
 			$v = $q.Value
 			Write-Host ("  {0}: triangulos {1}  materiales {2} ({3})  tamano {4} cm" -f $q.Name, $v.triangles, @($v.materials).Count,
 				(@($v.materials) -join ', '), ($v.size_cm -join ' x '))
+		}
+	}
+	if ($model -eq 'Nature' -and $props -contains 'props')  # Hito 4.5 C
+	{
+		foreach ($q in $r.props.PSObject.Properties)
+		{
+			$v = $q.Value
+			if ($v.PSObject.Properties.Name -notcontains 'normal_error_deg') { continue }
+			Write-Host ("  {0}: triangulos {1}  materiales {2}  tamano {3} cm  normales tras el FBX: {4} grados de media" -f $q.Name,
+				$v.triangles, (@($v.materials) -join ', '), ($v.size_cm -join ' x '), $v.normal_error_deg.mean)
 		}
 	}
 	if ($model -eq 'Anims' -and $props -contains 'clips')

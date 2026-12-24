@@ -87,6 +87,9 @@ MODELS.update({
 })
 # --- fin Hito 4 D ---
 
+# --- Hito 4.5 C: árbol, hierba y colinas (props/nature.py) ---
+MODELS["Nature"] = {"blend": "Art/source/nature.blend", "fbx": "Art/export", "kind": "props", "kit": "nature"}
+
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
