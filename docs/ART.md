@@ -248,7 +248,7 @@ CSV. Si cambian esos tiempos, se vuelven a generar los clips.
 | Objetos (`SM_Blade`, `SM_Dummy`, `SM_TiradorProjectile`) | ≤ 5 000 | ≤ 2 | 0 | — |
 | Enemigos (`SK_Brumilla`, `SK_Acechador`, `SK_Coloso`, `SK_Tirador`) | ≤ 25 000 | ≤ 4 | ≤ 40 | ≤ 2048² |
 
-Los LOD se generan en Unreal. `./Scripts/art.ps1` reimporta cada FBX y comprueba: triángulos, materiales,
+Los LOD se generan en Unreal, salvo los de la naturaleza. `./Scripts/art.ps1` reimporta cada FBX y comprueba: triángulos, materiales,
 huesos (lista y orden idénticos en los dos gemelos y en cada clip), regiones válidas, todos los vértices con
 peso y como mucho 4 influencias, altura, que el modelo mire a +X y que las normales de la cara miren adelante.
 En los clips: duración frente a `Data/Balance.csv` (±1 fotograma), raíz quieta, pies que no atraviesan el suelo
@@ -320,6 +320,73 @@ región), regiones válidas, que no haya esqueleto y el origen de cada malla.
 `NS_Fireflies` (`/Game/VFX`, Niagara) lo crea `Content/Python/build_fireflies.py`, que `build_lumbre_materials.py` lanza como
 segunda fase: puntos cálidos que flotan dentro de una caja de 12 × 12 × 2 m (unos 60 a la vez, en CPU). Usa el material
 `M_Firefly`. El plugin oficial `CascadeToNiagaraConverter` solo se activa en esa sesión del editor; el juego no lo necesita.
+
+## Entorno: superficies, suelo y contornos
+
+`./Scripts/import.ps1 -Script build_env_materials.py` genera las texturas (con el numpy de Blender,
+`Art/scripts/env_maps.py`, semilla fija) y los materiales; `-Script build_zones.py` rehace las máscaras de suelo y los mapas.
+
+| Asset | Contenido |
+|---|---|
+| `T_EnvNoise` (512²), `T_EnvStone`, `T_EnvBuild` (1024²) | Máscaras que se repiten sin costura, con mipmaps: manchas, piedras y juntas, tablones y tejas |
+| `T_EnvMask_Lumbre`, `T_EnvMask_Bosque` (1024²) | Distancia con signo a caminos, losas y losas con musgo, sacada de `Data/Zones.json` |
+| `M_EnvSurface`, `M_EnvFoliage` | Superficies en espacio de mundo; las paletas son parámetros de las instancias `MI_Env_*` |
+| `M_EnvGround` | Suelo y lomas de una zona: hierba, caminos, losas y la cuadrícula del puzzle de bloques |
+| `M_OutlineProp` | Casco invertido (material superpuesto) de cofres, faros, piezas de puzzle, carteles, puertas y muñeco |
+| `M_PP_Anime` | Solo bandas, en HDR y antes del reescalado temporal; el cielo y lo muy lejano quedan sin bandas |
+
+El entorno no lleva contorno. El de los interactuables mide lo mismo en pantalla a cualquier distancia (mínimo 1,25 px del
+render) y no parpadea. La curva de tono que usan las bandas está medida sobre el motor: si cambia el mapeador de tonos, hay
+que volver a medirla.
+
+## Naturaleza: árbol, hierba y colinas
+
+`./Scripts/art.ps1 -Only Nature` (`props/nature.py`) genera `Art/source/nature.blend` y ocho mallas fijas. Todo es
+geometría opaca, sin tarjetas con transparencia ni texturas. Vistas previas en `previews\hito45\C\`.
+
+| Malla | Triángulos (máx.) | Medidas (cm) | Ranuras |
+|---|---|---|---|
+| `SM_TreeA`, `_LOD1`, `_LOD2` | 12 000 / 3 500 / 900 | 658 × 819 de copa, 695 de alto | `Bark`, `Leaves` |
+| `SM_GrassA`, `_LOD1` | 220 / 80 | 65 × 64, 32 de alto | `Grass` |
+| `SM_GrassB`, `_LOD1` | 220 / 80 | 67 × 78, 22 de alto | `Grass` |
+| `SM_HillsA` | 6 000 | arco de 150°, radios de 90, 132 y 180 m | `Hills` |
+
+- **Origen:** en el suelo y en el centro del tronco o de la mata; la base baja de 4 a 19 cm bajo z = 0. El de las colinas
+  es el **centro del arco**: la malla se coloca en el centro de la zona, a la altura del suelo, sin escala, y mira hacia +X.
+  Tres copias giradas 120° cierran el horizonte (los extremos bajan hasta el suelo y se solapan). El faldón llega a 29 m bajo
+  el origen, así que el borde inferior queda tapado por el terreno.
+- **LOD:** las mallas `_LODn` se hacen aquí y se importan como LOD de la principal, sin reductor automático. Los tres LOD del
+  árbol comparten tronco, masas y la misma lista ordenada de puntos de hojas; el informe compara sus siluetas.
+- **Color de vértice** (bytes sin conversión): **R** peso del viento, de 0 (tronco, uniones, base) a 1 (punta o borde de la
+  masa); **G** azar por hoja o brizna, y en las colinas el plano (0, 0,5 y 1, de cerca a lejos); **B** oclusión suave de 0,45
+  a 1, y en la hierba la altura (0 en la base, 1 en la punta) para tomar abajo el color del suelo; A = 1.
+- **UV0:** en la corteza, metros reales (1 = 100 cm, V a lo largo del tronco o la rama; U repite sin salto cada 0,5 m). En hojas
+  y briznas, de 0 a 1 de lado a lado y de la base a la punta.
+- **Normales propias:** hojas y núcleo usan la de la forma suave de su masa mezclada con la de la copa; la hierba, hacia arriba
+  y algo hacia fuera en las puntas. Hay que importarlas, no recalcularlas. Hojas y briznas se ven por las dos caras: el
+  material de dos caras debe anular el cambio de signo de la normal en la cara de atrás.
+
+En el árbol, la comprobación falla si la punta de una rama no queda al menos 30 cm dentro de una masa de follaje o si una hoja
+arranca a más de 6 cm del núcleo. Además reimporta cada FBX y mira triángulos, ranuras, alto, que la base se hunda, posición, color y UV iguales, y que
+las normales no se desvíen más de 1° de media. El informe guarda una huella (`digest`) por malla: con la misma semilla, dos
+ejecuciones dan la misma.
+
+### En Unreal
+
+`./Scripts/import.ps1 -Script import_nature.py` (después de `build_env_materials.py`) importa las mallas a
+`/Game/Props/Nature/`, monta sus LOD (pantalla 1 / 0,42 / 0,18 en el árbol; 1 / 0,07 en la hierba), pone una cápsula solo
+en el tronco y crea sus materiales y el cielo pintado. LOD propios, sin Nanite.
+
+- **Hojas:** dos caras con la normal de vértice en espacio de mundo (el motor no la voltea atrás), tres tonos por G,
+  oclusión por B y luz a contraluz como emisivo.
+- **Hierba:** la base usa el mismo código y textura que el suelo en ese punto; sin sombra proyectada. Las matas lejanas
+  se hunden en el suelo antes de dejar de dibujarse.
+- **Viento:** desplazamiento lento por R; `MPC_Ambient.ReduceMotion` = 1 lo detiene.
+- **Colinas y cielo:** sin iluminación; los colores se dan como se ven en pantalla (se invierte la curva de tono). Las
+  colinas se colocan al 75 % en tres copias de tamaño algo distinto, con un faldón de suelo debajo.
+- **Colocación (`zones_corner.py`):** instancias (`HierarchicalInstancedStaticMeshComponent`) con la semilla de la zona,
+  solo en el rincón de Oren (X > 300, Y > 400). `CENIZA_ZONES=Lumbre` rehace solo ese mapa.
+- **Lumbre** usa `MI_Env_*_Lumbre` y `MI_PP_Anime_Lumbre` (bandas suavizadas en el escenario, enteras en los personajes).
 
 ## Lectura de los FBX en Unreal
 Las mallas con esqueleto se importan con el lector `ufbx` de Interchange (`Content/Python/fbx_reader.py`). El lector por
