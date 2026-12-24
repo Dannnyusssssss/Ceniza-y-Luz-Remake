@@ -24,6 +24,7 @@ Las herramientas de depuración solo existen en las compilaciones **Development*
 | `-ColorBlind=0..3` | Sustituye al filtro para daltonismo guardado en Ajustes (0 desactivado, 1 deuteranopía, 2 protanopía, 3 tritanopía). Un valor fuera de rango se ignora. |
 | `-ColorBlindSeverity=1..10` | Sustituye la intensidad de la corrección del filtro (por defecto 3). Sirve para comparar intensidades en capturas. |
 | `-ForceRes`, `-ResX`, `-ResY`, `-Windowed`, `-Fullscreen` | Con cualquiera de ellos no se aplican al arrancar la resolución ni el modo de ventana guardados en Ajustes (lo usa `./Scripts/capture.ps1`). |
+| `-unattended` | Del motor. El juego deja de dibujar los píxeles reales si Windows escala la pantalla: para ver o medir en 4K, arranca sin él. |
 
 Ejemplo: `UnrealEditor.exe CenizaYLuz.uproject -game -Character=Ciro -windowed -ResX=1280 -ResY=720`
 
