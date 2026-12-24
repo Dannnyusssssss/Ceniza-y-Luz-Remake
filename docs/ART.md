@@ -248,7 +248,7 @@ CSV. Si cambian esos tiempos, se vuelven a generar los clips.
 | Objetos (`SM_Blade`, `SM_Dummy`, `SM_TiradorProjectile`) | ≤ 5 000 | ≤ 2 | 0 | — |
 | Enemigos (`SK_Brumilla`, `SK_Acechador`, `SK_Coloso`, `SK_Tirador`) | ≤ 25 000 | ≤ 4 | ≤ 40 | ≤ 2048² |
 
-Los LOD se generan en Unreal, salvo los de la naturaleza. `./Scripts/art.ps1` reimporta cada FBX y comprueba: triángulos, materiales,
+Los LOD se generan en Unreal, salvo los de la naturaleza y el pueblo. `./Scripts/art.ps1` reimporta cada FBX y comprueba: triángulos, materiales,
 huesos (lista y orden idénticos en los dos gemelos y en cada clip), regiones válidas, todos los vértices con
 peso y como mucho 4 influencias, altura, que el modelo mire a +X y que las normales de la cara miren adelante.
 En los clips: duración frente a `Data/Balance.csv` (±1 fotograma), raíz quieta, pies que no atraviesan el suelo
@@ -335,6 +335,12 @@ segunda fase: puntos cálidos que flotan dentro de una caja de 12 × 12 × 2 m (
 | `M_OutlineProp` | Casco invertido (material superpuesto) de cofres, faros, piezas de puzzle, carteles, puertas y muñeco |
 | `M_PP_Anime` | Solo bandas, en HDR y antes del reescalado temporal; el cielo y lo muy lejano quedan sin bandas |
 
+**Suelo:** texturas propias generadas por script (`T_GroundPave`, `T_GroundSoil`, `T_GroundGrass`, semilla fija): adoquín en
+hiladas irregulares, tierra compacta con piedrecitas y hierba a pinceladas, con altura, normal suave y oclusión. El material
+mezcla por altura en los bordes, apaga la normal con la distancia y, según el tamaño del píxel en el suelo, lleva juntas,
+tonos, trazos y piedrecitas a su color medio: a media distancia quedan manchas amplias. Las matas toman el tono del suelo en
+la base. `CENIZA_ENV=ground` reconstruye solo el suelo.
+
 El entorno no lleva contorno. El de los interactuables mide lo mismo en pantalla a cualquier distancia (mínimo 1,25 px del
 render) y no parpadea. La curva de tono que usan las bandas está medida sobre el motor: si cambia el mapeador de tonos, hay
 que volver a medirla.
@@ -349,7 +355,7 @@ geometría opaca, sin tarjetas con transparencia ni texturas. Vistas previas en 
 | `SM_TreeA`, `_LOD1`, `_LOD2` | 12 000 / 3 500 / 900 | 658 × 819 de copa, 695 de alto | `Bark`, `Leaves` |
 | `SM_GrassA`, `_LOD1` | 220 / 80 | 65 × 64, 32 de alto | `Grass` |
 | `SM_GrassB`, `_LOD1` | 220 / 80 | 67 × 78, 22 de alto | `Grass` |
-| `SM_HillsA` | 6 000 | arco de 150°, radios de 90, 132 y 180 m | `Hills` |
+| `SM_HillsA` | 6 000 | arco de 150°, cinco lomas entre 83 y 180 m | `Hills` |
 
 - **Origen:** en el suelo y en el centro del tronco o de la mata; la base baja de 4 a 19 cm bajo z = 0. El de las colinas
   es el **centro del arco**: la malla se coloca en el centro de la zona, a la altura del suelo, sin escala, y mira hacia +X.
@@ -387,6 +393,94 @@ en el tronco y crea sus materiales y el cielo pintado. LOD propios, sin Nanite.
 - **Colocación (`zones_corner.py`):** instancias (`HierarchicalInstancedStaticMeshComponent`) con la semilla de la zona,
   solo en el rincón de Oren (X > 300, Y > 400). `CENIZA_ZONES=Lumbre` rehace solo ese mapa.
 - **Lumbre** usa `MI_Env_*_Lumbre` y `MI_PP_Anime_Lumbre` (bandas suavizadas en el escenario, enteras en los personajes).
+
+## Arquitectura y pueblo
+
+`./Scripts/art.ps1 -Only Village` genera `Art/source/village.blend` y las mallas fijas del pueblo de Lumbre. Es geometría opaca
+con normales propias, sin texturas. Vistas previas en `previews\hito45\D1\` (una lámina por pieza y una escena conjunta con
+una silueta de 170 cm).
+
+| Malla | Triángulos (máx.) | Medidas (cm: X × Y × alto) | Ranuras |
+|---|---|---|---|
+| `SM_WallA` | 3 500 / 900 / 150 | 341 × 101 × 194 | `Stone` |
+| `SM_WallB` | 3 500 / 900 / 150 | 340 × 128 × 192 | `Stone` |
+| `SM_WallEnd` | 3 500 / 900 / 150 | 132 × 128 × 260 | `Stone` |
+| `SM_HouseA` | 16 000 / 5 000 / 1 200 | 892 × 731 × 694 | `Stone`, `Wood`, `WoodDark`, `Plaster`, `Roof`, `Glow`, `Leaves`, `Petals` |
+| `SM_Stall` | 8 000 / 2 000 / 400 | 258 × 535 × 324 | `Wood`, `WoodDark`, `Cloth` |
+| `SM_StallGoods` | 5 000 / 1 200 | 171 × 410 × 273 | `Wood`, `Metal`, `Cloth`, `Glass`, `Leaves` |
+| `SM_Lantern` | 2 500 / 600 | 75 × 75 × 324 | `Stone`, `WoodDark`, `Roof`, `Glow` |
+| `SM_CurbA` | 120 / 40 | 37 × 18 × 8 | `Stone` |
+| `SM_CurbB` | 120 / 40 | 29 × 21 × 8 | `Stone` |
+| `SM_CurbC` | 120 / 40 | 40 × 18 × 9 | `Stone` |
+| `SM_ShrubA` | 900 / 250 | 98 × 108 × 68 | `Leaves` |
+| `SM_FlowersA` | 260 / 80 | 46 × 42 × 39 | `Leaves`, `Petals` |
+| `SM_FlowersB` | 260 / 80 | 40 × 42 × 38 | `Leaves`, `Petals` |
+
+Módulos en `Art/scripts/props/`: `village.py` (muro, bordillos, arbusto, flores, exportación y comprobaciones),
+`village_house.py` (casa), `village_stall.py` (puesto, mercancía y farola), `village_kit.py` (piezas básicas: piedra, tablón,
+viga, teja, tela, torno, hoja y flor) y `village_preview.py` (vistas previas).
+
+- **Origen y frente:** en el suelo, en el centro de la huella. El importador invierte el eje Y, así que los frentes se dan ya
+  **en Unreal, sin rotación**: la casa tiene la puerta y dos ventanas en -Y y la cumbrera a lo largo de X; el puesto atiende por
+  -X; los muros y los bordillos corren a lo largo de X.
+- **Muro:** los tramos miden 320 cm entre orígenes y encajan en cualquier orden, porque las hiladas y las juntas del borde son
+  las mismas en todos. Las piedras del extremo sobresalen hasta 12 cm como dientes; `SM_WallEnd` los tapa si su origen queda
+  unos 40 cm hacia dentro del final del último tramo.
+- **Casa:** `house(width, depth, variant, seed)` da casas distintas con el mismo código; `SM_HouseA` es la de 800 × 600 con la
+  variante 0. El alero y los escalones salen de esa huella.
+- **Mercancía:** `SM_StallGoods` usa el mismo origen que `SM_Stall`; se colocan en el mismo punto y con el mismo giro.
+- **Farola:** la llama está en z = 244 cm; ahí va la luz.
+- **LOD:** las mallas `_LODn` comparten medidas y masas con la principal y se importan como sus LOD, sin reductor automático.
+- **Color de vértice** (bytes sin conversión), según la ranura:
+
+| Ranura | R | G | B |
+|---|---|---|---|
+| `Stone`, `Wood`, `WoodDark`, `Plaster`, `Roof`, `Metal`, `Glow` | tono de cada pieza | desgaste de los cantos | oclusión, de 0,45 a 1 |
+| `Cloth` | raya: 0 clara, 1 de color | desgaste | oclusión |
+| `Glass` | color de la poción: 0,1, 0,3, 0,5, 0,7 o 0,9 | desgaste | oclusión |
+| `Leaves` en `SM_ShrubA` | viento | azar por hoja | oclusión |
+| `Leaves` en las demás mallas | tono de cada hoja | viento | oclusión |
+| `Petals` | tono (hasta 0,95); 1 es el botón central | viento | oclusión |
+
+- **UV0:** en metros (1 = 100 cm), con U a lo largo de la veta, la hilada o la caída de la tela. En hojas y pétalos, de 0 a 1.
+- **Caras:** hojas y pétalos se ven por los dos lados; el resto, solo por fuera.
+
+La comprobación reimporta cada FBX y mira triángulos, ranuras, medidas, color, UV y normales. Falla si una pieza queda flotando,
+si una cara mira al revés o si las juntas de los extremos de los tramos de muro no coinciden. El informe guarda también el
+parecido entre las siluetas de los LOD (`lod_match`) y la huella (`digest`) de cada malla.
+
+### En Unreal
+
+`./Scripts/import.ps1 -Script import_village.py` (después de `build_env_materials.py` e `import_nature.py`) importa las mallas
+a `/Game/Props/Village/`, monta sus LOD, reimporta `SM_HillsA` y crea los materiales. Sin Nanite, sin colisión (la dan los
+`blocks` de la zona), sin lightmaps. Las mallas admiten instancias (ISM/HISM).
+
+- **Materiales maestros** (`/Game/Materials/Env/`): `M_Village` (piedra, maderas, yeso, teja, metal, tela y vidrio opaco),
+  `M_VillageFoliage` (hojas del arbusto, hojas pequeñas y pétalos, dos caras, viento lento que `ReduceMotion` detiene) y
+  `M_VillageGlow` (cristales encendidos, sin iluminación y sin parpadeo). Las paletas son instancias `MI_Village_*`; el
+  detalle pintado (vetas, moteado, manchas) sale de `T_EnvNoise` en la UV en metros.
+- **Cambio de LOD** (distancia a la cámara del juego): muro 25 y 42 m; casa 35 y 75 m; puesto 28 y 60 m; mercancía 22 m;
+  farola 25 m; bordillos 18 m; arbusto 25 m; flores 32 m. El árbol cambia a unos 14 y 20 m (los de dentro del pueblo).
+- **Estabilidad a distancia:** lo que es más fino que un píxel parpadea al mover la cámara. Hojas, pétalos, puntas de
+  hierba, piedra, madera y yeso funden su contraste en el color medio según el tamaño del píxel en el mundo (distancia y
+  resolución); las normales de las copas se juntan. Las flores se hunden en la hierba y dejan de dibujarse entre 25 y 34 m
+  y las matas entre 22 y 32 m (menos con la distancia de visión baja).
+- **Árbol del pozo:** más estrecho y con la copa alta, para que la primera vista del pueblo muestre el puesto y la casa.
+
+Medidas y orientación comprobadas tras importar, sin rotación ni escala (cm, mínimo y máximo desde el origen):
+
+| Malla | X | Y | Z |
+|---|---|---|---|
+| `SM_WallA` | -170 / 170 | -50 / 52 | -13 / 194 |
+| `SM_WallB` | -169 / 170 | -50 / 78 | -13 / 192 |
+| `SM_WallEnd` | -66 / 66 | -65 / 64 | -15 / 260 |
+| `SM_HouseA` | -444 / 448 | -367 / 365 | -15 / 694 |
+| `SM_Stall` | -161 / 98 | -267 / 267 | -8 / 324 |
+| `SM_StallGoods` | -88 / 83 | -201 / 209 | 107 / 273 |
+| `SM_Lantern` | -38 / 38 | -38 / 38 | -13 / 324 |
+| `SM_CurbA`, `B`, `C` | -20 / 19 | -11 / 10 | -9 / 9 |
+| `SM_ShrubA` | -48 / 50 | -55 / 53 | -4 / 68 |
+| `SM_FlowersA`, `B` | -24 / 22 | -23 / 20 | -4 / 39 |
 
 ## Lectura de los FBX en Unreal
 Las mallas con esqueleto se importan con el lector `ufbx` de Interchange (`Content/Python/fbx_reader.py`). El lector por
