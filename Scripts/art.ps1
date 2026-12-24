@@ -9,14 +9,15 @@
 #                                         Projectile exports SM_TiradorProjectile.fbx. Enemy previews: previews\hito3\B\
 #   ./Scripts/art.ps1 -Only Oren          Hito 4 D: Oren | Villager | LumbreProps (previews\hito4\D\)
 #   ./Scripts/art.ps1 -Only Nature        Hito 4.5 C: tree, grass and hills with their LODs (previews\hito45\C\)
+#   ./Scripts/art.ps1 -Only Village       Hito 4.5 D: wall, house, stall, lantern, curbs, shrub, flowers (previews\hito45\D1\)
 #   ./Scripts/art.ps1 -PreviewsOnly       only renders the previews from the existing .blend files
 #   ./Scripts/art.ps1 -NoPreviews         builds and exports without rendering previews
 #   ./Scripts/art.ps1 -OutRoot <dir>      writes .blend/FBX/textures under <dir>\Art\... instead of the repo (trials)
 # Models listed in $HandEdited were retouched by hand: their .blend is exported as is, never regenerated.
 # Fails with a non-zero exit code if Blender fails or a model breaks its budget or checks.
 param(
-	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature')]
-	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature'),
+	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature', 'Village')]
+	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature', 'Village'),
 	[switch]$PreviewsOnly,
 	[switch]$NoPreviews,
 	[string]$PreviewDir = '',
@@ -41,7 +42,7 @@ foreach ($model in $Only)
 {
 	if (-not $customPreviewDir)
 	{
-		$PreviewDir = if ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } elseif ($lumbreModels -contains $model) { Get-OutputDir 'previews\hito4\D' } elseif ($model -eq 'Nature') { Get-OutputDir 'previews\hito45\C' } else { Get-OutputDir 'previews\hito2\B' }
+		$PreviewDir = if ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } elseif ($lumbreModels -contains $model) { Get-OutputDir 'previews\hito4\D' } elseif ($model -eq 'Nature') { Get-OutputDir 'previews\hito45\C' } elseif ($model -eq 'Village') { Get-OutputDir 'previews\hito45\D1' } else { Get-OutputDir 'previews\hito2\B' }
 	}
 	$mode = if ($PreviewsOnly) { 'previews' } elseif ($HandEdited -contains $model) { 'export' } else { 'generate' }
 	$log = Join-Path $logDir "art_$($model.ToLower()).log"
@@ -106,7 +107,7 @@ foreach ($model in $Only)
 				(@($v.materials) -join ', '), ($v.size_cm -join ' x '))
 		}
 	}
-	if ($model -eq 'Nature' -and $props -contains 'props')  # Hito 4.5 C
+	if (@('Nature', 'Village') -contains $model -and $props -contains 'props')  # Hito 4.5 C y D
 	{
 		foreach ($q in $r.props.PSObject.Properties)
 		{

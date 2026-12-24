@@ -5,8 +5,8 @@ Diseño propio:
   sostienen nueve masas de follaje separadas, con huecos entre ellas. Cada masa es un núcleo opaco abollado cubierto
   de abanicos de hojas. Las tres mallas comparten tronco, masas y puntos de los abanicos; solo cambia el detalle.
 - SM_GrassA, SM_GrassB (+ _LOD1): matas de briznas anchas agrupadas en mechones (A alta, B baja y abierta).
-- SM_HillsA: arco de 150 grados con tres planos de crestas y arboledas. El origen es el centro del arco, en el suelo:
-  la malla se coloca en el centro de la zona, no en el horizonte.
+- SM_HillsA: arco de 150 grados con cinco lomas en tres planos, con bosque que nace y muere en la ladera. El origen es
+  el centro del arco, en el suelo: la malla se coloca en el centro de la zona, no en el horizonte.
 
 Se construye ya en el espacio de exportación: centímetros, +Z arriba, +X adelante (hacia donde miran las colinas).
 Color de vértice en bytes sin conversión: R = peso del viento, G = azar por hoja o brizna (en colinas, el plano),
@@ -642,97 +642,99 @@ def grass(name, lod):
 # ---------------------------------------------------------------------------
 
 HILL_ARC = 150.0                        # grados, centrado en +X
-# Plano: radio (cm), alto medio de la cresta, variación, columnas, arboledas, ancho de las copas.
-HILL_PLANES = [(9000, 780, 330, 40, 11, (270, 430)), (13200, 1750, 620, 40, 11, (380, 600)), (18000, 3150, 1050, 40, 10, (520, 820))]
+# Lomas, de cerca a lejos. Cada una: plano (canal G), radio (cm), alto medio, variación, media anchura de las copas, cuánto
+# bosque lleva, oscuridad del pie, fondo de la ladera (sin llegar a la loma de delante) y si baja el faldón.
+HILL_LAYERS = [
+    (0, 8300, 430, 190, (190, 360), 0.80, 0.78, 700, True),
+    (0, 9100, 880, 340, (240, 430), 0.30, 0.62, 650, False),
+    (1, 12300, 1250, 420, (290, 520), 0.35, 0.78, 1700, True),
+    (1, 13300, 2050, 660, (330, 580), -0.15, 0.64, 800, False),
+    (2, 18000, 3050, 1500, (420, 700), -0.85, 0.74, 3800, True),
+]
+
+
+def ridge_line(rng, plane, height, vary):
+    """Perfil de la loma sin árboles: ondas largas y desiguales; en el plano lejano, cumbres con laderas tendidas."""
+    waves = [(rng.uniform(1.6, 2.6), rng.uniform(0, 6.28), 0.50), (rng.uniform(3.6, 5.2), rng.uniform(0, 6.28), 0.34),
+             (rng.uniform(7.5, 10.5), rng.uniform(0, 6.28), 0.16)]
+    peaks = []
+    if plane == 2:
+        for k in range(6):                                     # rumbo, alto y anchura a cada lado
+            peaks.append((-1.15 + 2.3 * (k + rng.uniform(0.25, 0.75)) / 6, rng.uniform(0.40, 1.30), rng.uniform(0.15, 0.36), rng.uniform(0.15, 0.36)))
+
+    def line(a):
+        h = height + vary * sum(w * math.sin(f * a + ph + 0.5 * math.sin(1.7 * f * a)) for f, ph, w in waves) * (0.45 if peaks else 1.0)
+        # Cumbre: punta suave y ladera cóncava; la más alta en cada punto manda, sin aristas.
+        tops = [(p * math.exp(-(math.sqrt(1 + ((a - c0) / (0.30 * (left if a < c0 else right))) ** 2) - 1) * 0.42)) for c0, p, left, right in peaks]
+        return h + (vary * (sum(t ** 5 for t in tops) ** 0.2 - 0.45) if tops else 0.0)
+
+    return line
 
 
 def hills():
+    """Cinco lomas en tres planos. La silueta es una función continua del rumbo: el bosque nace y muere en la hierba."""
     mesh = Mesh()
     half = math.radians(HILL_ARC / 2)
-    for plane, (radius, height, vary, cols, groves, crown) in enumerate(HILL_PLANES):
-        rng = np.random.RandomState(300 + plane)
-        g = plane / 2.0
-        waves = [(rng.uniform(2.0, 3.2), rng.uniform(0, 6.28), 0.55), (rng.uniform(4.6, 6.4), rng.uniform(0, 6.28), 0.32),
-                 (rng.uniform(9.0, 12.0), rng.uniform(0, 6.28), 0.13)]
+    for index, (plane, radius, height, vary, crown, cover, foot, deep, skirt) in enumerate(HILL_LAYERS):
+        rng = np.random.RandomState(340 + index)
+        base = ridge_line(rng, plane, height, vary)
+        groves = [(rng.uniform(2.2, 3.4), rng.uniform(0, 6.28)), (rng.uniform(5.0, 7.5), rng.uniform(0, 6.28))]
 
-        def crest(a):
-            h = height + vary * sum(w * math.sin(f * a + ph) for f, ph, w in waves)
-            # Los extremos bajan hasta el suelo: varias copias giradas se solapan sin escalón.
-            return h * float(smooth(half, half * 0.72, abs(a))) - 400.0 * float(smooth(half * 0.85, half, abs(a)))
+        def wood(a):
+            """Cuánto bosque hay en ese rumbo, de 0 a 1."""
+            (f0, p0), (f1, p1) = groves
+            return float(smooth(-0.35, 0.55, math.sin(f0 * a + p0) + 0.55 * math.sin(f1 * a + p1) + cover))
 
-        def spot(a, t):
-            """Punto de la ladera: t = 0 al pie, 1 en la cresta."""
-            r = radius - height * 1.9 * (1 - t)
-            z = crest(a) * math.sin(t * math.pi / 2) ** 1.15 - 300.0 * (1 - t) ** 3
-            return np.array([r * math.cos(a), r * math.sin(a), z])
+        crowns, x = [], -half * radius                         # copas: centro, media anchura y alto
+        while x < half * radius:
+            w = rng.uniform(*crown) * (1.35 if rng.rand() < 0.2 else 1.0)
+            c0 = x + w * 0.80
+            # Hacia el borde del bosque, árboles cada vez más bajos.
+            crowns.append((c0, w * 1.12, w * rng.uniform(0.75, 1.20) * wood(c0 / radius) ** 1.3))
+            x += 1.60 * w
+        steps = (0.0, 0.18, 0.38, 0.62, 0.82) if plane == 0 else (0.0, 0.24, 0.5, 0.76)
+        cuts = []
+        for c0, w, h in crowns:
+            lo, hi = c0 - w * 0.714, c0 + w * 0.714
+            cuts += [lo + (hi - lo) * s for s in (steps if h > 20.0 else (0.0, 0.5))]  # en la hierba bastan dos
+        cuts = [q for q in cuts if abs(q) < half * radius] + [half * radius]
+        cuts[0] = -half * radius
 
-        rows = [None, 0.0, 0.55, 1.0]
+        def trees(x):
+            near = [h * max(0.0, 1 - ((x - c0) / w) ** 2) ** 0.60 for c0, w, h in crowns if abs(x - c0) < w]
+            return sum(v ** 5 for v in near) ** 0.2 if near else 0.0
+
         co, nor, col, uv, faces = [], [], [], [], []
-        for i in range(cols + 1):
-            a = -half + 2 * half * i / cols
-            toward = np.array([-math.cos(a), -math.sin(a), 0.0])
-            slope = (crest(a + 0.02) - crest(a - 0.02)) / (0.04 * radius)
-            tang = np.array([-math.sin(a), math.cos(a), 0.0])
-            for t in rows:
-                p = spot(a, 0.0) + UP * -2600.0 + toward * 500.0 if t is None else spot(a, t)
-                co.append(p)
-                tt = t or 0.0
-                nor.append(UP * (0.55 + 0.45 * tt) + toward * (0.85 - 0.35 * tt) - tang * slope * 0.9)
-                col.append((0.0, g, 0.70 + 0.30 * tt))
-                uv.append((a * radius / 1000.0, p[2] / 1000.0))
-        nr = len(rows)
-        for i in range(cols):
+        nr = 5 if skirt else 4
+        for x in cuts:
+            a = x / radius
+            keep = float(smooth(half, half * 0.85, abs(a)))    # los extremos bajan al suelo ya detrás de la copia vecina
+            sink = 400.0 * float(smooth(half * 0.90, half, abs(a)))
+            w, t = wood(a), trees(x)
+            line = base(a)
+            size = (crown[0] + crown[1]) / 2
+            top = (line + t) * keep - sink
+            slope = (base(a + 0.02) - base(a - 0.02)) / (0.04 * radius) * keep
+            toward, tang = np.array([-math.cos(a), -math.sin(a), 0.0]), np.array([-math.sin(a), math.cos(a), 0.0])
+            ray = -toward
+            light = float(np.clip(t / size, 0, 1))             # copa: clara arriba, oscura en el hueco entre dos
+            rows = [(radius, top, 0.92 * (1 - w) + w * (0.70 + 0.30 * light), UP + toward * 0.35),
+                    (radius - size * (0.25 + 0.55 * w * light), (line + 0.25 * t) * keep - sink - size * 0.22, 0.88 * (1 - w) + w * 0.62, UP * 0.6 + toward * 0.8),
+                    (radius - deep * 0.6, line * 0.55 * keep - sink, 0.5 * (0.88 + foot), UP * 0.6 + toward * 0.8),
+                    (radius - deep, -300.0 - sink, foot, UP * 0.4 + toward)]
+            if skirt:
+                rows.append((radius - deep - 500.0, -2900.0, foot, UP * 0.4 + toward))
+            for r, z, b, n in rows[::-1]:
+                co.append(ray * r + UP * z)
+                nor.append(n - tang * slope * 0.9)
+                col.append((0.0, plane / 2.0, b))
+                uv.append((x / 1000.0, z / 1000.0))
+        for i in range(len(cuts) - 1):
             for k in range(nr - 1):
-                a0, b0 = i * nr + k, (i + 1) * nr + k
-                faces += [(a0, b0, b0 + 1), (a0, b0 + 1, a0 + 1)]
+                p0, p1 = i * nr + k, (i + 1) * nr + k
+                faces += [(p0, p1, p1 + 1), (p0, p1 + 1, p0 + 1)]
         mesh.add(co, nor, col, uv, faces, orient=True)
-
-        # Arboledas: grupos de copas sobre la cresta y, algunas, a media ladera.
-        for k in range(groves):
-            a = -half * 0.86 + 1.72 * half * (k + rng.uniform(0.2, 0.8)) / groves
-            t = rng.uniform(0.95, 0.99) if rng.rand() < 0.74 else rng.uniform(0.50, 0.72)
-            add_grove(mesh, spot, a, t, crown, radius, g, np.random.RandomState(rng.randint(1 << 30)))
     return mesh
-
-
-def add_grove(mesh, spot, a0, t, crown, radius, g, rng, cols=27):
-    """Arboleda lejana: perfil redondeado de varias copas fundidas, con relieve hacia el centro del arco (162 triángulos)."""
-    domes, x = [], 0.0                  # copas: centro, media anchura y alto
-    count = rng.randint(3, 6)
-    for q in range(count):
-        w = rng.uniform(*crown) * 1.15
-        domes.append((x, w, w * rng.uniform(0.95, 1.30) * (0.74 if q in (0, count - 1) else 1.0)))
-        x += w * rng.uniform(0.92, 1.22)
-    lo = min(d[0] - d[1] for d in domes)
-    hi = max(d[0] + d[1] for d in domes)
-    mid, size = (lo + hi) / 2, (crown[0] + crown[1]) / 2
-
-    def profile(x):
-        """Máximo suave de las copas: sin picos ni pliegues entre una y otra."""
-        return sum((h * max(0.0, 1 - ((x - cx) / w) ** 2) ** 0.62) ** 7 for cx, w, h in domes) ** (1 / 7)
-
-    co, nor, col, uv, faces = [], [], [], [], []
-    rows = ((-0.35, 0.30, 0.10, 1.0, 0.62), (0.50, 0.62, 0.45, 0.90, 0.80), (0.84, 0.42, 0.90, 0.60, 0.93), (1.0, 0.0, 1.20, 0.30, 1.0))
-    for i in range(cols + 1):
-        x = lo + (hi - lo) * i / cols
-        z = profile(x)
-        slope = (profile(x + size * 0.2) - profile(x - size * 0.2)) / (size * 0.4)
-        round_off = min(1.0, z / size) ** 0.5
-        a = a0 + (x - mid) / radius
-        toward = np.array([-math.cos(a), -math.sin(a), 0.0])
-        right = np.array([-math.sin(a), math.cos(a), 0.0])
-        root = spot(a, t)
-        for level, push, up, front, b in rows:
-            co.append(root + UP * ((z + 0.1 * crown[0]) * level if level > 0 else crown[0] * level) + toward * size * push * round_off)
-            nor.append(right * -float(np.clip(slope, -1, 1)) * 0.22 + UP * up + toward * front)
-            col.append((0.0, g, b))
-            uv.append((x / 1000.0, z * max(level, 0.0) / 1000.0))
-    nr = len(rows)
-    for i in range(cols):
-        for k in range(nr - 1):
-            p0, p1 = i * nr + k, (i + 1) * nr + k
-            faces += [(p0, p1, p1 + 1), (p0, p1 + 1, p0 + 1)]
-    mesh.add(co, nor, col, uv, faces, orient=True)
 
 
 BUILDERS = {"SM_TreeA": lambda: tree(0), "SM_TreeA_LOD1": lambda: tree(1), "SM_TreeA_LOD2": lambda: tree(2),
@@ -777,14 +779,14 @@ def angle_stats(a, b):
     return round(float(ang.mean()), 3), round(float(ang.max()), 3)
 
 
-def silhouette(obj, axis, cell=6.0):
+def silhouette(obj, axis, cell=6.0, low=(-600.0, -60.0), size=(1200, 960)):
     """Máscara de la silueta en una rejilla (proyección ortográfica a lo largo de `axis`)."""
     me = obj.data
     co = np.empty(len(me.vertices) * 3)
     me.vertices.foreach_get("co", co)
     p = np.delete(co.reshape(-1, 3), axis, axis=1)
-    p = (p - (-600.0, -60.0)) / cell
-    mask = np.zeros((int(960 / cell), int(1200 / cell)), bool)
+    p = (p - low) / cell
+    mask = np.zeros((int(size[1] / cell), int(size[0] / cell)), bool)
     for poly in me.polygons:
         t = p[list(poly.vertices)]
         lo, hi = np.floor(t.min(axis=0)).astype(int), np.ceil(t.max(axis=0)).astype(int) + 1
@@ -807,7 +809,8 @@ def lod_match(objs):
     return out
 
 
-def verify_one(bld, name, path, src):
+def verify_one(bld, name, path, src, sink=(-20.0, -2.0)):
+    """Reimporta el FBX y lo compara con la malla de origen. `sink`: límites de la base bajo el suelo (None = no apoya en él)."""
     bld.import_fbx(path)
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]
     errors = []
@@ -838,8 +841,8 @@ def verify_one(bld, name, path, src):
     if np.abs(got["uv"] - src["uv"]).max() > 1e-3:
         errors.append(f"{name}: la UV no sobrevive")
     lo, hi = got["co"].min(axis=0), got["co"].max(axis=0)
-    if not name.startswith("SM_Hills"):
-        if not -20.0 <= lo[2] <= -2.0:
+    if sink and not name.startswith("SM_Hills"):
+        if not sink[0] <= lo[2] <= sink[1]:
             errors.append(f"{name}: la base debe hundirse un poco en el suelo ({lo[2]:.1f} cm)")
         if name.startswith("SM_TreeA") and not 600.0 <= hi[2] <= 750.0:
             errors.append(f"{name}: alto {hi[2]:.0f} cm")
@@ -894,8 +897,8 @@ def preview_paint(obj):
     me.attributes.new("PreviewN", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", data["no"].ravel())
 
 
-def banded(mat, flat=None):
-    """min(N·L, sombra arrojada) -> tres bandas con borde corto x color."""
+def banded(mat, flat=None, lit=True):
+    """min(N·L, sombra arrojada) -> tres bandas con borde corto x color. Sin `lit`, el color tal cual."""
     nt = mat.node_tree
     nt.nodes.clear()
     new, link = nt.nodes.new, nt.links.new
@@ -940,7 +943,7 @@ def banded(mat, flat=None):
     mix.operation = "MULTIPLY"
     link(color_out, mix.inputs[0])
     link(ramp.outputs[0], mix.inputs[1])
-    link(mix.outputs[0], emit.inputs["Color"])
+    link(mix.outputs[0] if lit else color_out, emit.inputs["Color"])
     link(emit.outputs[0], out.inputs["Surface"])
     mat.use_backface_culling = False
 
@@ -1012,7 +1015,7 @@ def previews(out_dir, objs):
         preview_paint(o)
         o.hide_render = True
     for name in ("Bark", "Leaves", "Grass", "Hills"):
-        banded(bpy.data.materials[name])
+        banded(bpy.data.materials[name], lit=name != "Hills")
     ground_me = bpy.data.meshes.new("pvGround")
     ground_me.from_pydata([(-6000, -6000, 0), (6000, -6000, 0), (6000, 6000, 0), (-6000, 6000, 0)], [], [(0, 1, 2, 3)])
     ground_mat = bpy.data.materials.new("pvGround")

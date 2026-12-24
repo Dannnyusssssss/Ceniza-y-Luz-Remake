@@ -89,6 +89,8 @@ MODELS.update({
 
 # --- Hito 4.5 C: árbol, hierba y colinas (props/nature.py) ---
 MODELS["Nature"] = {"blend": "Art/source/nature.blend", "fbx": "Art/export", "kind": "props", "kit": "nature"}
+# --- Hito 4.5 D: arquitectura y pueblo (props/village.py) ---
+MODELS["Village"] = {"blend": "Art/source/village.blend", "fbx": "Art/export", "kind": "props", "kit": "village"}
 
 
 def parse_args():
