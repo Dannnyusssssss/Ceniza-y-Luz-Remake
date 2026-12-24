@@ -5,8 +5,12 @@ gives the same pixels. Called by Content/Python/env_textures.py; by hand:
 T_EnvNoise        R soft blobs, G finer noise, B small soft dots, A very low frequency variation
 T_EnvStone        R tone of each stone, G joints, B distance to the centre of the stone, A wear
 T_EnvBuild        R tone of each plank, G joints of the planks, B tone of each roof tile, A lower edge of the tile
-T_EnvMask_<Zone>  signed distance to the areas painted on the ground: R dirt path, G flagstones, B mossy flagstones
-All the first three tile without seams; their period is PERIOD units of the material.
+T_EnvMask_<Zone>  signed distance to the areas painted on the ground: R dirt path, G paving, B mossy paving
+T_GroundPave      cobbles in uneven courses: R height, G tone of each stone, BA normal (X, Y)
+T_GroundSoil      packed earth, pebbles and faint footprints: R height, G occlusion, BA normal
+T_GroundGrass     short brush strokes in clumps: R height (mean 0.5), G occlusion, BA normal
+All of them except the masks tile without seams; the period of the first three is PERIOD units of the material, the one
+of the ground textures is fixed in centimetres (same value in build_env_materials.py).
 """
 import json
 import os
@@ -20,7 +24,9 @@ PERIOD = 8  # units of the material covered by one repetition (stones, planks, t
 MARGIN = 1200.0  # ground beyond the playable area (build_zones.py)
 RANGE = 200.0  # cm of signed distance stored on each side of an edge
 MASK_SIZE = 1024
-PLAZA = "Lumbre.Path04"  # paved with flagstones instead of dirt
+PLAZA = "Lumbre.Path04"  # paved with cobbles instead of dirt
+GROUND_SIZE = 1024
+PAVE_CM, SOIL_CM, GRASS_CM = 480.0, 600.0, 320.0  # ground covered by one repetition
 
 
 def save_png(path, rgba):
@@ -135,6 +141,178 @@ def build_texture(rng):
     edge = 1.0 - smooth(0.02, 0.1 + pixel, lower)
     return np.dstack([plank, joint, tile, edge])
 
+def blur(a, sigma):
+    """Periodic gaussian blur, sigma in pixels."""
+    fy = np.fft.fftfreq(a.shape[0])[:, None]
+    fx = np.fft.rfftfreq(a.shape[1])[None, :]
+    k = np.exp(-2.0 * (np.pi * sigma) ** 2 * (fx * fx + fy * fy))
+    return np.fft.irfft2(np.fft.rfft2(a) * k, s=a.shape)
+
+
+def normal_of(height_cm, pixel_cm, sigma=1.5):
+    """X and Y of the normal of a height field, stored as 0..1. Columns follow world X and rows world Y."""
+    h = blur(height_cm, sigma)
+    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2.0 * pixel_cm)
+    dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2.0 * pixel_cm)
+    n = np.sqrt(dx * dx + dy * dy + 1.0)
+    return -dx / n * 0.5 + 0.5, -dy / n * 0.5 + 0.5
+
+
+def occlusion(h, sigma, strength):
+    return np.clip(1.0 - np.maximum(blur(h, sigma) - h, 0.0) * strength, 0.0, 1.0)
+
+
+def pave_texture(rng):
+    """Courses of cobbles across X (the way into the plaza) that wander and are of uneven height, each stone with its own
+    width, corner and tone; here and there a wide stone is two small ones. 15 to 40 cm per stone, earth in the joints."""
+    size = GROUND_SIZE
+    px = PAVE_CM / size
+    u, v = grid(size)
+    # Built with the courses along the rows and transposed at the end.
+    x = u * PAVE_CM + (value_noise(rng, size, 14) - 0.5) * 9.0 + (value_noise(rng, size, 48) - 0.5) * 2.4
+    y = (v * PAVE_CM + (value_noise(rng, size, 3) - 0.5) * 34.0 + (value_noise(rng, size, 9) - 0.5) * 11.0
+         + (value_noise(rng, size, 40) - 0.5) * 2.0)
+    x, y = np.mod(x, PAVE_CM), np.mod(y, PAVE_CM)
+    heights = rng.uniform(16.0, 32.0, int(PAVE_CM / 23.0))
+    heights *= PAVE_CM / heights.sum()
+    bounds = np.concatenate([[0.0], np.cumsum(heights)])
+    sdf = np.full(x.shape, 50.0)
+    tone, level, tiltx, tilty = (np.zeros(x.shape) for _ in range(4))
+    for row in range(len(heights)):
+        inside = (y >= bounds[row]) & (y < bounds[row + 1])
+        widths = []
+        while sum(widths) < PAVE_CM:
+            widths.append(rng.uniform(17.0, 40.0))
+        widths = np.array(widths)
+        widths *= PAVE_CM / widths.sum()
+        edges = np.concatenate([[0.0], np.cumsum(widths)])
+        xr = np.mod(x[inside] + rng.uniform(0, PAVE_CM), PAVE_CM)
+        col = np.clip(np.searchsorted(edges, xr, side="right") - 1, 0, len(widths) - 1)
+        # Some wide stones are two small ones, one over the other, with a crooked split: the course is broken there.
+        split = (rng.random(len(widths)) < 0.22) & (heights[row] > 21.0)
+        cut = rng.uniform(0.4, 0.6, len(widths))
+        upper = split[col] & (y[inside] - bounds[row] > heights[row] * cut[col])
+        part = np.where(upper, len(widths), 0) + col
+        low = bounds[row] + np.where(upper, heights[row] * cut[col], 0.0)
+        tall = np.where(split[col], heights[row] * np.where(upper, 1.0 - cut[col], cut[col]), heights[row])
+        hx = (widths[col] - 2.6) / 2.0
+        hy = (tall - 2.6) / 2.0
+        radius = np.minimum(np.tile(rng.uniform(5.0, 11.0, len(widths)), 2)[part], np.minimum(hx, hy))
+        ox, oy = xr - (edges[col] + widths[col] / 2.0), y[inside] - (low + tall / 2.0)
+        qx, qy = np.abs(ox) - (hx - radius), np.abs(oy) - (hy - radius)
+        sdf[inside] = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - radius
+        tone[inside] = rng.random(2 * len(widths))[part]
+        level[inside] = rng.uniform(-0.07, 0.07, 2 * len(widths))[part]
+        tiltx[inside] = rng.uniform(-0.05, 0.05, 2 * len(widths))[part] * ox / 12.0
+        tilty[inside] = rng.uniform(-0.05, 0.05, 2 * len(widths))[part] * oy / 12.0
+    sdf = sdf + (value_noise(rng, size, 96) - 0.5) * 1.6
+    bevel = np.sqrt(np.clip(-sdf / 6.0, 0.0, 1.0))
+    soil = 0.14 + (value_noise(rng, size, 120) - 0.5) * 0.12
+    stone = 0.38 + 0.42 * bevel + level + tiltx + tilty + (fbm(rng, size, 24) - 0.5) * 0.07
+    cover = smooth(-px, px, -sdf)
+    h = np.clip(soil * (1.0 - cover) + stone * cover, 0.0, 1.0)
+    h, tone = h.T, tone.T  # courses across world X
+    # Means used by M_EnvGround where the stones are too small to be seen (same curves as in the material).
+    print("ENV_MAPS pave PAVE_HEIGHT %.3f PAVE_JOINT %.3f PAVE_SHADE %.3f"
+          % (h.mean(), (1.0 - smooth(0.16, 0.48, h)).mean(), (0.82 + 0.18 * smooth(0.15, 0.8, h)).mean()))
+    nx, ny = normal_of(h * 3.6, px)
+    return np.dstack([h, tone, nx, ny])
+
+
+def stamp(h, cx, cy, reach, shape):
+    """Applies shape(dx, dy, window) on the periodic window of the pixels around (cx, cy)."""
+    size = h.shape[0]
+    xs = np.arange(int(cx - reach), int(cx + reach) + 2)
+    ys = np.arange(int(cy - reach), int(cy + reach) + 2)
+    dx, dy = np.meshgrid(xs + 0.5 - cx, ys + 0.5 - cy)
+    ix = np.ix_(ys % size, xs % size)
+    h[ix] = shape(dx, dy, h[ix])
+
+
+def soil_texture(rng):
+    size = GROUND_SIZE
+    px = SOIL_CM / size
+    h = 0.45 + (fbm(rng, size, 5) - 0.5) * 0.22 + (value_noise(rng, size, 60) - 0.5) * 0.02
+    # Two short trails of footprints: soft hollows with a low rim.
+    for _ in range(3):
+        angle = rng.uniform(0, 2 * np.pi)
+        ca, sa = np.cos(angle), np.sin(angle)
+        x0, y0 = rng.uniform(0, size, 2)
+        for step in range(4):
+            side = 1 if step % 2 else -1
+            cx = x0 + (ca * step * 42.0 - sa * side * 9.0) / px
+            cy = y0 + (sa * step * 42.0 + ca * side * 9.0) / px
+
+            def foot(dx, dy, old, ca=ca, sa=sa):
+                a = (dx * ca + dy * sa) * px / 13.0
+                b = (-dx * sa + dy * ca) * px / 6.5
+                d = np.hypot(a, b)
+                return old - 0.17 * (1.0 - smooth(0.6, 1.1, d)) + 0.04 * np.exp(-((d - 1.2) / 0.2) ** 2)
+
+            stamp(h, cx, cy, 20.0 / px, foot)
+    bare = h.copy()
+    # Pebbles of 4 to 12 cm, half sunk and gathered in loose groups (no fine grit).
+    groups = rng.uniform(0, size, (26, 2))
+    for count, low, high, rise in ((70, 3.0, 6.0, 0.3), (170, 1.8, 3.0, 0.24)):
+        for _ in range(count):
+            cx, cy = (groups[rng.integers(len(groups))] + rng.normal(0.0, 26.0 / px, 2)) % size
+            a, b = rng.uniform(low, high), rng.uniform(low, high) * 0.8
+            angle = rng.uniform(0, np.pi)
+            top = rise * rng.uniform(0.8, 1.15)
+
+            def pebble(dx, dy, old, a=a, b=b, angle=angle, top=top):
+                q = np.hypot((dx * np.cos(angle) + dy * np.sin(angle)) * px / a, (-dx * np.sin(angle) + dy * np.cos(angle)) * px / b)
+                dome = np.sqrt(np.clip(1.0 - q * q, 0.0, 1.0))
+                return np.where(q < 1.0, np.maximum(old, 0.52 + top * dome), old)
+
+            stamp(h, cx, cy, high / px + 1, pebble)
+    h = np.clip(h, 0.0, 1.0)
+    nx, ny = normal_of(h * 3.0, px, 1.8)
+    # Occlusion of the earth only (around a pebble it would read as a ring) and a short shadow on the side away from the
+    # sun of the village (it travels towards +X, +Y).
+    stones = (h - bare > 0.04).astype(float)
+    cast = np.roll(stones, (int(round(2.6 / px * 0.82)), int(round(2.6 / px * 0.57))), (0, 1)) * (1.0 - stones)
+    shade = occlusion(bare, 22.0, 2.0) * (1.0 - 0.3 * blur(cast, 1.2))
+    return np.dstack([h, shade, nx, ny])
+
+
+def grass_texture(rng):
+    """Painted tufts: a few tapered strokes fanning from a point, taller and denser in soft clumps (second scale)."""
+    size = GROUND_SIZE
+    px = GRASS_CM / size
+    clump = value_noise(rng, size, 7) * 0.65 + value_noise(rng, size, 13) * 0.35
+    lean = value_noise(rng, size, 5)  # tufts lean the same way in wide patches, like brush work
+    h = 0.2 + (value_noise(rng, size, 40) - 0.5) * 0.12
+    cells_n = 30
+    step = size / cells_n
+    order = rng.permutation(cells_n * cells_n)
+    for k in order:
+        j, i = divmod(int(k), cells_n)
+        cx, cy = (i + rng.uniform(0.0, 1.0)) * step, (j + rng.uniform(0.0, 1.0)) * step
+        dense = smooth(0.38, 0.66, clump[int(cy) % size, int(cx) % size])
+        heading = (lean[int(cy) % size, int(cx) % size] - 0.5) * 7.0 + rng.uniform(-0.3, 0.3)
+        blades = int(rng.integers(3, 6))
+        for n in range(blades):
+            angle = heading + (n / (blades - 1.0) - 0.5) * 1.15 + rng.uniform(-0.1, 0.1)
+            length = rng.uniform(5.0, 9.5) * (0.8 + 0.55 * dense) / px
+            width = rng.uniform(1.0, 1.6) / px
+            top = rng.uniform(0.42, 0.6) + 0.3 * dense
+            ex, ey = np.cos(angle), np.sin(angle)
+
+            def blade(dx, dy, old, ex=ex, ey=ey, length=length, width=width, top=top):
+                t = np.clip((dx * ex + dy * ey) / length, 0.0, 1.0)
+                bend = 0.18 * length * t * t  # slightly curved strokes
+                d = np.hypot(dx - ex * length * t + ey * bend, dy - ey * length * t - ex * bend)
+                cover = 1.0 - smooth(-0.8, 0.8, d - width * (1.0 - 0.85 * t))
+                value = 0.3 + (top - 0.3) * (0.35 + 0.65 * t)
+                return old + (np.maximum(old, value) - old) * cover
+
+            stamp(h, cx, cy, length * 1.2 + width + 2, blade)
+    h = np.clip(h + (h - blur(h, 24.0)) * 0.1, 0.0, 1.0)
+    h = np.clip(h - h.mean() + 0.5, 0.0, 1.0)  # mean 0.5: the material can tint around 1 without shifting the colour
+    nx, ny = normal_of(h * 2.2, px, 2.0)
+    return np.dstack([h, occlusion(h, 6.0, 1.6), nx, ny])
+
 
 def capsule(px, py, ax, ay, bx, by, radius):
     dx, dy = bx - ax, by - ay
@@ -182,7 +360,8 @@ def main():
     out, data = sys.argv[sys.argv.index("--") + 1:][:2]
     os.makedirs(out, exist_ok=True)
     for seed, (name, make) in enumerate((("T_EnvNoise", noise_texture), ("T_EnvStone", stone_texture),
-                                         ("T_EnvBuild", build_texture))):
+                                         ("T_EnvBuild", build_texture), ("T_GroundPave", pave_texture),
+                                         ("T_GroundSoil", soil_texture), ("T_GroundGrass", grass_texture))):
         save_png(os.path.join(out, name + ".png"), make(np.random.default_rng(45 + seed)))
     with open(os.path.join(data, "Zones.json"), encoding="utf-8") as f:
         zones = json.load(f)["zones"]

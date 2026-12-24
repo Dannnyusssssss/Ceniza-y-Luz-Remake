@@ -3,11 +3,14 @@ or weapon asset. Needs MPC_Ambient or creates it; needs BLENDER_EXE for the text
 
 Run: ./Scripts/import.ps1 -Script build_env_materials.py  (build_lumbre_materials.py runs it too).
 
+./Scripts/import.ps1 -Script build_env_materials.py with CENIZA_ENV=ground rebuilds only the ground.
+
 Creates:
   /Game/Materials/Env/Textures/T_Env*      tiling masks and the ground mask of each zone (Art/scripts/env_maps.py)
+  /Game/Materials/Env/Textures/T_Ground*   cobbles, earth and grass of the ground (height, occlusion or tone, normal)
   /Game/Materials/Env/M_EnvSurface         anime surfaces in world space from those textures, Default Lit
   /Game/Materials/Env/M_EnvFoliage         the same for leaves: two sided, very slow sway that ReduceMotion removes
-  /Game/Materials/Env/M_EnvGround          ground of a zone: grass, paths, paving and puzzle grid in one surface
+  /Game/Materials/Env/M_EnvGround          ground of a zone: grass, paths, cobbles and puzzle grid in one surface
   /Game/Materials/Env/MI_Env_*             instances used by the maps (MI_Env_*_Lumbre: the palette of the village)
   /Game/Materials/M_OutlineProp            inverted hull of chests, beacons, puzzle pieces, signs, gates and the dummy
   /Game/Materials/M_PP_Anime               bands (build_materials.py)
@@ -110,35 +113,119 @@ float3 grass = lerp(ColorA, ColorB, smoothstep(0.36, 0.64, big.r));
 grass = lerp(grass, ColorC, fine.b * 0.28);
 """
 
-GROUND_CODE = GRASS_TONE_CODE + """float3 c = grass;
+# Cobbles, packed earth and grass come from their own textures (env_maps.py: height, occlusion or tone, soft normal).
+# Borders mix by height: grass and earth creep into the joints first and the highest stones stay. The normal is world
+# space and fades with distance, so that it does not boil far away. The stones, strokes and pebbles converge to their mean
+# colour with the size of the pixel on the ground (PAVE_*: means of T_GroundPave, printed by env_maps.py).
+PAVE_MEANS = {"PAVE_HEIGHT": 0.516, "PAVE_JOINT": 0.299, "PAVE_SHADE": 0.927}
+GROUND_CODE = GRASS_TONE_CODE + """float2 wx = ddx(w), wy = ddy(w);
+float far = 1.0 - smoothstep(NormalNear, NormalFar, distance(CamPos, WP));
+// Size of the pixel on the ground, in cm (mostly the area; a little of the long side, at grazing angles). Every detail
+// smaller than a few pixels turns into its own mean: nothing is left to crawl or to read as a field of dots.
+float fx = max(length(wx), 0.001), fy = max(length(wy), 0.001);
+float foot = lerp(sqrt(fx * fy), max(fx, fy), 0.15);
+// A trace of the stones stays far away (their contrast, not their sharpness).
+float flatCobble = smoothstep(CobbleNear, CobbleFar, foot) * 0.82;
+float flatFine = smoothstep(0.9, 2.6, foot);
+// The courses of the paving and the patches of earth bend over a few metres, so that they never run straight.
+float2 bend = (float2(mid.r, mid.a) - 0.5) * 34.0 + (float2(big.g, big.r) - 0.5) * 60.0;
+
+// Grass: painted strokes, turned against the world axes, stronger in some patches than in others. A second turn and size
+// takes over in patches, so that the same group of strokes is not seen twice in a row.
+const float2x2 turn = float2x2(0.8, -0.6, 0.6, 0.8);
+float2 gu = mul(turn, w) / 320.0;
+// Gradients wider than the pixel: a softer mip, so that the strokes have no hard contour close up.
+float4 gs = Texture2DSampleGrad(GrassMap, GrassMapSampler, gu, mul(turn, wx) / 175.0, mul(turn, wy) / 175.0);
+const float2x2 turn2 = float2x2(0.28, 0.96, -0.96, 0.28);
+float4 gt = Texture2DSampleGrad(GrassMap, GrassMapSampler, mul(turn2, w) / 455.0 + 0.37, mul(turn2, wx) / 250.0, mul(turn2, wy) / 250.0);
+float other = smoothstep(0.42, 0.58, mid.g);
+gs.rg = lerp(gs.rg, gt.rg, other);
+float2 gn = lerp(mul(gs.ba * 2.0 - 1.0, turn), mul(gt.ba * 2.0 - 1.0, turn2), other);
+gs.rg = lerp(gs.rg, float2(0.5, 0.93), smoothstep(1.3, 4.5, foot));
+float strength = lerp(0.35, 1.0, smoothstep(0.36, 0.64, mid.a));
+float3 c = grass * (1.0 + (gs.r - 0.5) * StrokeTone * strength * lerp(0.6, 1.0, far)) * lerp(1.0, gs.g, 0.1 * strength);
+// Broad warmer and cooler washes.
+c *= lerp(float3(0.94, 0.99, 1.04), float3(1.07, 1.01, 0.9), smoothstep(0.36, 0.64, fine.r));
+float2 slope = gn * 0.11 * strength * far;
+float height = lerp(0.5, gs.r, 0.55 * strength);
 
 float2 muv = (w - MaskRect.xy) / max(MaskRect.zw, 1.0);
-float4 m = Texture2DSampleGrad(Mask, MaskSampler, muv, ddx(w) / max(MaskRect.zw, 1.0), ddy(w) / max(MaskRect.zw, 1.0));
+float4 m = Texture2DSampleGrad(Mask, MaskSampler, muv, wx / max(MaskRect.zw, 1.0), wy / max(MaskRect.zw, 1.0));
 float3 d = (0.5 - m.rgb) * 400.0;  // cm, negative inside
 
-// Dirt path: organic edge, a few clumps of grass creeping in.
-float dp = d.r + (mid.g - 0.5) * 75.0 + (fine.g - 0.5) * 30.0;
-float wp = max(fwidth(d.r), 12.0);
-float path = 1.0 - smoothstep(-wp, wp, dp);
-path *= 1.0 - fine.b * smoothstep(-70.0, -20.0, dp) * 0.85;
-float3 dirt = lerp(PathA, PathB, smoothstep(0.38, 0.62, mid.r));
-dirt = lerp(dirt, PathC, TAP(Noise, 0.42, 0.11).b * 0.35);
-dirt = lerp(dirt, dirt * 0.9, smoothstep(-45.0, 0.0, dp));
-c = lerp(c, dirt, path);
+// Dirt path: irregular edge, two faint wheel ruts that follow it, a few clumps of grass creeping in.
+float4 so = Texture2DSampleGrad(Soil, SoilSampler, (w + bend * 0.5) / 600.0, wx / 600.0, wy / 600.0);
+float dp = d.r + (mid.g - 0.5) * 70.0 + (fine.g - 0.5) * 34.0;
+float ep = max(fwidth(d.r) / 45.0, 0.15);
+float path = smoothstep(-ep, ep, -dp / 45.0 + (so.r - height) * 1.3);
+path *= 1.0 - fine.b * smoothstep(-70.0, -20.0, dp) * 0.6;
+if (path > 0.0)
+{
+	float3 dirt = lerp(PathA, PathB, smoothstep(0.34, 0.66, mid.r));
+	// Painted washes several metres wide: pale dry earth, darker damp earth and a redder one.
+	dirt *= lerp(0.82, 1.1, smoothstep(0.34, 0.66, big.g));
+	dirt *= lerp(float3(1.0, 1.0, 1.0), float3(1.07, 0.95, 0.84), smoothstep(0.44, 0.62, big.r));
+	dirt = lerp(dirt, PathC * 0.9, smoothstep(0.56, 0.64, mid.g) * 0.55);
+	dirt = lerp(dirt, PathB * 1.14, smoothstep(0.57, 0.66, fine.r + (mid.r - 0.5) * 0.4) * 0.6);
+	dirt *= lerp(1.0, 0.92, smoothstep(0.55, 0.62, mid.r));
+	// Trodden patches: darker, with a crisp edge and no pebbles.
+	float packed = smoothstep(0.53, 0.58, mid.a + (fine.g - 0.5) * 0.12);
+	dirt *= lerp(1.0, 0.91, packed);
+	// Wheel ruts: a dark groove with a pale lip on each side of the path.
+	float at = abs(d.r + 68.0 + (mid.a - 0.5) * 30.0);
+	float wheel = smoothstep(0.08, 0.42, big.a);
+	float rut = (1.0 - smoothstep(9.0, 20.0, at)) * wheel;
+	float lip = smoothstep(16.0, 24.0, at) * (1.0 - smoothstep(26.0, 40.0, at)) * wheel;
+	dirt *= (1.0 - 0.13 * rut) * (1.0 + 0.1 * lip);
+	dirt *= lerp(lerp(0.75, 1.0, so.g), 1.0, flatFine);
+	// Pebbles with volume: the face towards the sun is pale and the other one dark.
+	float pebble = smoothstep(0.6, 0.66, so.r) * (1.0 - flatFine) * (1.0 - max(packed, rut));
+	float lit = dot(so.ba * 2.0 - 1.0, float2(-0.57, -0.82));
+	float3 pebbleColor = lerp(PathC * 0.72, PathB * 1.2, smoothstep(-0.35, 0.3, lit));
+	dirt = lerp(dirt, pebbleColor, pebble * 0.85);
+	dirt *= lerp(1.0, 0.9, smoothstep(-45.0, 0.0, dp));
+	c = lerp(c, dirt, path);
+	slope = lerp(slope, (so.ba * 2.0 - 1.0) * (1.0 - flatFine), path);
+	height = lerp(height, so.r - rut * 0.1, path);
+}
 
-// Paving (plaza, sanctuary) and mossy paving (rings).
-float4 st = TAP(Stone, 100.0 / (85.0 * 8.0), 0.0);
-float ds = d.g + (fine.g - 0.5) * 22.0;
-float ws = max(fwidth(d.g), 6.0);
-float3 paved = lerp(StoneA, StoneB, st.r);
-paved *= 0.96 + 0.08 * smoothstep(0.35, 0.65, st.a);
-paved = lerp(paved, StoneC, st.g * 0.7);
-c = lerp(c, paved, 1.0 - smoothstep(-ws, ws, ds));
-float dm = d.b + (fine.g - 0.5) * 30.0;
-float wm = max(fwidth(d.b), 6.0);
-float3 moss = lerp(MossA, MossB, st.r);
-moss = lerp(moss, MossC, st.g * 0.7);
-c = lerp(c, moss, 1.0 - smoothstep(-wm, wm, dm));
+// Cobbled paving (plaza, sanctuary) and mossy cobbles (rings).
+float4 pv = Texture2DSampleGrad(Pave, PaveSampler, (w + bend) / 480.0, wx / 480.0, wy / 480.0);
+float ds = d.g + (mid.g - 0.5) * 36.0 + (fine.g - 0.5) * 20.0;
+float dm = d.b + (mid.g - 0.5) * 30.0 + (fine.g - 0.5) * 26.0;
+float es = max(fwidth(d.g) / 38.0, 0.08), em = max(fwidth(d.b) / 38.0, 0.08);
+float ph = lerp(pv.r, PAVE_HEIGHT, flatCobble);
+float paving = smoothstep(-es, es, -ds / 38.0 + (ph - height - 0.05) * 1.3);
+float mossy = smoothstep(-em, em, -dm / 38.0 + (ph - height - 0.05) * 1.3);
+if (paving + mossy > 0.0)
+{
+	// Per stone: joint, shading of the dome and tone; far away, the means of the texture.
+	float joint = lerp(1.0 - smoothstep(0.16, 0.48, pv.r), PAVE_JOINT, flatCobble);
+	float shade = lerp(lerp(0.82, 1.0, smoothstep(0.15, 0.8, pv.r)), PAVE_SHADE, flatCobble);
+	float tone = lerp(smoothstep(0.1, 0.9, pv.g), 0.5, flatCobble);
+	// Some stones lean warm and some cool.
+	float lean = lerp(smoothstep(0.25, 0.75, abs(pv.g - 0.5) * 2.0), 0.5, flatCobble);
+	float3 hue = lerp(float3(0.97, 0.98, 1.01), float3(1.11, 1.0, 0.85), lean);
+	float wear = 0.86 + 0.24 * smoothstep(0.34, 0.66, big.g);
+	// Broad soft patches, which are what is read at middle distance.
+	float3 patch = lerp(float3(0.84, 0.84, 0.9), float3(1.14, 1.08, 0.95), smoothstep(0.38, 0.62, mid.r))
+		* lerp(0.89, 1.09, smoothstep(0.4, 0.6, fine.r));
+	// Earth in the joints, with grass in them near the border and here and there.
+	float grassy = joint * saturate(smoothstep(-130.0, -10.0, ds) + smoothstep(0.62, 0.76, mid.a) * 0.6);
+	float3 stone = lerp(StoneA, StoneB, tone) * hue * shade * wear * patch;
+	float3 bed = lerp(StoneC, PathC * 0.8, 0.65);
+	// Far away the joints also lose contrast.
+	float depth = lerp(lerp(0.82, 0.55, 1.0 - far), 0.5, flatCobble);
+	float3 paved = lerp(stone, lerp(stone, bed, depth), joint);
+	paved = lerp(paved, grass * 0.82, grassy);
+	c = lerp(c, paved, paving);
+	float3 moss = lerp(MossA, MossB, tone) * shade * wear * patch;
+	moss = lerp(moss, MossC * 0.85, joint);
+	moss = lerp(moss, grass, smoothstep(0.56, 0.7, mid.r) * (1.0 - smoothstep(0.55, 0.8, ph)) * 0.6);
+	c = lerp(c, moss, mossy);
+	float cover = max(paving, mossy);
+	slope = lerp(slope, (pv.ba * 2.0 - 1.0) * 0.6 * (1.0 - flatCobble), cover);
+}
 
 // Grid of the block puzzle: it is game information, so it stays crisp and even (checker tones and dark joints).
 if (PuzzleRect.a > 0.5)
@@ -153,19 +240,20 @@ if (PuzzleRect.a > 0.5)
 	{
 		float2 idx = floor(q / cell);
 		float odd = fmod(abs(idx.x + idx.y), 2.0);
-		float3 tile = lerp(MossA, StoneB, odd) * (0.97 + 0.06 * st.a);
+		float3 tile = lerp(MossA, StoneB, odd) * (0.97 + 0.06 * mid.r);
 		float2 f = abs(q - (idx + 0.5) * cell);
 		float border = cell * 0.5 - max(f.x, f.y);
-		float joint = saturate((6.0 - border) / aa + 0.5);
-		tile = lerp(tile, MossC, joint);
+		float line_ = saturate((6.0 - border) / aa + 0.5);
+		tile = lerp(tile, MossC, line_);
 		float2 rim = min(q, size - q);
 		tile = lerp(tile, MossC, saturate((12.0 - min(rim.x, rim.y)) / aa + 0.5));
 		c = lerp(c, tile, inside);
+		slope *= 1.0 - inside;
 	}
 }
+Nrm = normalize(normalize(N) + float3(slope * Relief * far, 0.0));
 return c * (0.94 + 0.12 * macro);
 """
-
 
 def build_mpc():
     path = ENV + "/MPC_Ambient"
@@ -250,7 +338,10 @@ def build_surface(name, mpc, foliage):
 def build_ground():
     m = get_material("M_EnvGround", ENV)
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
-    inputs = [("WP", world_position(m, -1400, 0), "")]
+    m.set_editor_property("tangent_space_normal", False)
+    inputs = [("WP", world_position(m, -1400, 0), ""),
+              ("N", node(m, unreal.MaterialExpressionVertexNormalWS, -1600, 0), ""),
+              ("CamPos", node(m, unreal.MaterialExpressionCameraPositionWS, -1600, 120), "")]
     y = 150
     for name, value in (("ColorA", "7fb85a"), ("ColorB", "93c664"), ("ColorC", "c6e587"), ("PathA", "d9b884"),
                         ("PathB", "e2c592"), ("PathC", "ad9273"), ("StoneA", "b9b3ad"), ("StoneB", "cbc4bb"),
@@ -261,10 +352,25 @@ def build_ground():
         e = vector(m, name, (0.0, 0.0, 1.0, 1.0) if name == "MaskRect" else (0.0, 0.0, 0.0, 0.0), -1400, y)
         inputs.append((name, e, "RGBA"))
         y += 160
+    for name, value in (("StrokeTone", 0.17), ("Relief", 0.8), ("NormalNear", 600.0), ("NormalFar", 2200.0),
+                        ("CobbleNear", 1.2), ("CobbleFar", 5.5)):
+        inputs.append((name, scalar(m, name, value, -1400, y), ""))
+        y += 100
     inputs += [("Noise", texture_param(m, "Noise", "T_EnvNoise", -1800, 0), ""),
-               ("Stone", texture_param(m, "Stone", "T_EnvStone", -1800, 200), ""),
-               ("Mask", texture_param(m, "Mask", "T_EnvMask_Lumbre", -1800, 400), "")]
-    color = custom(m, GROUND_CODE, inputs, F3, -900, 200, "EnvGround")
+               ("Mask", texture_param(m, "Mask", "T_EnvMask_Lumbre", -1800, 200), ""),
+               ("Pave", texture_param(m, "Pave", "T_GroundPave", -1800, 400), ""),
+               ("Soil", texture_param(m, "Soil", "T_GroundSoil", -1800, 600), ""),
+               ("GrassMap", texture_param(m, "GrassMap", "T_GroundGrass", -1800, 800), "")]
+    code = GROUND_CODE
+    for key, value in PAVE_MEANS.items():
+        code = code.replace(key, "%.3f" % value)
+    color = custom(m, code, inputs, F3, -900, 200, "EnvGround")
+    normal = unreal.CustomOutput()
+    normal.set_editor_property("output_name", "Nrm")
+    normal.set_editor_property("output_type", F3)
+    color.set_editor_property("additional_outputs", [normal])
+    if not mel.connect_material_property(color, "Nrm", unreal.MaterialProperty.MP_NORMAL):
+        raise RuntimeError("No se pudo conectar la normal del suelo")
     surface_shell(m, color, 0.22)
     mel.recompile_material(m)
     eal.save_loaded_asset(m, only_if_is_dirty=False)
@@ -320,7 +426,9 @@ def build_ground_instances(master):
         colours = {"ColorA": a, "ColorB": b, "ColorC": c}
         for prefix, source in (("Path", "MI_Env_Path"), ("Stone", "MI_Env_Stone"), ("Moss", "MI_Env_StoneMoss")):
             colours.update({prefix + k: v for k, v in zip("ABC", (own or SURFACES)[source][2:5])})
-        make_instance(name, master, {}, {k: hex_to_linear(v) for k, v in colours.items()}, folder=ENV)
+        # The forest already has strong light dabs: its strokes are softer.
+        make_instance(name, master, {} if own else {"StrokeTone": 0.13}, {k: hex_to_linear(v) for k, v in colours.items()},
+                      folder=ENV)
 
 
 # Inverted hull of the usable objects. The push direction depends only on the position inside the bounds of the mesh, so
@@ -409,6 +517,16 @@ def build_post():
         builtins.CENIZA_NO_BUILD = previous
 
 
+def run_ground():
+    """Only the ground and its textures: the other surfaces stay byte for byte."""
+    folder = env_textures.generate()
+    env_textures.import_maps(folder, env_textures.GROUND_MAPS)
+    build_ground_instances(build_ground())
+    env_textures.set_zone_ground()
+    finish_compilation()
+    unreal.log("ENV_MATERIALS ground done")
+
+
 def run():
     eal.make_directory(ENV)
     folder = env_textures.generate()
@@ -429,4 +547,5 @@ def run():
 
 
 if not getattr(builtins, "CENIZA_NO_BUILD", False):
-    run()
+    # CENIZA_ENV=ground rebuilds only the ground (less to store in version control).
+    run_ground() if os.environ.get("CENIZA_ENV") == "ground" else run()

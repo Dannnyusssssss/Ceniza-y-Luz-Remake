@@ -12,7 +12,8 @@ import unreal
 from lumbre_common import eal, mel, project_path
 
 TEX = "/Game/Materials/Env/Textures"
-TILING = ("T_EnvNoise", "T_EnvStone", "T_EnvBuild")
+GROUND_MAPS = ("T_GroundPave", "T_GroundSoil", "T_GroundGrass")  # only M_EnvGround uses them
+TILING = ("T_EnvNoise", "T_EnvStone", "T_EnvBuild") + GROUND_MAPS
 GROUND = {"Lumbre": "/Game/Materials/Env/MI_Env_Grass", "Bosque": "/Game/Materials/Env/MI_Env_GrassForest"}
 MARGIN = 1200.0  # same as build_zones.py and env_maps.py
 
