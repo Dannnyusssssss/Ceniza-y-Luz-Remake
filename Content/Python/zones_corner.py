@@ -1,11 +1,12 @@
 """The corner of Oren in the village (X > 300, Y > 400, with its outer ring) dressed with the nature models of
-import_nature.py, and the far hills around the whole zone. Used by build_zones.py. Fixed seed, instanced meshes.
+import_nature.py, the grass of the whole village and the far hills. Used by build_zones.py. Fixed seeds, instanced meshes.
 """
 import math
 import random
 
 import unreal
 
+import zones_village as village
 from zones_common import ENV, rot
 from zones_scatter import segment_distance
 
@@ -25,11 +26,12 @@ def transform(x, y, z, yaw, scale):
 
 
 def trees(lv):
-    for spots, kind, collide in ((INNER, "Tree", True), (RING, "TreeFar", False)):
-        for gold in (False, True):
-            chosen = [transform(x, y, lv.ground(x, y) - 2.0, yaw, s) for x, y, s, yaw, g in spots if g == gold]
-            lv.instances(NATURE + "SM_TreeA", chosen, kind, material=GOLD if gold else None, slot="Leaves",
-                         collide=collide, wpo_off=4000)
+    for gold in (False, True):
+        chosen = [transform(x, y, lv.ground(x, y) - 2.0, yaw, s) for x, y, s, yaw, g in INNER if g == gold]
+        lv.instances(NATURE + "SM_TreeA", chosen, "Tree", material=GOLD if gold else None, slot="Leaves", collide=True,
+                     wpo_off=4000)
+    for x, y, s, yaw, gold in RING:  # joined to the other trees without collision (zones_village.flush)
+        village.add_tree(lv, x, y, yaw, s, gold)
 
 
 def blocked(zone, x, y):
@@ -40,8 +42,8 @@ def blocked(zone, x, y):
             return True
     if any(abs(x - b["X"]) < b["halfX"] + 25 and abs(y - b["Y"]) < b["halfY"] + 25 for b in zone["blocks"]):
         return True
-    # Room around people and signs, so that they are never covered.
-    return any(math.hypot(x - i["X"], y - i["Y"]) < 110 for key in ("npcs", "signs") for i in zone[key])
+    # Room around people, signs and everything the player uses, so that they are never covered.
+    return village.near(zone, x, y, 110)
 
 
 def grass(lv):
@@ -50,8 +52,11 @@ def grass(lv):
     clumps = {"SM_GrassA": [], "SM_GrassB": []}
 
     def add(x, y, scale, tall):
-        if x <= 320 or y <= 420 or blocked(zone, x, y):
+        if not (x > 320 and y > 420) or blocked(zone, x, y):
             return
+        place(x, y, scale, tall)
+
+    def place(x, y, scale, tall):
         name = "SM_GrassA" if rng.random() < (0.8 if tall else 0.4) else "SM_GrassB"
         clumps[name].append(transform(x, y, lv.ground(x, y) - 1.0, rng.uniform(0, 360), scale))
 
@@ -89,8 +94,60 @@ def grass(lv):
     for x, y, s, _, _ in INNER:
         patch(x, y, 130, 22, 0.9, 1.45, True)
 
+    village_grass(zone, place)
+    corner_flowers(lv)
+
     for name, transforms in clumps.items():
-        lv.instances(NATURE + name, transforms, "Grass", shadow=False, cull=(3600, 4800), wpo_off=5000)
+        lv.instances(NATURE + name, transforms, "Grass", shadow=False, cull=(2200, 3200), wpo_off=3400)
+
+
+def village_grass(zone, place):
+    """The rest of the village, thinner than the corner: groups with bare ground between them, and taller tufts at the
+    foot of walls and houses. Its own seed, so that the corner does not change."""
+    rng = random.Random(zone["scatter"]["seed"] + 4)
+
+    def patch(cx, cy, radius, count, low, high, tall=False):
+        for _ in range(count):
+            a, r = rng.uniform(0, 2.0 * math.pi), radius * math.sqrt(rng.random())
+            x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+            if not (x > 320 and y > 420) and abs(x) < zone["halfX"] + 500 and abs(y) < zone["halfY"] + 500 \
+                    and not blocked(zone, x, y):
+                place(x, y, rng.uniform(low, high) * (1.0 - 0.35 * r / radius), tall)
+
+    y = -zone["halfY"] + 100.0
+    while y < zone["halfY"]:
+        x = -zone["halfX"] + 100.0
+        while x < zone["halfX"]:
+            if rng.random() < 0.55:
+                radius = rng.uniform(80, 200)
+                patch(x + rng.uniform(-150, 150), y + rng.uniform(-150, 150), radius, int(radius * radius / 1500.0), 0.65, 1.1)
+            x += 390.0
+        y += 390.0
+    for b in zone["blocks"]:
+        if b["kind"] != "wall":
+            continue
+        y = b["Y"] - b["halfY"] + 100.0
+        while y < b["Y"] + b["halfY"]:
+            patch(b["X"] - b["halfX"] - 60, y + rng.uniform(-30, 30), 65, rng.randint(3, 7), 1.0, 1.45, True)
+            y += rng.uniform(110, 230)
+    for s in zone["structures"]:
+        if s["kind"] != "house":
+            continue
+        hx, hy = s["sizeX"] / 2.0 + 70, s["sizeY"] / 2.0 + 70
+        for i in range(18):
+            t = (i + rng.random()) / 18.0 * 4.0
+            side, f = int(t), t - int(t)
+            px, py = [(-hx + 2 * hx * f, -hy), (hx, -hy + 2 * hy * f), (hx - 2 * hx * f, hy), (-hx, hy - 2 * hy * f)][side]
+            patch(s["X"] + px, s["Y"] + py, 55, rng.randint(2, 5), 0.95, 1.4, True)
+
+
+def corner_flowers(lv):
+    """A few groups by the stall, the house and the trunks of the corner."""
+    rng = random.Random(lv.zone["scatter"]["seed"] + 6)
+    for x, y in ((560, 620), (700, 800), (520, 1750), (650, 1880), (1180, 1180), (1330, 1650), (1650, 1500),
+                 (1850, 920), (2250, 700), (2280, 1350), (2150, 2180), (430, 2320)):
+        if not blocked(lv.zone, x, y):
+            village.flower_cluster(lv, rng, x, y, rng.randint(2, 4))
 
 
 def hills(lv):

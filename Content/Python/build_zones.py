@@ -23,6 +23,7 @@ import unreal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import env_textures  # noqa: E402
 import zones_pieces as pieces  # noqa: E402
+import zones_village as village  # noqa: E402
 from zones_corner import corner  # noqa: E402
 from zones_scatter import scatter, segment_distance  # noqa: E402
 from zones_common import DOME, ELL, ENV, MAT, Level, build_dome, build_mist, eal, rot, spawn_light_and_post  # noqa: E402
@@ -44,6 +45,10 @@ CAMERAS = {
         "Cam_Corner": ((-60, 130, 280), (1150, 1500, 190)),
         "Cam_CornerTree": ((1330, 420, 210), (2150, 1150, 290)),
         "Cam_CornerGrass": ((1900, 1250, 95), (2420, 1750, 40)),
+        # The village from the height of the player: the plaza, the wall with its gate and the entry looking back.
+        "Cam_Low": ((-520, -420, 190), (700, 1150, 90)),
+        "Cam_Wall": ((1750, 620, 230), (2500, -180, 110)),
+        "Cam_Back": ((-700, 150, 280), (-2600, -100, 90)),
     },
     "Bosque": {
         "Cam_Start": ((-3900, 0, 320), (-2400, 100, 80)),
@@ -97,7 +102,8 @@ def blocks(lv, puzzles):
             pieces.mural(lv, mural, b)
             continue
         kind = by_footprint.get((x, y))
-        hidden = kind in ("house", "stall", "well")  # the structure is what is seen; the block is its collision
+        modelled = village.active(lv) and b["kind"] == "wall"  # seen as the models of zones_village.wall
+        hidden = modelled or kind in ("house", "stall", "well")  # the structure is what is seen; the block is its collision
         if b["id"] == "Lumbre.B13":
             mat = "Stone"  # altar of the Blade
         elif b["kind"] == "ruin":
@@ -105,7 +111,7 @@ def blocks(lv, puzzles):
         else:
             mat = "Stone"
         root = lv.shape("Cube", (x, y, h / 2), (hx * 2, hy * 2, h), mat, ident=b["id"], kind="Block", visible=not hidden)
-        if b["kind"] in ("wall", "ruin"):  # capstones, slightly uneven
+        if b["kind"] in ("wall", "ruin") and not modelled:  # capstones, slightly uneven
             along_y = hy >= hx
             half = hy if along_y else hx
             n = max(1, int(half * 2 // 160))
@@ -180,8 +186,10 @@ def build_zone(zone, puzzles, npcs):
         (pieces.blocks_puzzle if p["kind"] == "blocks" else pieces.sequence_puzzle)(lv, p)
     markers(lv)
     scatter(lv, puzzles)
-    if zone["id"] == "Lumbre":
+    if village.active(lv):
+        village.dress(lv)
         corner(lv)
+        village.flush(lv)
     side = lambda half: (half + 100.0) * 2.0 / 200.0  # noqa: E731
     vol = ELL.spawn_actor_from_class(unreal.NavMeshBoundsVolume, unreal.Vector(0, 0, 300))
     vol.set_actor_scale3d(unreal.Vector(side(zone["halfX"]), side(zone["halfY"]), 4.0))

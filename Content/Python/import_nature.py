@@ -28,8 +28,9 @@ TEMP = "/Game/Developers/NatureImport"
 ENV = env.ENV
 F3 = env.F3
 NANITE = os.environ.get("CENIZA_NATURE_NANITE") == "1"
-# mesh -> screen size of each LOD (empty: single LOD).
-MESHES = {"SM_TreeA": (1.0, 0.42, 0.18), "SM_GrassA": (1.0, 0.07), "SM_GrassB": (1.0, 0.07), "SM_HillsA": ()}
+# mesh -> screen size of each LOD (empty: single LOD). The tree changes early (about 14 and 20 m for the trees inside the
+# village): its full leaves are thinner than a pixel farther away and shimmer when the camera moves.
+MESHES = {"SM_TreeA": (1.0, 0.6, 0.42), "SM_GrassA": (1.0, 0.07), "SM_GrassB": (1.0, 0.07), "SM_HillsA": ()}
 SUN = (-30.0, 55.0)  # zones_common.MOODS["Lumbre"]
 
 
@@ -107,10 +108,11 @@ def merge_slots(mesh, lod_tool):
     mesh.set_editor_property("static_materials", kept)
 
 
-def import_meshes(materials):
+def import_meshes(materials, names=tuple(MESHES)):
     eal.make_directory(DEST)
     lod_tool = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
-    for name, screens in MESHES.items():
+    for name in names:
+        screens = MESHES[name]
         mesh = import_fbx(name, DEST)
         assign(mesh, materials)
         # Said explicitly: a reimport keeps the setting of the asset that was there.
@@ -146,6 +148,30 @@ SWAY = """
 float a = T * 6.28318 * 0.17 + dot(WP.xy, float2(0.006, 0.009));
 float3 move = float3(sin(a), sin(a * 0.83 + 1.7) * 0.6, 0.0) * Cm * VC.r * (1.0 - saturate(Reduce));
 """
+
+
+# Far detail (leaves, joints, tips) is thinner than a pixel and shimmers when the camera moves: the materials blend their
+# contrast into the mean colour as the footprint of a pixel grows (cm per pixel: distance and resolution of the view).
+FAR = """
+float foot = length(WP - Cam) * 2.0 / View.ViewSizeAndInvSize.x;
+float far = smoothstep(FarNear, FarFar, foot) * FarFlat;
+"""
+
+
+def far_inputs(m, near_cm, far_cm):
+    """Inputs of FAR: footprint in cm per pixel where the blend starts and where it is complete."""
+    return [("WP", env.world_position(m, -1400, 900), ""),
+            ("Cam", node(m, unreal.MaterialExpressionCameraPositionWS, -1400, 980), ""),
+            ("FarNear", scalar(m, "FarNear", near_cm, -1400, 1060), ""),
+            ("FarFar", scalar(m, "FarFar", far_cm, -1400, 1140), ""),
+            ("FarFlat", scalar(m, "FarFlat", 1.0, -1400, 1220), "")]
+
+
+def far_normal(m, normal, inputs):
+    """Normals of a mass of leaves lean together with the distance, so that the bands of the light do not flicker."""
+    out = custom(m, FAR + "return normalize(lerp(N, normalize(N + float3(0.0, 0.0, 1.4)), far));",
+                 [("N", normal, "")] + inputs, F3, -900, 0, "FarNormal")
+    mel.connect_material_property(out, "", unreal.MaterialProperty.MP_NORMAL)
 
 
 def sway_inputs(m, mpc, centimetres):
@@ -191,15 +217,17 @@ def build_leaves(mpc):
     # World space normal: the engine does not flip it on back faces, so both sides of a leaf shade like its mass.
     m.set_editor_property("tangent_space_normal", False)
     normal = node(m, unreal.MaterialExpressionVertexNormalWS, -1400, 120)
-    mel.connect_material_property(normal, "", unreal.MaterialProperty.MP_NORMAL)
-    color = custom(m, """
+    far = far_inputs(m, 0.9, 3.0)
+    far_normal(m, normal, far)
+    color = custom(m, FAR + """
 float3 c = lerp(Dark, Mid, smoothstep(0.28, 0.42, VC.g));
 c = lerp(c, Light, smoothstep(0.68, 0.82, VC.g));
 c = lerp(Dark * 0.95, c, smoothstep(0.45, 0.85, VC.b));
 float speck = Texture2DSample(Noise, NoiseSampler, (WP.xy + WP.z * float2(0.7, -0.5)) / 210.0).g;
 c *= lerp(0.86, 1.14, smoothstep(0.38, 0.62, speck));
+c = lerp(c, lerp(Dark, Mid, 0.8), far * 0.85);
 return c * lerp(0.9, 1.12, saturate(N.z * 0.5 + 0.5));
-""", [("VC", vertex_colour(m), ""), ("N", normal, ""), ("WP", env.world_position(m, -1400, 220), ""),
+""", far + [("VC", vertex_colour(m), ""), ("N", normal, ""),
       ("Noise", env.texture_param(m, "Noise", "T_EnvNoise", -1800, 0), ""),
       ("Dark", vector(m, "Dark", hex_to_linear("58743c"), -1400, 300), ""),
       ("Mid", vector(m, "Mid", hex_to_linear("6c8842"), -1400, 460), ""),
@@ -241,26 +269,27 @@ def build_grass(mpc):
     m = lit("M_NatureGrass")
     m.set_editor_property("two_sided", True)
     m.set_editor_property("tangent_space_normal", False)
-    normal = custom(m, "return normalize(lerp(float3(0.0, 0.0, 1.0), N, VC.b * 0.3));",
+    far = far_inputs(m, 0.4, 1.4)
+    normal = custom(m, FAR + "return normalize(lerp(float3(0.0, 0.0, 1.0), N, VC.b * 0.3 * (1.0 - far)));",
                     [("N", node(m, unreal.MaterialExpressionVertexNormalWS, -1400, 120), ""),
-                     ("VC", vertex_colour(m), "")], F3, -900, 0, "GrassNormal")
+                     ("VC", vertex_colour(m), "")] + far, F3, -900, 0, "GrassNormal")
     mel.connect_material_property(normal, "", unreal.MaterialProperty.MP_NORMAL)
     (a, b, c), _ = env.GROUNDS["MI_Env_Grass"]
     # The base is exactly the ground under it (same code and texture); only the upper part gets lighter.
-    color = custom(m, env.GRASS_TONE_CODE + """
+    color = custom(m, FAR + env.GRASS_TONE_CODE + """
 float3 ground = grass * (0.94 + 0.12 * macro);
-float3 tip = lerp(TipA, TipB, VC.g) * (0.94 + 0.12 * macro);
-return lerp(ground, tip, smoothstep(0.1, 1.0, VC.b));
-""", [("WP", env.world_position(m, -1400, 250), ""), ("VC", vertex_colour(m, -1400, 380), ""),
+float3 tip = lerp(TipA, TipB, lerp(VC.g, 0.5, far)) * (0.94 + 0.12 * macro);
+return lerp(ground, tip, lerp(smoothstep(0.1, 1.0, VC.b), 0.2, far * 0.85));
+""", far + [("VC", vertex_colour(m, -1400, 380), ""),
       ("ColorA", vector(m, "ColorA", hex_to_linear(a), -1400, 500), ""),
       ("ColorB", vector(m, "ColorB", hex_to_linear(b), -1400, 660), ""),
       ("ColorC", vector(m, "ColorC", hex_to_linear(c), -1400, 820), ""),
-      ("TipA", vector(m, "TipA", hex_to_linear("abb054"), -1400, 980), ""),
-      ("TipB", vector(m, "TipB", hex_to_linear("c2bc62"), -1400, 1140), ""),
+      ("TipA", vector(m, "TipA", hex_to_linear("95a44e"), -1400, 980), ""),
+      ("TipB", vector(m, "TipB", hex_to_linear("a6af58"), -1400, 1140), ""),
       ("Noise", env.texture_param(m, "Noise", "T_EnvNoise", -1800, 0), "")], F3, -900, 200, "GrassColour")
     # Same own light as the ground at the base; a little more above, where the clump shades itself.
-    lift = custom(m, "return C * lerp(0.3, 0.42, smoothstep(0.0, 0.35, VC.b));",
-                  [("C", color, ""), ("VC", vertex_colour(m, -900, 420), "")], F3, -500, 300, "GrassLift")
+    lift = custom(m, FAR + "return C * lerp(0.22, 0.32, lerp(smoothstep(0.1, 0.8, VC.b), 0.2, far));",
+                  [("C", color, ""), ("VC", vertex_colour(m, -900, 420), "")] + far, F3, -500, 300, "GrassLift")
     surface_outputs(m, color, lift)
     # Far clumps shrink into the ground before they are culled: no popping.
     wind = custom(m, SWAY + "move.z -= VC.b * 45.0 * (1.0 - Fade);\nreturn move;",
@@ -363,4 +392,5 @@ def run():
     unreal.log("NATURE done (nanite=%s)" % NANITE)
 
 
-run()
+if not getattr(builtins, "CENIZA_NO_BUILD", False):
+    run()

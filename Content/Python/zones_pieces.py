@@ -5,6 +5,7 @@ import math
 
 import unreal
 
+import zones_village as village
 from zones_common import ELL, MAT, MIST, PROPS, SHAPES, load, rot, turn
 
 GLOW = MAT + "/MI_Lumbre_GlowOn"
@@ -18,6 +19,9 @@ def outline(actor, round_shape=False):
 
 
 def house(lv, s):
+    if village.active(lv) and s["id"] == "Lumbre.S04":
+        village.house(lv, s)
+        return
     x, y, sx, sy = s["X"], s["Y"], s["sizeX"], s["sizeY"]
     ident = s["id"]
     wall = 270.0
@@ -63,6 +67,9 @@ def house(lv, s):
 
 
 def stall(lv, s):
+    if village.active(lv):
+        village.stall(lv, s)
+        return
     x, y, sx, sy, ident = s["X"], s["Y"], s["sizeX"], s["sizeY"], s["id"]
     root = lv.shape("Cube", (x, y, 48), (sx - 30, sy - 20, 96), "Wood", ident=ident, kind="Structure", collide=False)
     lv.shape("Cube", (x, y, 102), (sx, sy, 14), "WoodDark", parent=root, ident=ident, collide=False)
@@ -89,6 +96,9 @@ def well(lv, s):
 
 
 def lantern(lv, s):
+    if village.active(lv):
+        village.lantern(lv, s)
+        return
     x, y, ident = s["X"], s["Y"], s["id"]
     z = lv.ground(x, y)
     root = lv.shape("Cylinder", (x, y, z + 110), (16, 16, 220), "WoodDark", ident=ident, kind="Structure")
@@ -164,9 +174,10 @@ def gate(lv, g):
             outline(lv.shape("Cube", at(0, z), size, "Wood", parent=root, ident=ident, collide=False))
         if g["opens"]["kind"] == "key":
             outline(lv.shape("Sphere", at(0, h * 0.47), (44, 44, 44), GLOW, parent=root, ident=ident, collide=False), True)
+    # In the village the pillars of the wall (zones_village.wall) stand here: the post is only its collision.
     for side in (-1, 1):
         lv.shape("Cube", at(side * (half + 28), h * 0.55), (70, 56, h * 1.1) if along_y else (56, 70, h * 1.1), "Stone",
-                 kind="GatePost")
+                 kind="GatePost", visible=not village.active(lv))
 
 
 def chest(lv, c):

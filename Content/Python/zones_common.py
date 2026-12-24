@@ -249,12 +249,17 @@ def build_mist():
 
 # Per zone: sun (pitch, yaw, colour), sun size in degrees, fog (density, start, inscattering), sky light (intensity, tint).
 # Lumbre: late warm afternoon, violet fill so that shade keeps its colour, painted sky (no physical atmosphere, no
-# volumetric fog). Its fog colour is given as the colour seen on screen.
+# volumetric fog). Fog colours are given as the colour seen on screen.
 MOODS = {
     "Lumbre": ((-30.0, 55.0), (255, 232, 188), 2.0),
     "Bosque": ((-50.0, 62.0), (255, 242, 212), 0.5357),
 }
-BOSQUE_FOG = (0.016, 1500.0, (0.3, 0.68, 0.72))
+# Bosque: exponential height fog only (volumetric fog cost 1.4 ms at 1440p), in two layers that share colour and start:
+# a thin one up to the tree tops and a dense blue-green one hugging the ground. Colours are the ones seen on screen.
+BOSQUE_FOG = (0.028, 2400.0, "4d7b84")
+BOSQUE_FOG_FALLOFF = 0.17
+BOSQUE_LOW_FOG = (0.4, 5.0, -100.0)  # density, height falloff, height from the fog actor (100 cm over the ground)
+BOSQUE_FOG_SUN = "6f9470"  # warmer tint looking towards the sun
 BOSQUE_SKY = (2.0, 2.6, 2.8)
 LUMBRE_FOG = (0.012, 2500.0, "e9c6ac")
 LUMBRE_SKY_LIGHT = (1.15, (214, 222, 255))
@@ -321,15 +326,20 @@ def spawn_light_and_post(zone_id):
     fc = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
     density, start, colour = LUMBRE_FOG if village else BOSQUE_FOG
     fc.set_editor_property("fog_density", density)
-    fc.set_editor_property("fog_height_falloff", 0.25)
+    fc.set_editor_property("fog_height_falloff", 0.25 if village else BOSQUE_FOG_FALLOFF)
     fc.set_editor_property("start_distance", start)
-    fc.set_editor_property("fog_inscattering_luminance", screen_colour(colour) if village
-                           else unreal.LinearColor(*colour, 1.0))
+    fc.set_editor_property("fog_inscattering_luminance", screen_colour(colour))
     if village:
         fc.set_editor_property("fog_cutoff_distance", 40000.0)  # the painted sky stays clean
     else:
-        fc.set_editor_property("enable_volumetric_fog", True)
-        fc.set_editor_property("volumetric_fog_distance", 6000.0)
+        low = unreal.ExponentialHeightFogData()
+        for name, value in zip(("fog_density", "fog_height_falloff", "fog_height_offset"), BOSQUE_LOW_FOG):
+            low.set_editor_property(name, value)
+        fc.set_editor_property("second_fog_data", low)
+        fc.set_editor_property("fog_max_opacity", 0.92)
+        fc.set_editor_property("directional_inscattering_luminance", screen_colour(BOSQUE_FOG_SUN))
+        fc.set_editor_property("directional_inscattering_exponent", 6.0)
+        fc.set_editor_property("directional_inscattering_start_distance", 2000.0)
     fog.set_actor_label("Fog")
 
     ppv = ELL.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))

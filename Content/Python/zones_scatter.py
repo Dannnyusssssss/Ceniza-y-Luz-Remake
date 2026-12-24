@@ -6,6 +6,7 @@ import random
 
 import unreal
 
+import zones_village as village
 from zones_common import ELL, MAT, load, rot
 
 
@@ -64,12 +65,20 @@ def in_corner(lv, x, y):
     return lv.zone["id"] == "Lumbre" and x > 300 and y > 400
 
 
+def by_well(zone, x, y):
+    return any(s["kind"] == "well" and math.hypot(x - s["X"], y - s["Y"]) < 400 for s in zone["structures"])
+
+
 def tree(lv, rng, x, y, leaves, near):
     skip = in_corner(lv, x, y)  # the random numbers are drawn anyway: the rest of the map does not change
     z = lv.ground(x, y)
     height = rng.uniform(300, 430)
     trunk = rng.uniform(42, 66)
-    if not skip:
+    modelled = village.active(lv)  # seen as SM_TreeA; near trees keep their trunk as unseen collision
+    if not skip and modelled:
+        if near:
+            lv.shape("Cylinder", (x, y, z + height / 2), (trunk, trunk, height), None, kind="Tree", visible=False)
+    elif not skip:
         lv.shape("Cylinder", (x, y, z + height / 2), (trunk, trunk, height), "Bark", kind="Tree", collide=near)
     crown = rng.uniform(250, 370)
     mat = rng.choice(leaves)
@@ -77,7 +86,20 @@ def tree(lv, rng, x, y, leaves, near):
     for i in range(3 if near else 1):
         a = math.radians(120 * i + rng.uniform(0, 90))
         blobs.append((math.cos(a) * crown * 0.33, math.sin(a) * crown * 0.33, rng.uniform(-10, 130), crown * rng.uniform(0.52, 0.72)))
-    for dx, dy, dz, d in [] if skip else blobs:
+    if modelled and not skip:
+        look = random.Random("%d %d" % (int(x), int(y)))  # its own numbers: the scatter keeps the same sequence
+        if near:
+            # The visible trunk is about as thick as its collision; the crown is kept narrow and high for the camera.
+            scale = min(0.85, max(0.68, trunk / 2.0 / village.TRUNK_RADIUS))
+            yaw, stretch = look.uniform(0, 360), 1.18
+            if by_well(lv.zone, x, y):  # first view of the village: the crown goes high, the stall and the house show
+                yaw, scale, stretch = 260.0, 0.62, 1.9
+            village.add_tree(lv, x, y, yaw, scale, mat == "LeavesAutumn", stretch)
+        else:
+            # The outer ring has no collision: more variety of size and place, so that it does not read as a row.
+            village.add_tree(lv, x + look.uniform(-110, 110), y + look.uniform(-110, 110), look.uniform(0, 360),
+                             look.uniform(0.7, 1.2), mat == "LeavesAutumn", look.uniform(0.85, 1.2))
+    for dx, dy, dz, d in [] if skip or modelled else blobs:
         a = lv.shape("Sphere", (x + dx, y + dy, z + height + dz), (d, d, d * 0.8), mat, kind="Canopy", collide=False)
         c = cheap(a)
         c.set_editor_property("world_position_offset_disable_distance", 2500)
@@ -133,6 +155,14 @@ def scatter(lv, puzzles):
     place(s["rocks"], 100, True, rock, gap=200)
 
     def flower(x, y):
+        if village.active(lv):
+            look = random.Random("%d %d" % (int(x), int(y)))
+            for _ in range(5 * 3):  # the numbers of the old flowers, so that the rest of the scatter does not move
+                rng.random()
+            rng.choice(range(4))
+            if not in_corner(lv, x, y):
+                village.flower_cluster(lv, look, x, y, look.randint(2, 3))
+            return
         colour = rng.choice(["LeavesAutumn", "Roof", "Plaster", "Plaster"])
         for _ in range(5):
             px, py = x + rng.uniform(-55, 55), y + rng.uniform(-55, 55)
