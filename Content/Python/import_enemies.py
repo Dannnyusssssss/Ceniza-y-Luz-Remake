@@ -13,6 +13,9 @@ Notifies of the Attack clips (generated from Data/Enemies.csv, never by hand; th
 Read them in C++ from UAnimSequenceBase::Notifies: the event whose track is "Impact" / "ActiveEnd" (or whose
 NotifyName is AN_EnemyImpact / AN_EnemyActiveEnd) and GetTriggerTime().
 SK_Tirador gets a socket "muzzle" on the bone of the same name (mouth of the cannon, where the projectile leaves).
+Environment variable CENIZA_ENEMIES (comma separated names; "Projectile" for the projectile mesh) limits the import to
+those; without it everything is imported. CENIZA_LODS_ONLY=1 rebuilds only the LODs of the meshes already imported
+(same names filter; no FBX is read and no clip is touched).
 Checks (the script fails if one breaks): bone count per enemy, no `Armature` bone, slots Body and Glow, clip length
 against the CSV, notifies present.
 """
@@ -27,6 +30,9 @@ ENEMIES = {"Brumilla": 7, "Acechador": 16, "Coloso": 16, "Tirador": 10}
 CLIPS = ("Idle", "Move", "Windup", "Attack", "Stagger", "Spawn")
 FPS = 30.0
 LOD_COUNT = 3
+# LOD levels that need more than the default reduction of the engine to keep the face (pupils, brows, cracks):
+# enemy -> {level: (share of the LOD 0 triangles, screen size at which the level takes over)}
+LOD_OVERRIDES = {"Acechador": {2: (0.25, 0.25)}, "Coloso": {1: (0.9, 0.5), 2: (0.75, 0.25)}, "Tirador": {2: (0.25, 0.25)}}
 
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 eal = unreal.EditorAssetLibrary
@@ -139,10 +145,31 @@ def ensure_socket(mesh, bone):
     mesh.modify()
 
 
-def make_lods(mesh):
+def tune_lods(mesh, sub, name):
+    levels = LOD_OVERRIDES.get(name)
+    if not levels:
+        return
+    models = mesh.get_editor_property("source_models")
+    for level, (share, screen) in levels.items():
+        model = models[level]
+        r = model.get_editor_property("reduction_settings")
+        r.set_editor_property("num_of_triangles_percentage", share)
+        model.set_editor_property("reduction_settings", r)
+        size = model.get_editor_property("screen_size")
+        size.set_editor_property("default", screen)
+        model.set_editor_property("screen_size", size)
+        models[level] = model
+    mesh.set_editor_property("source_models", models)
+    if not sub.regenerate_lod(mesh, 0):  # 0 keeps the number of levels
+        raise RuntimeError("%s: no se pudieron rehacer los LOD" % name)
+
+
+def make_lods(mesh, name):
     sub = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
     try:
         ok = sub.regenerate_lod(mesh, LOD_COUNT)
+        if ok:
+            tune_lods(mesh, sub, name)
     except Exception as e:  # noqa: BLE001 - LODs are an optimisation: report and continue
         unreal.log_warning("ART_LOD fallo en %s: %s" % (mesh.get_name(), e))
         ok = False
@@ -157,7 +184,7 @@ def notify_class(name):
         factory = unreal.BlueprintFactory()
         factory.set_editor_property("parent_class", unreal.AnimNotify)
         tools.create_asset(name, NOTIFY_DIR, unreal.Blueprint, factory)
-    eal.save_loaded_asset(unreal.load_asset(path), only_if_is_dirty=False)
+    eal.save_loaded_asset(unreal.load_asset(path), only_if_is_dirty=True)
     cls = unreal.load_object(None, "%s.%s_C" % (path, name))
     if cls is None:
         raise RuntimeError("No se pudo crear " + name)
@@ -186,7 +213,7 @@ def import_mesh(name, rows):
         ensure_socket(mesh, "muzzle")
         if mesh.find_socket("muzzle") is None:
             raise RuntimeError("SK_Tirador sin socket muzzle")
-    make_lods(mesh)
+    make_lods(mesh, name)
     eal.save_loaded_asset(mesh, only_if_is_dirty=False)
 
 
@@ -250,13 +277,28 @@ def run():
     bal = balance()
     cls_impact = notify_class("AN_EnemyImpact")
     cls_end = notify_class("AN_EnemyActiveEnd")
-    for name in ENEMIES:
+    wanted = [n.strip() for n in os.environ.get("CENIZA_ENEMIES", "").split(",") if n.strip()]
+    unknown = [n for n in wanted if n not in ENEMIES and n != "Projectile"]
+    if unknown:
+        raise RuntimeError("CENIZA_ENEMIES: nombres desconocidos %s" % unknown)
+    names = [n for n in ENEMIES if not wanted or n in wanted]
+    if os.environ.get("CENIZA_LODS_ONLY") == "1":
+        for name in names:
+            mesh = unreal.load_asset("%s/%s/SK_%s" % (ROOT, name, name))
+            if mesh is None:
+                raise RuntimeError("Falta SK_" + name)
+            make_lods(mesh, name)
+            eal.save_loaded_asset(mesh, only_if_is_dirty=False)
+        return
+    for name in names:
         if name not in rows:
             raise RuntimeError("%s no esta en Data/Enemies.csv" % name)
         import_mesh(name, rows[name])
         import_clips(name, rows[name], bal, cls_impact, cls_end)
-    import_projectile()
-    eal.save_directory(ROOT, only_if_is_dirty=False, recursive=True)
+        eal.save_directory("%s/%s" % (ROOT, name), only_if_is_dirty=True, recursive=True)
+    if not wanted or "Projectile" in wanted:
+        import_projectile()
+    eal.save_directory(ROOT, only_if_is_dirty=True, recursive=True)
     unreal.log("ART_ASSETS enemies=%d" % len(eal.list_assets(ROOT, recursive=True, include_folder=False)))
 
 

@@ -7,6 +7,7 @@ Masters in /Game/Materials:
                   vertex colour R (docs/ART.md, enemies table). Scalar parameters for the game code (MID on every slot):
                     WindupGlow 0..1  attack warning: the Glow slot rises from its resting emission to a strong warm light, the
                                      body takes a warm tint and a fresnel rim light (seen from any angle, also from behind). Smooth and constant: the code ramps it, never blinks it.
+                    RimRest          strength of the constant light rim at rest (lit albedo; body instances only; fades out with WindupGlow).
                     Dissolve   0..1  0 = whole, 1 = gone. Dissolves into ash from the feet upwards with a noise edge (grey ash and
                                      amber embers, no red). Run 1 -> 0 to rise out of the mist when spawning.
                     HitFlash   0..1  soft light tint (capped at 45 %); the code limits its frequency.
@@ -35,6 +36,16 @@ F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
 GLOW_REST = 1.6   # emission of the Glow slot at rest (eyes, embers): soft and constant
 GLOW_PEAK = 12.0   # emission of the Glow slot at WindupGlow = 1
 PROJECTILE_GLOW = 3.0
+# Soft rim of the body at rest (constant, never pulses): the albedo of the grazing surfaces is pulled towards a light tint of
+# the body colour, so the sun draws the silhouette over ground of the same luminance and the shade stays dark. It is not
+# emission, and it fades out as the warning takes over.
+RIM_REST = 4.0          # strength: blend = saturate(fresnel * RIM_REST)
+RIM_REST_EXPONENT = 3.0  # higher = thinner rim
+RIM_REST_WHITE = 0.7    # how far the rim tint goes from the body colour towards white
+# Warm tint of the body during the warning. Raised with the rest rim so the warning still stands out over the lighter rest.
+BODY_WARN = 0.8
+# Named exceptions to the region colours of a body instance: the moss of the Coloso lives in region 12 (blush elsewhere).
+BODY_REGION_OVERRIDES = {"Coloso": {12: "#5a9a60"}}
 # The projectile keeps its amber colour whatever WindupGlow does: constant emission, no white mix, no body tint or rim.
 PROJECTILE_FIXED = {"GlowPeak": PROJECTILE_GLOW, "WarnWhite": 0.0, "BodyWarn": 0.0, "RimWarn": 0.0}
 
@@ -237,15 +248,28 @@ def build_enemy():
     link(reg, base, "A")
     link(ash, base, "B")
     link(edge_mix, base, "Alpha")
-    mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    w = sca(m, "WindupGlow", 0.0, -1300, 1260)
+    is_glow = sca(m, "IsGlowSlot", 0.0, -1300, 900)
+    # Rim at rest (RimRest, only body instances set it): lit albedo, nothing on surfaces facing the camera.
+    fres_rest = node(m, unreal.MaterialExpressionFresnel, -900, 450, base_reflect_fraction=0.0)
+    link(sca(m, "RimRestExponent", RIM_REST_EXPONENT, -1100, 500), fres_rest, "ExponentIn")
+    amount = custom(m, "return saturate(F * S) * (1.0 - saturate(W)) * (1.0 - saturate(G));", ["F", "S", "W", "G"], F1, -600, 500,
+                    "RimAtRest")
+    link(fres_rest, amount, "F")
+    link(sca(m, "RimRest", 0.0, -900, 600), amount, "S")
+    link(w, amount, "W")
+    link(is_glow, amount, "G")
+    lit = node(m, unreal.MaterialExpressionLinearInterpolate, -300, 400)
+    link(base, lit, "A")
+    link(vec(m, "RimRestColor", (0.6, 0.55, 0.75), -600, 650), lit, "B")
+    link(amount, lit, "Alpha")
+    mel.connect_material_property(lit, "", unreal.MaterialProperty.MP_BASE_COLOR)
     mel.connect_material_property(sca(m, "Roughness", 0.8, -900, 100), "", unreal.MaterialProperty.MP_ROUGHNESS)
 
     # Glow: region colour (the Glow slot only holds regions 0, 2 and 9) times rest/peak emission. IsGlowSlot is 1 on the
     # Glow slot instance. WindupGlow also tints the whole body softly with the glow colour.
-    is_glow = sca(m, "IsGlowSlot", 0.0, -1300, 900)
     rest = sca(m, "GlowRest", GLOW_REST, -1300, 1020)
     peak = sca(m, "GlowPeak", GLOW_PEAK, -1300, 1140)
-    w = sca(m, "WindupGlow", 0.0, -1300, 1260)
     strength = node(m, unreal.MaterialExpressionLinearInterpolate, -1000, 1050)
     link(rest, strength, "A")
     link(peak, strength, "B")
@@ -336,13 +360,27 @@ def build_lockon():
     return m
 
 
+def same_values(mi, scalars, vectors):
+    for k, v in scalars.items():
+        if abs(mel.get_material_instance_scalar_parameter_value(mi, k) - v) > 1e-4:
+            return False
+    for k, v in vectors.items():
+        c = mel.get_material_instance_vector_parameter_value(mi, k)
+        if max(abs(a - b) for a, b in zip((c.r, c.g, c.b, c.a), v)) > 1e-4:
+            return False
+    return True
+
+
 def make_instance(name, parent, scalars=None, vectors=None):
     path = MAT_DIR + "/" + name
     if eal.does_asset_exist(path):
         mi = unreal.load_asset(path)
     else:
         mi = tools.create_asset(name, MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-    mi.set_editor_property("parent", unreal.load_asset(MAT_DIR + "/" + parent))
+    base = unreal.load_asset(MAT_DIR + "/" + parent)
+    if mi.get_editor_property("parent") == base and same_values(mi, scalars or {}, vectors or {}):
+        return mi
+    mi.set_editor_property("parent", base)
     for k, v in (scalars or {}).items():
         mel.set_material_instance_scalar_parameter_value(mi, k, v)
     for k, v in (vectors or {}).items():
@@ -363,6 +401,9 @@ def instance_set(name, row, is_glow, glow_rest=GLOW_REST, height=150.0, extra=No
 
 def assign_skeletal(mesh, by_slot, overlay):
     slots = list(mesh.materials)
+    if (all(s.material_interface == by_slot.get(str(s.material_slot_name)) for s in slots)
+            and mesh.get_editor_property("overlay_material") == overlay):
+        return
     for s in slots:
         key = str(s.material_slot_name)
         if key not in by_slot:
@@ -411,8 +452,15 @@ def build_marker_mesh():
 def run():
     rows = enemy_rows()
     build_enemy()
-    build_outline()
-    build_lockon()
+    # The contour, the lock-on marker and its mesh do not depend on the data: they are only built when missing (set
+    # CENIZA_REBUILD_ALL=1 after changing their code), so a re-import does not rewrite untouched binaries.
+    rebuild = os.environ.get("CENIZA_REBUILD_ALL") == "1"
+    if rebuild or not eal.does_asset_exist(MAT_DIR + "/M_OutlineEnemy"):
+        build_outline()
+    marker = (rebuild or not eal.does_asset_exist(MAT_DIR + "/M_LockOn")
+              or not eal.does_asset_exist(LOCKON_DIR + "/SM_LockOnMarker"))
+    if marker:
+        build_lockon()
     for name, row in rows.items():
         mesh = unreal.load_asset("%s/%s/SK_%s" % (ENEMY_DIR, name, name))
         if mesh is None:
@@ -420,6 +468,12 @@ def run():
         height = mesh.get_bounds().box_extent.z * 2.0
         vb, sb = instance_set(name, row, False, height=height)
         vg, sg = instance_set(name, row, True, height=height)
+        for index, colour in BODY_REGION_OVERRIDES.get(name, {}).items():
+            vb["C%d" % index] = to_linear(srgb(colour))
+        vb["RimRestColor"] = to_linear(mix(srgb(row["BodyColor"]), (1.0, 1.0, 1.0), RIM_REST_WHITE))
+        sb["RimRest"] = RIM_REST
+        sb["BodyWarn"] = BODY_WARN
+        sb["RimRestExponent"] = RIM_REST_EXPONENT
         body = make_instance("MI_%s_Body" % name, "M_Enemy", sb, vb)
         glow = make_instance("MI_%s_Glow" % name, "M_Enemy", sg, vg)
         dark = tuple(v * 0.22 for v in srgb(row["BodyColor"]))
@@ -433,12 +487,14 @@ def run():
             pg = make_instance("MI_Projectile_Glow", "M_Enemy", sq, vq)
             sm = unreal.load_asset("%s/Tirador/SM_TiradorProjectile" % ENEMY_DIR)
             by = {"Body": pb, "Glow": pg}
-            for i, s in enumerate(sm.static_materials):
-                sm.set_material(i, by[str(s.material_slot_name)])
-            eal.save_loaded_asset(sm, only_if_is_dirty=False)
+            if any(s.material_interface != by[str(s.material_slot_name)] for s in sm.static_materials):
+                for i, s in enumerate(sm.static_materials):
+                    sm.set_material(i, by[str(s.material_slot_name)])
+                eal.save_loaded_asset(sm, only_if_is_dirty=False)
             unreal.log("ART_MATS SM_TiradorProjectile ok")
-    make_instance("MI_LockOn", "M_LockOn")
-    build_marker_mesh()
+    if marker:
+        make_instance("MI_LockOn", "M_LockOn")
+        build_marker_mesh()
     if hasattr(unreal, "AssetCompilingManager"):
         unreal.AssetCompilingManager.get().finish_all_compilation()
     eal.save_directory(MAT_DIR, only_if_is_dirty=True, recursive=True)

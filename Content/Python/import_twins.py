@@ -186,29 +186,21 @@ def log_bounds(mesh, what):
 
 
 def set_reduction(mesh, volume=None, lock_edges=None, share=None):
-    """Changes the reduction settings of the automatic LODs (LOD 0 is never reduced)."""
-    infos = list(mesh.get_editor_property("lod_info"))
-    for i, info in enumerate(infos):
-        if i == 0:
-            continue
-        r = info.get_editor_property("reduction_settings")
-        values = [(("volume_importance", "volumetric_correction"), volume), (("lock_edges",), lock_edges)]
+    """Changes the reduction settings of the automatic LODs (LOD 0 is never reduced). Unreal 5.8 keeps them in the
+    source model of each LOD; regenerate_lod reads them from there. An unknown setting name raises."""
+    models = mesh.get_editor_property("source_models")
+    for i in range(1, len(models)):
+        model = models[i]
+        r = model.get_editor_property("reduction_settings")
+        if volume is not None:
+            r.set_editor_property("volume_importance", volume)
+        if lock_edges is not None:
+            r.set_editor_property("lock_edges", lock_edges)
         if share is not None:
-            values.append((("num_of_triangles_percentage",), share ** i))
-        for names, value in values:
-            if value is None:
-                continue
-            for n in names:
-                try:
-                    r.set_editor_property(n, value)
-                    break
-                except Exception:  # noqa: BLE001 - the name of the setting depends on the engine version
-                    continue
-            else:
-                unreal.log_warning("ART_LOD ajuste desconocido: %s" % (names,))
-        info.set_editor_property("reduction_settings", r)
-        infos[i] = info
-    mesh.set_editor_property("lod_info", infos)
+            r.set_editor_property("num_of_triangles_percentage", share ** i)
+        model.set_editor_property("reduction_settings", r)
+        models[i] = model
+    mesh.set_editor_property("source_models", models)
 
 
 def make_lods(mesh):
