@@ -3,6 +3,7 @@
 #include "CenizaEnemyActor.h"
 #include "CenizaEnemyAssets.h"
 #include "CenizaEnemyProjectile.h"
+#include "CenizaGroundLine.h"
 #include "CollisionQueryParams.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -57,9 +58,15 @@ void UCenizaArenaSubsystem::FireProjectile(const ACenizaEnemy& Source, const FPr
 	}
 	if (ACenizaEnemyProjectile* Actor = AcquireProjectileActor())
 	{
-		// The ember comes out of the muzzle bone's height, at the place the logic chose.
+		// The ember comes out of the muzzle bone's height, at the place the logic chose, over the ground found there.
 		const FVector Muzzle = Source.GetMuzzleLocation();
-		Actor->Launch(Id, FVector(Shot.Position.X, Shot.Position.Y, Muzzle.Z), Shot.Direction);
+		const FVector Body = Source.GetActorLocation();
+		const double Feet = Body.Z - Source.GetSimpleCollisionHalfHeight();
+		const auto FindGround = [this](const FVector2D& At, double HighestZ, double LowestZ, double& OutZ)
+		{ return ProjectileGround.FindGround(*GetWorld(), At, HighestZ, LowestZ, OutZ); };
+		const double Under = FollowGround(FVector2D(Body.X, Body.Y), Feet, 0.0, FindGround);
+		const double AtShot = FollowGround(Shot.Position, Under, FVector2D::Distance(FVector2D(Body.X, Body.Y), Shot.Position), FindGround);
+		Actor->Launch(Id, FVector(Shot.Position.X, Shot.Position.Y, AtShot + (Muzzle.Z - Under)), Shot.Direction, AtShot);
 	}
 }
 
@@ -101,8 +108,13 @@ void UCenizaArenaSubsystem::StepProjectiles(const FProjectileTarget& Target)
 			Actor->Release();
 			continue;
 		}
+		// The ember flies at its height over the ground (the logic is flat), so only what stands on the ground stops it.
 		const FVector From = Actor->GetLastLocation();
-		const FVector To(Live->Position.X, Live->Position.Y, From.Z);
+		const double Ground =
+			FollowGround(Live->Position, Actor->GetGroundZ(), FVector2D::Distance(FVector2D(From.X, From.Y), Live->Position),
+				[this](const FVector2D& At, double HighestZ, double LowestZ, double& OutZ)
+				{ return ProjectileGround.FindGround(*GetWorld(), At, HighestZ, LowestZ, OutZ); });
+		const FVector To(Live->Position.X, Live->Position.Y, Ground + Actor->GetFlightHeight());
 		if (GetWorld()->SweepTestByObjectType(
 				From, To, FQuat::Identity, WorldObjects, FCollisionShape::MakeSphere(static_cast<float>(Live->Radius)), Query))
 		{
@@ -110,7 +122,7 @@ void UCenizaArenaSubsystem::StepProjectiles(const FProjectileTarget& Target)
 			Actor->Release();
 			continue;
 		}
-		Actor->MoveTo(Live->Position);
+		Actor->MoveTo(Live->Position, Ground);
 	}
 }
 

@@ -7,6 +7,7 @@
 #include "CenizaEnemy.h"
 #include "CenizaEnemyAnim.h"
 #include "CenizaEnemyData.h"
+#include "CenizaGroundTrace.h"
 #include "CenizaHitStop.h"
 #include "CenizaLogicEvent.h"
 #include "CenizaRng.h"
@@ -102,7 +103,7 @@ private:
 	/** Movement (CenizaEnemyNav.cpp). */
 	void ApplyVelocity(const FVector2D& PlayerPos);
 	FVector2D SteerAroundWalls(const FVector2D& Wanted, const FVector2D& PlayerPos);
-	bool IsWallBetween(const FVector2D& PlayerPos) const;
+	bool IsWallBetween(const FVector2D& PlayerPos);
 	void RequestPath(const FVector2D& PlayerPos);
 	void ClearPath();
 
@@ -127,6 +128,7 @@ private:
 	/** Waypoints around an obstacle, and the next one to reach. Reused: the capacity is kept. */
 	TArray<FVector, TInlineAllocator<16>> PathPoints;
 	int32 PathNext = 0;
+	FCenizaGroundTrace GroundTrace;
 	double PathTimer = 0.0;
 	double CapsuleHalfHeight = 0.0;
 

@@ -1,7 +1,6 @@
 #include "AI/Navigation/NavigationTypes.h"
 #include "CenizaEnemyActor.h"
 #include "CenizaFixedStep.h"
-#include "CollisionQueryParams.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -25,7 +24,7 @@ namespace
 	constexpr double RepathInterval = 0.4;
 	/** A waypoint counts as reached within this distance (cm), or the body radius if it is larger. */
 	constexpr double WaypointTolerance = 60.0;
-	/** The probe of the wall test is this fraction of the body radius wide, and starts this high (cm) above the feet to clear the floor. */
+	/** The probe of the wall test is this fraction of the body radius wide, and goes this high (cm) above the ground to clear it. */
 	constexpr float ProbeRadiusFactor = 0.8f;
 	constexpr float ProbeMinHeight = 50.0f;
 } // namespace
@@ -46,18 +45,14 @@ void ACenizaEnemy::ApplyVelocity(const FVector2D& PlayerPos)
 	Movement->Velocity = FVector(Steered.X + Knock.X, Steered.Y + Knock.Y, Movement->Velocity.Z);
 }
 
-bool ACenizaEnemy::IsWallBetween(const FVector2D& PlayerPos) const
+bool ACenizaEnemy::IsWallBetween(const FVector2D& PlayerPos)
 {
-	const FVector Location = GetActorLocation();
 	const float Probe = static_cast<float>(Logic.GetParams().Radius) * ProbeRadiusFactor;
-	const float Height =
-		Location.Z - static_cast<float>(GetCapsuleComponent()->GetScaledCapsuleHalfHeight()) + FMath::Max(Probe + 10.0f, ProbeMinHeight);
-	const FVector Start(Location.X, Location.Y, Height);
-	const FVector End(PlayerPos.X, PlayerPos.Y, Height);
-	// Walls and blocks are static world objects: the pawns (the player, the other enemies) do not count.
-	FCollisionQueryParams Query(SCENE_QUERY_STAT(CenizaEnemyWall), false, this);
-	return GetWorld()->SweepTestByObjectType(
-		Start, End, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(Probe), Query);
+	const float Lift = FMath::Max(Probe + 10.0f, ProbeMinHeight);
+	FVector Feet = GetActorLocation();
+	Feet.Z -= GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	// The line follows the ground: a ripple or a hill between the two is not a wall.
+	return GroundTrace.IsWallBetween(*GetWorld(), Feet, PlayerPos, Probe, Lift, this);
 }
 
 void ACenizaEnemy::RequestPath(const FVector2D& PlayerPos)

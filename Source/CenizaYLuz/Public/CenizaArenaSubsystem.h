@@ -6,6 +6,7 @@
 #include "CenizaEnemy.h"
 #include "CenizaEnemyData.h"
 #include "CenizaFixedStep.h"
+#include "CenizaGroundTrace.h"
 #include "CenizaLogicEvent.h"
 #include "CenizaProjectile.h"
 #include "CenizaRng.h"
@@ -164,6 +165,8 @@ private:
 	FCenizaArenaData Data;
 	Ceniza::FWaveRunner Runner;
 	Ceniza::FProjectileField Projectiles;
+	/** The ground under the projectiles. */
+	FCenizaGroundTrace ProjectileGround;
 	Ceniza::FFixedStepper Stepper;
 	Ceniza::FRng Rng;
 

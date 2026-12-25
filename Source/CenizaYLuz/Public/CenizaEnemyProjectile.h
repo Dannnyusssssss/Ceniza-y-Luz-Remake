@@ -24,11 +24,11 @@ public:
 	/** The mesh it shows. */
 	void SetShape(UStaticMesh* Shape);
 
-	/** Starts showing the projectile with this id of the field at Location. */
-	void Launch(int32 InProjectileId, const FVector& Location, const FVector2D& Direction);
+	/** Starts showing the projectile with this id of the field at Location, flying over ground of height GroundZ. */
+	void Launch(int32 InProjectileId, const FVector& Location, const FVector2D& Direction, double InGroundZ);
 
-	/** Moves it (the height stays). */
-	void MoveTo(const FVector2D& Position);
+	/** Moves it over ground of height InGroundZ: it keeps its height above the ground, so a hill does not stop it. */
+	void MoveTo(const FVector2D& Position, double InGroundZ);
 
 	/** Hides it and frees it for another shot. */
 	void Release();
@@ -40,10 +40,16 @@ public:
 	/** Where it was drawn last: the start of the sweep of the next step. */
 	const FVector& GetLastLocation() const { return LastLocation; }
 
+	/** Height of the ground under the last location, and how high above it the projectile flies. */
+	double GetGroundZ() const { return GroundZ; }
+
+	double GetFlightHeight() const { return LastLocation.Z - GroundZ; }
+
 private:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> Mesh;
 
 	FVector LastLocation = FVector::ZeroVector;
+	double GroundZ = 0.0;
 	int32 ProjectileId = INDEX_NONE;
 };
