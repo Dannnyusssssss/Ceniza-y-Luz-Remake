@@ -164,4 +164,11 @@ namespace Ceniza
 	 * or invalid ones with their default; upgrades old versions. Never fails: bad input gives defaults and flags.
 	 */
 	CENIZALOGIC_API FSettingsParseResult ParseSettings(const FString& Text);
+
+	/**
+	 * True only for a whole, untouched settings text of the current version: exactly what SerializeSettings writes for
+	 * what it says. ParseSettings fills what is missing with defaults, so it cannot tell a file cut in half; this can,
+	 * even when the cut is inside the last value (every line, the last one too, ends in a line break).
+	 */
+	CENIZALOGIC_API bool IsCompleteSettingsText(const FString& Text);
 } // namespace Ceniza

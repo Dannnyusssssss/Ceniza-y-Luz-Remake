@@ -4,6 +4,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -33,11 +34,17 @@ void SCenizaButton::Construct(const FArguments& InArgs)
 	}
 	else
 	{
-		Inner = SNew(STextBlock)
-					.Text_Lambda([this]() { return Label; })
-					.Font(CenizaUi::Font(InArgs._FontSize, true))
-					.ColorAndOpacity_Lambda([this]() { return GetTextColor(); })
-					.AutoWrapText(true);
+		const TSharedRef<STextBlock> Text = SNew(STextBlock)
+												.Text_Lambda([this]() { return Label; })
+												.Font(CenizaUi::Font(InArgs._FontSize, true))
+												.ColorAndOpacity_Lambda([this]() { return GetTextColor(); })
+												.AutoWrapText(!InArgs._bSingleLine)
+												.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping);
+		Inner = Text;
+		if (InArgs._bSingleLine)
+		{
+			Inner = SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Left)[Text];
+		}
 	}
 
 	ChildSlot[SNew(SBorder)

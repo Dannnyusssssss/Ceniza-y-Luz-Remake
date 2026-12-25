@@ -122,4 +122,104 @@ bool FSettingsStorageDeleteCopiesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace
+{
+	/** Settings unlike the defaults, ending in a binding line, as every written file does. */
+	Ceniza::FSettings UnfinishedSettings()
+	{
+		Ceniza::FSettings Custom;
+		Custom.Quality = 3;
+		Custom.bReduceFlashing = true;
+		Custom.MusicVolume = 0.25f;
+		return Custom;
+	}
+} // namespace
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSettingsStorageRecoverTest, "CenizaYLuz.Settings.Storage.RecoversACompleteTemporary", StorageTestFlags)
+bool FSettingsStorageRecoverTest::RunTest(const FString& Parameters)
+{
+	const FTempSettingsDir Temp(TEXT("Recover"));
+	const FString Unfinished = Temp.FilePath() + TEXT(".tmp");
+	const FString Text = Ceniza::SerializeSettings(UnfinishedSettings());
+	TestTrue(TEXT("Write the temporary file"),
+		FFileHelper::SaveStringToFile(Text, *Unfinished, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+
+	const FCenizaSettingsLoadResult Result = CenizaSettingsStorage::Load(Temp.FilePath());
+	TestTrue(TEXT("Recovered"), Result.bRecovered && Result.bFileExisted);
+	TestFalse(TEXT("Not corrupt"), Result.Parse.bWasCorrupt);
+	TestTrue(TEXT("The settings of the temporary file"), Result.Parse.Settings == UnfinishedSettings());
+	TestTrue(TEXT("It is now the settings file"), IFileManager::Get().FileExists(*Temp.FilePath()));
+	TestFalse(TEXT("No temporary file left"), IFileManager::Get().FileExists(*Unfinished));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSettingsStorageBadTempTest, "CenizaYLuz.Settings.Storage.IgnoresAnUnusableTemporary", StorageTestFlags)
+bool FSettingsStorageBadTempTest::RunTest(const FString& Parameters)
+{
+	const FTempSettingsDir Temp(TEXT("BadTemp"));
+	const FString Unfinished = Temp.FilePath() + TEXT(".tmp");
+	const FString Whole = Ceniza::SerializeSettings(UnfinishedSettings());
+	const FString Version = FString::Printf(TEXT("version=%d\n"), Ceniza::SettingsVersion);
+	TestTrue(TEXT("The version line leads"), Whole.StartsWith(Version));
+
+	const TArray<TPair<const TCHAR*, FString>> Bad = {
+		{TEXT("cut in half"), Whole.Left(Whole.Len() / 2)},
+		{TEXT("cut at a line break"), Whole.Left(Whole.Find(TEXT("bind_")))},
+		{TEXT("cut inside the last value"), Whole.LeftChop(5)},
+		{TEXT("without the last line break"), Whole.LeftChop(1)},
+		{TEXT("empty"), FString()},
+		{TEXT("huge"), Whole + FString::ChrN(Ceniza::SettingsMaxRawLength * 8, TEXT('x'))},
+		{TEXT("binary"), Whole + TEXT("\x01\x02\n")},
+		{TEXT("a value out of range"), Whole.Replace(TEXT("quality=3"), TEXT("quality=99"))},
+		{TEXT("an extra line"), Whole + TEXT("../../x=1\n")},
+		{TEXT("from a newer version"), Whole.Replace(*Version, *FString::Printf(TEXT("version=%d\n"), Ceniza::SettingsVersion + 1))},
+		{TEXT("from an older version"), Whole.Replace(*Version, *FString::Printf(TEXT("version=%d\n"), Ceniza::SettingsVersion - 1))},
+	};
+	for (const TPair<const TCHAR*, FString>& Case : Bad)
+	{
+		const FString What = Case.Key;
+		TestTrue(What + TEXT(": written"),
+			FFileHelper::SaveStringToFile(Case.Value, *Unfinished, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+		const FCenizaSettingsLoadResult Result = CenizaSettingsStorage::Load(Temp.FilePath());
+		TestFalse(What + TEXT(": not used"), Result.bRecovered || Result.bFileExisted);
+		TestTrue(What + TEXT(": defaults"), Result.Parse.Settings == Ceniza::FSettings());
+		TestFalse(What + TEXT(": the game starts with no complaint"), Result.Parse.bWasCorrupt);
+		TestFalse(What + TEXT(": no settings file appears"), IFileManager::Get().FileExists(*Temp.FilePath()));
+	}
+
+	// Cut at any point of the last line, never taken.
+	const int32 LastLine = Whole.Find(TEXT("\n"), ESearchCase::CaseSensitive, ESearchDir::FromEnd, Whole.Len() - 1) + 1;
+	for (int32 Length = LastLine; Length < Whole.Len(); ++Length)
+	{
+		TestFalse(FString::Printf(TEXT("Cut to %d characters"), Length), Ceniza::IsCompleteSettingsText(Whole.Left(Length)));
+	}
+	TestTrue(TEXT("The whole text is complete"), Ceniza::IsCompleteSettingsText(Whole));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSettingsStorageTempNeverReplacesTest, "CenizaYLuz.Settings.Storage.TemporaryNeverReplacesTheFile", StorageTestFlags)
+bool FSettingsStorageTempNeverReplacesTest::RunTest(const FString& Parameters)
+{
+	const FTempSettingsDir Temp(TEXT("NeverReplaces"));
+	const FString Unfinished = Temp.FilePath() + TEXT(".tmp");
+	const FString Text = Ceniza::SerializeSettings(UnfinishedSettings());
+
+	Ceniza::FSettings Kept;
+	Kept.Quality = 1;
+	TestTrue(TEXT("A sound settings file"), CenizaSettingsStorage::Save(Temp.FilePath(), Kept));
+	TestTrue(TEXT("Write the temporary file"), FFileHelper::SaveStringToFile(Text, *Unfinished));
+	FCenizaSettingsLoadResult Result = CenizaSettingsStorage::Load(Temp.FilePath());
+	TestFalse(TEXT("Sound file: the temporary one is ignored"), Result.bRecovered);
+	TestTrue(TEXT("Sound file: its own settings"), Result.Parse.Settings == Kept);
+
+	TestTrue(TEXT("Damage the file"), FFileHelper::SaveStringToFile(TEXT("damaged"), *Temp.FilePath()));
+	Result = CenizaSettingsStorage::Load(Temp.FilePath());
+	TestFalse(TEXT("Damaged file: the temporary one is ignored"), Result.bRecovered);
+	TestTrue(TEXT("Damaged file: reported, defaults"), Result.Parse.bWasCorrupt && Result.Parse.Settings == Ceniza::FSettings());
+	TestTrue(TEXT("Damaged file: backed up"), Result.bBackupWritten);
+	TestTrue(TEXT("The temporary file is left alone"), IFileManager::Get().FileExists(*Unfinished));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

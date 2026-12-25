@@ -7,7 +7,6 @@
 #include "SCenizaButton.h"
 #include "SCenizaChoice.h"
 #include "SCenizaSettingsScreen.h"
-#include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
@@ -18,7 +17,8 @@ namespace
 {
 	constexpr float ControlsRowGap = 10.0f;
 	constexpr float SlotGap = 8.0f;
-	constexpr float ActionLabelWidth = 420.0f;
+	/** Width of the column with the action's name, counted in key buttons: the five share the row. */
+	constexpr float ActionLabelShare = 1.6f;
 	/** Font size of the key buttons: smaller than the rows, so four of them fit next to the action's name. */
 	constexpr int32 SlotFontSize = 20;
 
@@ -130,13 +130,13 @@ void SCenizaSettingsScreen::BuildControlsTab()
 	{
 		TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
 		Row->AddSlot()
-			.AutoWidth()
+			.FillWidth(ActionLabelShare)
 			.VAlign(VAlign_Center)
-			.Padding(16.0f, 0.0f, 16.0f, 0.0f)[SNew(SBox).WidthOverride(ActionLabelWidth)[SNew(STextBlock)
+			.Padding(16.0f, 0.0f, 16.0f, 0.0f)[SNew(STextBlock)
 					.Text(Context.T(ActionTexts[static_cast<int32>(Action)]))
 					.Font(CenizaUi::Font(CenizaUi::BodySize))
 					.ColorAndOpacity(CenizaUi::TextColor)
-					.AutoWrapText(true)]];
+					.AutoWrapText(true)];
 		for (int32 Slot = 0; Slot < BindingSlotCount; ++Slot)
 		{
 			const bool bAvailable = IsSlotAvailable(Action, Slot);

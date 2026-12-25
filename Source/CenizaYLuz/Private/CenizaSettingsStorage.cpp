@@ -24,6 +24,25 @@ namespace CenizaSettingsStorage
 			UE_LOG(LogCenizaSettingsStorage, Warning, TEXT("Settings file is unusable; defaults used. Backup written: %s"),
 				Result.bBackupWritten ? TEXT("yes") : TEXT("no"));
 		}
+
+		/** False if the file is missing, too big or cannot be read. */
+		bool ReadSettingsText(const FString& Path, FString& Out)
+		{
+			const int64 Size = IFileManager::Get().FileSize(*Path);
+			return Size >= 0 && Size <= MaxFileBytes && FFileHelper::LoadFileToString(Out, *Path);
+		}
+
+		/**
+		 * Takes the temporary file of an interrupted write as the settings, only if it is complete and sound. Called only when
+		 * there is no settings file: a temporary file never replaces one.
+		 */
+		bool RecoverFromTemp(const FString& Path)
+		{
+			const FString TempPath = Path + TempSuffix;
+			FString Text;
+			return ReadSettingsText(TempPath, Text) && Ceniza::IsCompleteSettingsText(Text) &&
+				   IFileManager::Get().Move(*Path, *TempPath, false, true, false, true);
+		}
 	} // namespace
 
 	FString GetDefaultPath()
@@ -52,16 +71,20 @@ namespace CenizaSettingsStorage
 		IFileManager& FileManager = IFileManager::Get();
 		if (!FileManager.FileExists(*Path))
 		{
-			return Result;
+			Result.bRecovered = RecoverFromTemp(Path);
+			if (!Result.bRecovered)
+			{
+				return Result;
+			}
+			UE_LOG(LogCenizaSettingsStorage, Log, TEXT("Settings recovered from an unfinished write."));
 		}
 		Result.bFileExisted = true;
 
 		FString Text;
-		const int64 Size = FileManager.FileSize(*Path);
-		const bool bReadable = Size >= 0 && Size <= MaxFileBytes && FFileHelper::LoadFileToString(Text, *Path);
-		if (!bReadable)
+		if (!ReadSettingsText(Path, Text))
 		{
 			// Too big or unreadable: report it as corrupt with defaults (an empty text parses that way).
+			const int64 Size = FileManager.FileSize(*Path);
 			Result.bReadFailed = Size >= 0 && Size <= MaxFileBytes;
 			Result.Parse = Ceniza::ParseSettings(FString());
 		}
@@ -95,7 +118,11 @@ namespace CenizaSettingsStorage
 		if (!FileManager.Move(*Path, *TempPath, true, true, false, true))
 		{
 			UE_LOG(LogCenizaSettingsStorage, Warning, TEXT("Could not replace the settings file."));
-			FileManager.Delete(*TempPath, false, true, true);
+			// If the old file is gone, the temporary one is the only copy left: the next start takes it.
+			if (FileManager.FileExists(*Path))
+			{
+				FileManager.Delete(*TempPath, false, true, true);
+			}
 			return false;
 		}
 		return true;

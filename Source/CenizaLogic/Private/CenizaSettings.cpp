@@ -36,6 +36,12 @@ namespace Ceniza
 		return Out;
 	}
 
+	bool IsCompleteSettingsText(const FString& Text)
+	{
+		const FSettingsParseResult Parse = ParseSettings(Text);
+		return !Parse.bWasCorrupt && SerializeSettings(Parse.Settings).Equals(Text, ESearchCase::CaseSensitive);
+	}
+
 	FString SerializeSettings(const FSettings& Input)
 	{
 		const FSettings S = SanitizeSettings(Input);

@@ -19,6 +19,10 @@ using namespace Ceniza;
 namespace
 {
 	constexpr float SettingsGap = 14.0f;
+	/**
+	 * Width of the screen's column, the same on every tab so that nothing moves when changing tab (a narrower window gives
+	 * it what it has).
+	 */
 	constexpr float SettingsWidth = 1500.0f;
 	/** Height reserved for the line of help under the list (two lines of small text). */
 	constexpr float HelpHeight = 64.0f;
@@ -45,6 +49,7 @@ void SCenizaSettingsScreen::Construct(
 		const ETab Tab = static_cast<ETab>(Index);
 		TabButtons[Index] = SNew(SCenizaButton)
 								.Label(Context.T(TabKeys[Index].Text))
+								.bSingleLine(true)
 								.bSelected(Tab == CurrentTab)
 								.OnPressed(FSimpleDelegate::CreateLambda([this, Tab]() { SelectTab(Tab); }))
 								.OnFocused(FSimpleDelegate::CreateLambda(
@@ -55,7 +60,8 @@ void SCenizaSettingsScreen::Construct(
 											SelectTab(Tab);
 										}
 									}));
-		Tabs->AddSlot().FillWidth(1.0f).Padding(
+		// Each tab starts at the width of its own name; the room left over is shared between them.
+		Tabs->AddSlot().FillContentWidth(1.0f).Padding(
 			0.0f, 0.0f, Index + 1 < static_cast<int32>(ETab::Count) ? SettingsGap : 0.0f, 0.0f)[TabButtons[Index].ToSharedRef()];
 	}
 
@@ -74,45 +80,43 @@ void SCenizaSettingsScreen::Construct(
 					.AutoWrapText(true)];
 	};
 
-	TSharedRef<SCenizaButton> Apply =
-		SNew(SCenizaButton).Label(Context.T("Settings.Apply")).OnPressed(FSimpleDelegate::CreateLambda([this]() { ApplyDraft(); }));
-
 	TSharedRef<SHorizontalBox> Footer = SNew(SHorizontalBox);
-	Footer->AddSlot().FillWidth(1.0f).Padding(0.0f, 0.0f, SettingsGap, 0.0f)[Apply];
-	Footer->AddSlot().FillWidth(1.0f).Padding(
+	Footer->AddSlot().FillContentWidth(1.0f).Padding(
+		0.0f, 0.0f, SettingsGap, 0.0f)[MakeFooterButton(Context.T("Settings.Apply"), [this]() { ApplyDraft(); })];
+	Footer->AddSlot().FillContentWidth(1.0f).Padding(
 		0.0f, 0.0f, SettingsGap, 0.0f)[MakeFooterButton(Context.T("Settings.Reset"), [this]() { ResetDraft(); })];
 	if (Actions.ClearData)
 	{
-		Footer->AddSlot().FillWidth(1.0f).Padding(
+		Footer->AddSlot().FillContentWidth(1.0f).Padding(
 			0.0f, 0.0f, SettingsGap, 0.0f)[MakeFooterButton(Context.T("Settings.ClearData"), Actions.ClearData)];
 	}
-	Footer->AddSlot().FillWidth(1.0f)[MakeFooterButton(Context.T("Settings.Back"), [this]() { Close(); })];
+	Footer->AddSlot().FillContentWidth(1.0f)[MakeFooterButton(Context.T("Settings.Back"), [this]() { Close(); })];
 
 	SAssignNew(Frame, SCenizaScreen)
 		.MaxWidth(SettingsWidth)
 		.bFillHeight(true)
-		.OnBack(FSimpleDelegate::CreateLambda(
-			[this]() { Close(); }))[SNew(SVerticalBox) +
-									SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(STextBlock)
-											.Text(Context.T("Settings.Title"))
-											.Font(CenizaUi::Font(CenizaUi::TitleSize, true))
-											.ColorAndOpacity(CenizaUi::TextColor)] +
-									SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-										SettingsGap)[MakeBanner(TEXT("Settings.Corrupt"), [this]() { return bShowCorrupt; })] +
-									SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-										SettingsGap)[MakeBanner(TEXT("Settings.SaveFailed"), [this]() { return bSaveFailed; })] +
-									SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[Tabs] +
-									SVerticalBox::Slot().FillHeight(1.0f).Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBorder)
-											.BorderImage(CenizaUi::Solid())
-											.BorderBackgroundColor(CenizaUi::PanelColor)
-											.Padding(FMargin(12.0f))[Rows.ToSharedRef()]] +
-									SVerticalBox::Slot().AutoHeight().Padding(
-										0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBox).HeightOverride(HelpHeight)[SNew(STextBlock)
-											.Text_Lambda([this]() { return HelpText; })
-											.Font(CenizaUi::Font(CenizaUi::SmallSize))
-											.ColorAndOpacity(CenizaUi::TextDimColor)
-											.AutoWrapText(true)]] +
-									SVerticalBox::Slot().AutoHeight()[Footer]];
+		.OnBack(FSimpleDelegate::CreateLambda([this]() { Close(); }))[SNew(SBox).WidthOverride(
+			SettingsWidth)[SNew(SVerticalBox) +
+						   SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(STextBlock)
+								   .Text(Context.T("Settings.Title"))
+								   .Font(CenizaUi::Font(CenizaUi::TitleSize, true))
+								   .ColorAndOpacity(CenizaUi::TextColor)] +
+						   SVerticalBox::Slot().AutoHeight().Padding(
+							   0.0f, 0.0f, 0.0f, SettingsGap)[MakeBanner(TEXT("Settings.Corrupt"), [this]() { return bShowCorrupt; })] +
+						   SVerticalBox::Slot().AutoHeight().Padding(
+							   0.0f, 0.0f, 0.0f, SettingsGap)[MakeBanner(TEXT("Settings.SaveFailed"), [this]() { return bSaveFailed; })] +
+						   SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[Tabs] +
+						   SVerticalBox::Slot().FillHeight(1.0f).Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBorder)
+								   .BorderImage(CenizaUi::Solid())
+								   .BorderBackgroundColor(CenizaUi::PanelColor)
+								   .Padding(FMargin(12.0f))[Rows.ToSharedRef()]] +
+						   SVerticalBox::Slot().AutoHeight().Padding(
+							   0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBox).HeightOverride(HelpHeight)[SNew(STextBlock)
+								   .Text_Lambda([this]() { return HelpText; })
+								   .Font(CenizaUi::Font(CenizaUi::SmallSize))
+								   .ColorAndOpacity(CenizaUi::TextDimColor)
+								   .AutoWrapText(true)]] +
+						   SVerticalBox::Slot().AutoHeight()[Footer]]];
 
 	ChildSlot[Frame.ToSharedRef()];
 	Frame->SetDefaultFocus(TabButtons[0]);
@@ -121,7 +125,7 @@ void SCenizaSettingsScreen::Construct(
 
 TSharedRef<SWidget> SCenizaSettingsScreen::MakeFooterButton(const FText& Label, TFunction<void()> OnPressed)
 {
-	return SNew(SCenizaButton).Label(Label).OnPressed(FSimpleDelegate::CreateLambda([OnPressed]() { OnPressed(); }));
+	return SNew(SCenizaButton).Label(Label).bSingleLine(true).OnPressed(FSimpleDelegate::CreateLambda([OnPressed]() { OnPressed(); }));
 }
 
 TSharedPtr<SWidget> SCenizaSettingsScreen::GetDefaultFocus() const
@@ -143,6 +147,8 @@ void SCenizaSettingsScreen::SelectTab(ETab NewTab)
 			TabButtons[Index]->SetSelected(static_cast<ETab>(Index) == NewTab);
 		}
 	}
+	// Changing tab from a row (shoulder buttons, Page Up and Down) takes the row away: the focus goes to the new tab.
+	const bool bFocusInRows = Rows->HasFocusedDescendants();
 	Rows->ClearChildren();
 	HelpText = FText::GetEmpty();
 	switch (NewTab)
@@ -159,6 +165,10 @@ void SCenizaSettingsScreen::SelectTab(ETab NewTab)
 		default:
 			BuildAccessibilityTab();
 			break;
+	}
+	if (bFocusInRows)
+	{
+		FSlateApplication::Get().SetKeyboardFocus(TabButtons[static_cast<int32>(NewTab)], EFocusCause::SetDirectly);
 	}
 }
 

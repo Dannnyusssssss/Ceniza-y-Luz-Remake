@@ -248,4 +248,24 @@ bool FSettingsSanitizeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSettingsCompleteTextTest, "CenizaYLuz.Logic.Settings.OnlyAWholeTextIsComplete", CENIZA_LOGIC_TEST_FLAGS)
+bool FSettingsCompleteTextTest::RunTest(const FString& Parameters)
+{
+	for (const FSettings& Settings : {FSettings(), MakeCustomSettings()})
+	{
+		const FString Text = SerializeSettings(Settings);
+		TestTrue(TEXT("What was written is complete"), IsCompleteSettingsText(Text));
+
+		// A cut anywhere, inside the last value too.
+		int32 Accepted = 0;
+		for (int32 Length = 0; Length < Text.Len(); ++Length)
+		{
+			Accepted += IsCompleteSettingsText(Text.Left(Length)) ? 1 : 0;
+		}
+		TestEqual(TEXT("No shorter text is complete"), Accepted, 0);
+		TestFalse(TEXT("Nor a longer one"), IsCompleteSettingsText(Text + TEXT("quality=1\n")));
+	}
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
