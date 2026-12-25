@@ -94,6 +94,7 @@ namespace CenizaBalance
 		Out.BobSpeed = Read.Get(TEXT("LockOn.MarkerBobSpeed"));
 		Out.Scale = Read.Get(TEXT("LockOn.MarkerScale"));
 		Out.Strength = Read.Get(TEXT("LockOn.MarkerStrength"));
+		Out.ReferenceDepth = Read.Get(TEXT("LockOn.MarkerReferenceDepth"));
 		return Read.MissingCount == 0;
 	}
 

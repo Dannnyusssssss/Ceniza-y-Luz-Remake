@@ -24,6 +24,15 @@ Camera.CollisionMargin,Camera,30,0,100,cm
 Camera.ZoomOutRate,Camera,4,0.1,60,per_s
 Camera.ZoomInRate,Camera,25,0.1,60,per_s
 Camera.ProbeRadius,Camera,12,1,50,cm
+Camera.WallMinDistance,Camera,20,0,120,cm
+Camera.RaiseFullDistance,Camera,40,0,500,cm
+Camera.RaiseHeight,Camera,55,0,150,cm
+Camera.HideRadius,Camera,42,10,100,cm
+Camera.HideTop,Camera,179,50,300,cm
+Camera.HidePointRadius,Camera,46,0,100,cm
+Camera.HideHysteresis,Camera,3,1,50,cm
+Camera.ShowDelay,Camera,0.25,0,2,s
+Camera.ShowInterval,Camera,1.05,1.01,5,s
 Input.MouseRadiansPerCount,Input,0.0025,0.0005,0.01,rad
 Input.LookRadiansPerSecond,Input,2.2,0.5,6,rad_s
 Input.StickDeadZone,Input,0.2,0,0.5,factor
@@ -119,6 +128,7 @@ LockOn.MarkerBobAmplitude,LockOn,8,0,40,cm
 LockOn.MarkerBobSpeed,LockOn,3,0,20,rad_s
 LockOn.MarkerScale,LockOn,2.5,0.5,6,factor
 LockOn.MarkerStrength,LockOn,8,1,30,factor
+LockOn.MarkerReferenceDepth,LockOn,530,50,2000,cm
 Beacon.HealFraction,Beacon,1,0,1,factor
 Potion.HealQuarters,Potion,8,1,80,quarters
 Shop.SellFactor,Shop,0.5,0,1,factor

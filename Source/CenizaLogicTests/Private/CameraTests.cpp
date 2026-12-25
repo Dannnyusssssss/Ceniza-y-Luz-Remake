@@ -12,6 +12,14 @@ namespace
 {
 	constexpr double CameraTolerance = 1e-9;
 	const FLookSettings DefaultLook;
+
+	/** Distance allowed with only a solid obstacle behind. */
+	double AllowedBehind(double Solid, const FCameraParams& Params)
+	{
+		FCameraObstacles Found;
+		Found.Solid = Solid;
+		return AllowedCameraDistance(Found, Params);
+	}
 } // namespace
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCameraLookTest, "CenizaYLuz.Logic.Camera.Look", CENIZA_LOGIC_TEST_FLAGS)
@@ -104,8 +112,10 @@ bool FCameraNeverMovesAloneTest::RunTest(const FString& Parameters)
 	// Ten seconds of obstacles coming and going: the distance changes, the angles never do.
 	for (int32 Step = 0; Step < 600; ++Step)
 	{
-		const double Obstacle = (Step / 50) % 2 == 0 ? 200.0 : NoObstacle;
-		UpdateCameraDistance(Rig, Obstacle, FixedStepSeconds, Params);
+		const double Obstacle = (Step / 50) % 2 == 0 ? 60.0 : NoObstacle;
+		UpdateCamera(
+			Rig, [&](double) { return FCameraObstacles{Obstacle, NoObstacle}; }, [](double) { return NoObstacle; }, FixedStepSeconds,
+			Params);
 	}
 	TestEqual(TEXT("Yaw unchanged"), Rig.Yaw, Yaw, 0.0);
 	TestEqual(TEXT("Pitch unchanged"), Rig.Pitch, Pitch, 0.0);
@@ -118,15 +128,14 @@ bool FCameraDistanceTest::RunTest(const FString& Parameters)
 	const FCameraParams Params = CenizaTest::CameraParams();
 	FCameraRig Rig = MakeCameraRig(0.0, Params);
 
-	TestEqual(TEXT("Nothing in the way allows the wanted distance"), AllowedCameraDistance(NoObstacle, Params), Params.Distance);
-	TestEqual(TEXT("Obstacle at 300 leaves 300 minus the margin"), AllowedCameraDistance(300.0, Params), 270.0);
-	TestEqual(TEXT("A very close obstacle stops at the minimum"), AllowedCameraDistance(40.0, Params), Params.MinDistance);
-	TestEqual(TEXT("An obstacle beyond the wanted distance changes nothing"), AllowedCameraDistance(2000.0, Params), Params.Distance);
+	TestEqual(TEXT("Nothing in the way allows the wanted distance"), AllowedBehind(NoObstacle, Params), Params.Distance);
+	TestEqual(TEXT("Obstacle at 300 leaves 300 minus the margin"), AllowedBehind(300.0, Params), 270.0);
+	TestEqual(TEXT("An obstacle beyond the wanted distance changes nothing"), AllowedBehind(2000.0, Params), Params.Distance);
 
 	// Closer: immediate cut in a single step.
-	UpdateCameraDistance(Rig, 300.0, FixedStepSeconds, Params);
+	UpdateCameraDistance(Rig, 270.0, FixedStepSeconds, Params);
 	TestEqual(TEXT("Cuts in at once"), Rig.Distance, 270.0, CameraTolerance);
-	UpdateCameraDistance(Rig, 150.0, FixedStepSeconds, Params);
+	UpdateCameraDistance(Rig, 120.0, FixedStepSeconds, Params);
 	TestEqual(TEXT("Cuts in again"), Rig.Distance, 120.0, CameraTolerance);
 
 	// Clear: moves out smoothly, never overshoots, never faster than the exponential allows.
@@ -134,7 +143,7 @@ bool FCameraDistanceTest::RunTest(const FString& Parameters)
 	bool bSmooth = true;
 	for (int32 Step = 0; Step < 30; ++Step)
 	{
-		UpdateCameraDistance(Rig, NoObstacle, FixedStepSeconds, Params);
+		UpdateCameraDistance(Rig, Params.Distance, FixedStepSeconds, Params);
 		bSmooth = bSmooth && Rig.Distance > Previous && Rig.Distance <= Params.Distance;
 		Previous = Rig.Distance;
 	}
@@ -142,21 +151,21 @@ bool FCameraDistanceTest::RunTest(const FString& Parameters)
 	const double Blend = 1.0 - FMath::Exp(-Params.ZoomOutRate * FixedStepSeconds);
 	FCameraRig One = MakeCameraRig(0.0, Params);
 	One.Distance = 120.0;
-	UpdateCameraDistance(One, NoObstacle, FixedStepSeconds, Params);
+	UpdateCameraDistance(One, Params.Distance, FixedStepSeconds, Params);
 	TestEqual(TEXT("One step out follows the rate"), One.Distance, 120.0 + (Params.Distance - 120.0) * Blend, 1e-9);
 	TestTrue(TEXT("After 0.5 s it is not back yet"), Rig.Distance < Params.Distance - 1.0);
 
 	// And it does get there.
 	for (int32 Step = 0; Step < 60 * 10; ++Step)
 	{
-		UpdateCameraDistance(Rig, NoObstacle, FixedStepSeconds, Params);
+		UpdateCameraDistance(Rig, Params.Distance, FixedStepSeconds, Params);
 	}
 	TestEqual(TEXT("Back at the wanted distance after a few seconds"), Rig.Distance, Params.Distance, 1e-3);
 
 	// The same obstacle on every step keeps it where it is (no flicker).
 	for (int32 Step = 0; Step < 120; ++Step)
 	{
-		UpdateCameraDistance(Rig, 300.0, FixedStepSeconds, Params);
+		UpdateCameraDistance(Rig, 270.0, FixedStepSeconds, Params);
 		if (!FMath::IsNearlyEqual(Rig.Distance, 270.0))
 		{
 			AddError(TEXT("Distance moved while the obstacle stayed"));

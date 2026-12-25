@@ -75,6 +75,8 @@ struct CENIZAYLUZ_API FCenizaLockMarkerTuning
 	/** Size of the mark as a multiple of the mesh (LockOn.MarkerScale) and the strength of its glow (LockOn.MarkerStrength). */
 	double Scale = 1.0;
 	double Strength = 1.0;
+	/** Depth along the view under which the mark shrinks, so it does not fill the screen (LockOn.MarkerReferenceDepth). */
+	double ReferenceDepth = 0.0;
 };
 
 namespace CenizaBalance

@@ -134,6 +134,8 @@ void ACenizaPlayerCharacter::Revive()
 	GetCharacterMovement()->Velocity = FVector::ZeroVector;
 	const double StartYaw = FMath::DegreesToRadians(StartTransform.Rotator().Yaw);
 	Motion.Reset(StartYaw);
+	AskedVelocity = FVector2D::ZeroVector;
+	BodyBlock.Reset();
 	LastAppliedYaw = StartTransform.Rotator().Yaw;
 	AnimSelector.Reset();
 	Face.Reset();

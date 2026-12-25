@@ -1,28 +1,22 @@
 #include "CenizaPlayerCharacter.h"
 
-#include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "CenizaAnimInstance.h"
 #include "CenizaBalanceReader.h"
 #include "CenizaArenaSubsystem.h"
-#include "CenizaCharacterAssets.h"
 #include "CenizaCombatSubsystem.h"
 #include "CenizaEnemyData.h"
 #include "CenizaFeedbackSubsystem.h"
 #include "CenizaInputTuning.h"
 #include "CenizaProgress.h"
-#include "CenizaSessionSubsystem.h"
 #include "CenizaSettingsSubsystem.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
-#include "Engine/SkeletalMesh.h"
-#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
-#include "Materials/MaterialInstanceDynamic.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCenizaPlayer, Log, All);
 
@@ -34,8 +28,6 @@ namespace
 	constexpr int32 EventReserve = 8;
 	/** Custom stencil value that marks characters: the post-process contour skips them (their own hull draws the outline). */
 	constexpr int32 CharacterStencilValue = 1;
-	/** Scalar parameter of the face material that picks the expression (0 neutral, 1 blink, 2 effort). */
-	constexpr const TCHAR* ExpressionParameterName = TEXT("Expression");
 } // namespace
 
 ACenizaPlayerCharacter::ACenizaPlayerCharacter()
@@ -82,6 +74,9 @@ ACenizaPlayerCharacter::ACenizaPlayerCharacter()
 	BladeMesh->SetGenerateOverlapEvents(false);
 	BladeMesh->SetRenderCustomDepth(true);
 	BladeMesh->SetCustomDepthStencilValue(CharacterStencilValue);
+	// Hidden from its own camera when that one is inside the body, the character keeps casting its shadow.
+	BladeMesh->bCastHiddenShadow = true;
+	GetMesh()->bCastHiddenShadow = true;
 
 	// The mark over the locked enemy lives in the world, not on the character: its position is set from the enemy's.
 	LockMarker = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LockMarker"));
@@ -184,98 +179,6 @@ void ACenizaPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-void ACenizaPlayerCharacter::LoadCharacterAssets()
-{
-	FName Id(CenizaCharacterAssets::DefaultCharacterId);
-	if (const UGameInstance* Instance = GetGameInstance())
-	{
-		if (const UCenizaSessionSubsystem* Session = Instance->GetSubsystem<UCenizaSessionSubsystem>())
-		{
-			Id = Session->GetCharacterId();
-		}
-	}
-	CharacterId = Id;
-	const FCenizaCharacterAssetPaths Paths = CenizaCharacterAssets::MakePaths(Id);
-
-	USkeletalMesh* Body = LoadObject<USkeletalMesh>(nullptr, *Paths.Body);
-	if (!Body)
-	{
-		UE_LOG(LogCenizaPlayer, Error, TEXT("Character %s: mesh not found (%s)."), *Id.ToString(), *Paths.Body);
-		return;
-	}
-	GetMesh()->SetSkeletalMesh(Body);
-	// The twins differ in height: the data scales the mesh around the feet (the capsule is the same).
-	GetMesh()->SetRelativeScale3D(FVector(CenizaCharacterAssets::LoadHeightScale(Id)));
-
-	// The face has a material of its own, so its expression changes without touching the body's.
-	const int32 FaceSlot = GetMesh()->GetMaterialIndex(FName(CenizaCharacterAssets::FaceSlotName));
-	if (FaceSlot != INDEX_NONE)
-	{
-		FaceMaterial = GetMesh()->CreateAndSetMaterialInstanceDynamic(FaceSlot);
-	}
-	if (!FaceMaterial)
-	{
-		UE_LOG(LogCenizaPlayer, Warning, TEXT("Character %s: no material in the slot %s: the face stays neutral."), *Id.ToString(),
-			CenizaCharacterAssets::FaceSlotName);
-	}
-
-	LoadBlade(Paths, Id);
-	LoadClips();
-}
-
-void ACenizaPlayerCharacter::LoadBlade(const FCenizaCharacterAssetPaths& Paths, FName Id)
-{
-	UStaticMesh* Blade = LoadObject<UStaticMesh>(nullptr, *Paths.Blade);
-	if (!Blade)
-	{
-		UE_LOG(LogCenizaPlayer, Warning, TEXT("Character %s: the Blade's mesh was not found (%s)."), *Id.ToString(), *Paths.Blade);
-		return;
-	}
-	BladeMesh->SetStaticMesh(Blade);
-	// The Blade's colours are the character's: their own materials in the two slots.
-	UMaterialInterface* const BladeMaterial = LoadObject<UMaterialInterface>(nullptr, *Paths.BladeMaterial);
-	UMaterialInterface* const HiltMaterial = LoadObject<UMaterialInterface>(nullptr, *Paths.HiltMaterial);
-	if (BladeMaterial)
-	{
-		BladeMesh->SetMaterialByName(FName(CenizaCharacterAssets::BladeSlotName), BladeMaterial);
-	}
-	if (HiltMaterial)
-	{
-		BladeMesh->SetMaterialByName(FName(CenizaCharacterAssets::HiltSlotName), HiltMaterial);
-	}
-	if (!BladeMaterial || !HiltMaterial)
-	{
-		UE_LOG(LogCenizaPlayer, Warning, TEXT("Character %s: Blade materials missing (%s, %s)."), *Id.ToString(), *Paths.BladeMaterial,
-			*Paths.HiltMaterial);
-	}
-	// On the socket of the right hand with no offset (the socket's own transform places it), scaled with the mesh.
-	BladeMesh->AttachToComponent(
-		GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, FName(CenizaCharacterAssets::BladeBoneName));
-}
-
-void ACenizaPlayerCharacter::LoadClips()
-{
-	TArray<UAnimSequence*> Clips;
-	for (int32 Index = 0; Index < AnimClipCount; ++Index)
-	{
-		const FString Path = CenizaCharacterAssets::ClipPath(static_cast<EAnimClip>(Index));
-		UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path);
-		if (!Clip)
-		{
-			UE_LOG(LogCenizaPlayer, Warning, TEXT("Animation not found (%s): that clip is skipped."), *Path);
-		}
-		Clips.Add(Clip);
-	}
-	AnimInstance = Cast<UCenizaAnimInstance>(GetMesh()->GetAnimInstance());
-	if (!AnimInstance)
-	{
-		UE_LOG(LogCenizaPlayer, Error, TEXT("The mesh has no animation instance: the character stays in its reference pose."));
-		return;
-	}
-	AnimInstance->SetClips(Clips);
-	AnimInstance->ReadClipLengths(AnimTuning.Anim);
-}
-
 void ACenizaPlayerCharacter::ApplySettings(const FSettings& Settings)
 {
 	LookSettings.Sensitivity = Settings.Sensitivity;
@@ -309,14 +212,25 @@ void ACenizaPlayerCharacter::Tick(float DeltaSeconds)
 	{
 		GetCharacterMovement()->Velocity.X = 0.0f;
 		GetCharacterMovement()->Velocity.Y = 0.0f;
+		// A still body asked to be still says nothing about walls.
+		AskedVelocity = FVector2D::ZeroVector;
 		ApplyAnimationFrame(1.0);
 		UpdateShake(DeltaSeconds);
 		UpdateLockMarker(DeltaSeconds);
+		// The player may still turn the camera while the blow is frozen.
+		UpdateCamera(0.0);
+		UpdateCameraBodyHide(DeltaSeconds);
 		return;
 	}
 
 	// The one place where the logic advances: whole 60 Hz steps, whatever the frame rate.
 	const FFixedStepResult Result = Stepper.Advance(DeltaSeconds);
+	if (Result.Steps > 0)
+	{
+		// Before the steps overwrite it, the velocity of the movement component is how the body really moved.
+		const FVector Moved = GetCharacterMovement()->Velocity;
+		BodyBlock.Observe(AskedVelocity.Size(), FVector2D(Moved.X, Moved.Y).Size(), Tuning.Player.Movement.WalkSpeed * IdleSpeedFraction);
+	}
 	for (int32 Step = 0; Step < Result.Steps; ++Step)
 	{
 		RunLogicStep();
@@ -325,9 +239,11 @@ void ACenizaPlayerCharacter::Tick(float DeltaSeconds)
 			break;
 		}
 	}
+	// Every frame, so a turn of the camera is never drawn inside a wall; it only moves back out as the steps go by.
+	UpdateCamera(Result.Steps * FixedStepSeconds);
+	UpdateCameraBodyHide(DeltaSeconds);
 	if (Result.Steps > 0)
 	{
-		UpdateCameraDistance(Result.Steps * FixedStepSeconds);
 		CurrentLocomotion = Motion.GetLocomotion(Tuning.Player);
 	}
 	ApplyFacing(Result.Alpha);
@@ -367,33 +283,7 @@ void ACenizaPlayerCharacter::RunLogicStep()
 	const FVector2D Velocity = Motion.GetVelocity() + Health.GetKnockbackVelocity(HealthTuning.Params);
 	Movement->Velocity.X = Velocity.X;
 	Movement->Velocity.Y = Velocity.Y;
-}
-
-void ACenizaPlayerCharacter::UpdateCameraDistance(double Dt)
-{
-	UWorld* World = GetWorld();
-	const FVector Start = CameraArm->GetComponentLocation();
-	const FVector Back = CameraBackDirection(Rig);
-	const double Reach = Tuning.Camera.Distance + Tuning.Camera.CollisionMargin;
-
-	FHitResult Hit;
-	const bool bHit = World->SweepSingleByChannel(Hit, Start, Start + Back * Reach, FQuat::Identity, ECC_Camera,
-		FCollisionShape::MakeSphere(Tuning.CameraProbeRadius), CameraTraceParams);
-	Ceniza::UpdateCameraDistance(Rig, bHit ? static_cast<double>(Hit.Distance) : NoObstacle, Dt, Tuning.Camera);
-	CameraArm->TargetArmLength = static_cast<float>(Rig.Distance);
-}
-
-void ACenizaPlayerCharacter::ApplyLook(double RightRadians, double UpRadians)
-{
-	Ceniza::ApplyLook(Rig, RightRadians, UpRadians, LookSettings, Tuning.Camera);
-	ApplyCameraRig();
-}
-
-void ACenizaPlayerCharacter::ApplyCameraRig()
-{
-	// The arm points from the camera to the target; a camera above the target looks down, so the arm pitches down.
-	CameraArm->SetWorldRotation(FRotator(-FMath::RadiansToDegrees(Rig.Pitch), FMath::RadiansToDegrees(Rig.Yaw), 0.0));
-	CameraArm->TargetArmLength = static_cast<float>(Rig.Distance);
+	AskedVelocity = Velocity;
 }
 
 void ACenizaPlayerCharacter::ApplyFacing(double Alpha)
@@ -403,36 +293,6 @@ void ACenizaPlayerCharacter::ApplyFacing(double Alpha)
 	{
 		LastAppliedYaw = Yaw;
 		SetActorRotation(FRotator(0.0f, Yaw, 0.0f));
-	}
-}
-
-void ACenizaPlayerCharacter::StepAnimation()
-{
-	const bool bGrounded = !GetCharacterMovement()->IsFalling();
-	// The hurt state lasts as long as its clip; the defeat holds the collapse (A_Fall).
-	const bool bDefeated = Health.IsDefeated();
-	const bool bHurt = !bDefeated && HurtTime < AnimTuning.Anim.ClipLength[static_cast<int32>(EAnimClip::Hurt)];
-	FAnimInput AnimInput = MakeAnimInput(Motion, bGrounded, bHurt, HurtTime);
-	AnimInput.bDefeated = bDefeated;
-	AnimInput.DefeatTime = Health.GetTimeSinceDefeat();
-	AnimSelector.Step(AnimInput, AnimTuning.Anim);
-
-	FFaceInput FaceInput;
-	FaceInput.bHitWindowOpen = Motion.GetCombo().IsHitWindowOpen();
-	FaceInput.bHurt = bHurt;
-	const int32 Expression = static_cast<int32>(Face.Step(FaceInput, AnimTuning.Face, FaceRng));
-	if (Expression != ShownExpression && FaceMaterial)
-	{
-		ShownExpression = Expression;
-		FaceMaterial->SetScalarParameterValue(ExpressionParameterName, static_cast<float>(Expression));
-	}
-}
-
-void ACenizaPlayerCharacter::ApplyAnimationFrame(double Alpha)
-{
-	if (AnimInstance)
-	{
-		AnimInstance->SetFrame(AnimSelector.GetPose(), Alpha);
 	}
 }
 
@@ -450,6 +310,8 @@ void ACenizaPlayerCharacter::PlaceAt(const FVector& Location, double YawDegrees,
 	StartTransform = FTransform(Facing, Location, GetActorScale3D());
 	SetActorLocationAndRotation(Location, Facing, false, nullptr, ETeleportType::TeleportPhysics);
 	GetCharacterMovement()->Velocity = FVector::ZeroVector;
+	AskedVelocity = FVector2D::ZeroVector;
+	BodyBlock.Reset();
 	const double Yaw = FMath::DegreesToRadians(YawDegrees);
 	Motion.Reset(Yaw);
 	LastAppliedYaw = static_cast<float>(YawDegrees);

@@ -62,6 +62,18 @@ namespace
 		}
 	}
 
+	void SetCamera(const TArray<FString>& Args, UWorld* World)
+	{
+		ACenizaPlayerController* Controller = FindController(World);
+		ACenizaPlayerCharacter* Hero = Controller ? Cast<ACenizaPlayerCharacter>(Controller->GetPawn()) : nullptr;
+		if (!Hero || Args.Num() < 2 || Args.Num() > 3 || !Args[0].IsNumeric() || !Args[1].IsNumeric())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Usage: Ceniza.Camera <yaw degrees> <pitch degrees> [settle]."));
+			return;
+		}
+		Hero->DebugSetCamera(FCString::Atod(*Args[0]), FCString::Atod(*Args[1]), Args.Num() == 3 && Args[2] == TEXT("settle"));
+	}
+
 	void GoTo(const TArray<FString>& Args, UWorld* World)
 	{
 		UCenizaZoneSubsystem* Zone = World ? World->GetSubsystem<UCenizaZoneSubsystem>() : nullptr;
@@ -105,6 +117,10 @@ namespace
 	FAutoConsoleCommandWithWorldAndArgs GoToCommand(TEXT("Ceniza.Goto"),
 		TEXT("Puts the character beside a thing of the zone. Usage: Ceniza.Goto <Kind> <Id> [dx dy]"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&GoTo));
+
+	FAutoConsoleCommandWithWorldAndArgs CameraCommand(TEXT("Ceniza.Camera"),
+		TEXT("Turns the camera. Usage: Ceniza.Camera <yaw degrees> <pitch degrees> [settle]"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&SetCamera));
 
 	FAutoConsoleCommandWithWorld StateCommand(TEXT("Ceniza.State"), TEXT("Writes the progress of the adventure to the log."),
 		FConsoleCommandWithWorldDelegate::CreateStatic(&LogState));

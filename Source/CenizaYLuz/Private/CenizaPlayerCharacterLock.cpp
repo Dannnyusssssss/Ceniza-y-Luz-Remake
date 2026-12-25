@@ -6,6 +6,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
@@ -168,6 +169,12 @@ void ACenizaPlayerCharacter::UpdateLockMarker(float DeltaSeconds)
 	const FVector Where = Target->GetActorLocation() +
 						  FVector(0.0, 0.0, Target->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + LockMarkerTuning.Height + Bob);
 	LockMarker->SetWorldLocation(Where);
+	// With the camera close the mark would fill the screen: it shrinks with its depth from where the rig puts the camera.
+	const FVector Back = CameraBackDirection(Rig);
+	const FVector Eye = CameraArm->GetComponentLocation() + FVector(0.0, 0.0, Rig.Raise) + Back * Rig.Distance;
+	const double Size =
+		FMath::Max(LockMarkerTuning.Scale, 0.1) * MarkerDepthScale(FVector::DotProduct(Eye - Where, Back), LockMarkerTuning.ReferenceDepth);
+	LockMarker->SetRelativeScale3D(FVector(static_cast<float>(Size)));
 	if (!LockMarker->IsVisible())
 	{
 		LockMarker->SetVisibility(true);

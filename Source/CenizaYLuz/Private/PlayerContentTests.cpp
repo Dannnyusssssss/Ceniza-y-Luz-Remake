@@ -49,6 +49,12 @@ bool FCenizaPlayerBalanceTest::RunTest(const FString& Parameters)
 	TestTrue(
 		TEXT("The initial pitch is inside the limits"), Camera.InitialPitch >= Camera.MinPitch && Camera.InitialPitch <= Camera.MaxPitch);
 	TestTrue(TEXT("The camera moves back out at a positive rate"), Camera.ZoomOutRate > 0.0);
+	TestTrue(TEXT("A wall brings the camera closer than a character does"),
+		Camera.WallMinDistance >= 0.0 && Camera.WallMinDistance < Camera.MinDistance);
+	TestTrue(TEXT("The target point rises between the two"),
+		Camera.RaiseFullDistance < Camera.MinDistance && Camera.RaiseHeight > 0.0 && Camera.HideTop > 0.0 && Camera.HideRadius > 0.0);
+	TestTrue(TEXT("The character cannot blink"), Camera.ShowInterval >= Ceniza::MinShowInterval && Camera.HideHysteresis > 0.0);
+	TestTrue(TEXT("Over the head is out of the body"), Tuning.CameraTargetHeight + Camera.RaiseHeight > Camera.HideTop);
 	TestTrue(TEXT("Capsule and target height are positive"), Tuning.CapsuleRadius > 0.0f && Tuning.CameraTargetHeight > 0.0f);
 
 	// A table with a missing row is reported, never half-used.

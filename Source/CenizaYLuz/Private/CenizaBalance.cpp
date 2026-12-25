@@ -41,6 +41,15 @@ namespace CenizaBalance
 			TEXT("Camera.CollisionMargin"),
 			TEXT("Camera.ZoomOutRate"),
 			TEXT("Camera.ProbeRadius"),
+			TEXT("Camera.WallMinDistance"),
+			TEXT("Camera.RaiseFullDistance"),
+			TEXT("Camera.RaiseHeight"),
+			TEXT("Camera.HideRadius"),
+			TEXT("Camera.HideTop"),
+			TEXT("Camera.HidePointRadius"),
+			TEXT("Camera.HideHysteresis"),
+			TEXT("Camera.ShowDelay"),
+			TEXT("Camera.ShowInterval"),
 		};
 
 		void ReadInput(FRowReader& Read, FCenizaInputTuning& Out)
@@ -139,6 +148,15 @@ namespace CenizaBalance
 		Camera.CollisionMargin = Read.Get(TEXT("Camera.CollisionMargin"));
 		Camera.ZoomOutRate = Read.Get(TEXT("Camera.ZoomOutRate"));
 		Out.CameraProbeRadius = static_cast<float>(Read.Get(TEXT("Camera.ProbeRadius")));
+		Camera.WallMinDistance = Read.Get(TEXT("Camera.WallMinDistance"));
+		Camera.RaiseFullDistance = Read.Get(TEXT("Camera.RaiseFullDistance"));
+		Camera.RaiseHeight = Read.Get(TEXT("Camera.RaiseHeight"));
+		Camera.HideRadius = Read.Get(TEXT("Camera.HideRadius"));
+		Camera.HideTop = Read.Get(TEXT("Camera.HideTop"));
+		Camera.HidePointRadius = Read.Get(TEXT("Camera.HidePointRadius"));
+		Camera.HideHysteresis = Read.Get(TEXT("Camera.HideHysteresis"));
+		Camera.ShowDelay = Read.Get(TEXT("Camera.ShowDelay"));
+		Camera.ShowInterval = Read.Get(TEXT("Camera.ShowInterval"));
 
 		ReadInput(Read, Out.Input);
 		return Read.MissingCount == 0;

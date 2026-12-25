@@ -81,6 +81,15 @@ namespace CenizaTest
 		P.InitialPitch = 0.28;
 		P.CollisionMargin = 30.0;
 		P.ZoomOutRate = 4.0;
+		P.WallMinDistance = 20.0;
+		P.RaiseFullDistance = 40.0;
+		P.RaiseHeight = 55.0;
+		P.HideRadius = 42.0;
+		P.HideTop = 180.0;
+		P.HidePointRadius = 46.0;
+		P.HideHysteresis = 8.0;
+		P.ShowDelay = 0.25;
+		P.ShowInterval = 1.05;
 		return P;
 	}
 

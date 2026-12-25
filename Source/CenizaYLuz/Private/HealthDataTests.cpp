@@ -49,6 +49,7 @@ bool FHealthTuningTest::RunTest(const FString& Parameters)
 	FCenizaLockMarkerTuning Marker;
 	TArray<FName> Missing;
 	TestTrue(TEXT("The lock mark rows exist"), CenizaBalance::LoadLockMarkerTuning(Balance, Marker, &Missing));
+	TestTrue(TEXT("The mark keeps a size up close"), Marker.ReferenceDepth > 0.0);
 	TestTrue(TEXT("The mark floats above the head"), Marker.Height > 0.0);
 	TestTrue(TEXT("The mark can bob"), Marker.BobAmplitude > 0.0 && Marker.BobSpeed > 0.0);
 	return true;

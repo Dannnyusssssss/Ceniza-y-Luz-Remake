@@ -6,6 +6,7 @@
 
 #include "CenizaAnimSelector.h"
 #include "CenizaBalance.h"
+#include "CenizaBlockedMotion.h"
 #include "CenizaCamera.h"
 #include "CenizaCameraShake.h"
 #include "CenizaEnemy.h"
@@ -48,7 +49,8 @@ namespace Ceniza
  *
  * The camera only turns when the player turns it; the only other thing that moves it is the short hit shake, which
  * "Reduce motion" removes. The animation is Ceniza::FAnimSelector (which clips, at what time, with what weight) drawn by
- * UCenizaAnimInstance; the face expression is Ceniza::FFace driving a parameter of the face material; the Blade of Light is a
+ * UCenizaAnimInstance, at the speed the body really moves (Ceniza::FBlockedMotion: against a wall the legs stop and the Blade is
+ * lowered); the face expression is Ceniza::FFace driving a parameter of the face material; the Blade of Light is a
  * static mesh on the socket weapon_r of the right hand.
  */
 UCLASS()
@@ -102,6 +104,9 @@ public:
 #if !UE_BUILD_SHIPPING
 	/** Development: takes all the health at once (the defeat follows as if an enemy had done it). */
 	void DebugDefeat();
+
+	/** Development: turns the camera to these angles (degrees). bSettle: places it at once where it would end up standing still. */
+	void DebugSetCamera(double YawDegrees, double PitchDegrees, bool bSettle);
 #endif
 
 	const Ceniza::FPlayerMotion& GetMotion() const { return Motion; }
@@ -139,7 +144,9 @@ private:
 	void LoadClips();
 	void ApplySettings(const Ceniza::FSettings& Settings);
 	void RunLogicStep();
-	void UpdateCameraDistance(double Dt);
+	/** The camera against the world, and hiding the body when it ends up inside it (CenizaPlayerCharacterCamera.cpp). */
+	void UpdateCamera(double Dt);
+	void UpdateCameraBodyHide(double Dt);
 	void ApplyLook(double RightRadians, double UpRadians);
 	void ApplyCameraRig();
 	void ApplyFacing(double Alpha);
@@ -147,6 +154,8 @@ private:
 	void StepAnimation();
 	/** Hands the selector's pose to the animation instance, with the render offset of Alpha. */
 	void ApplyAnimationFrame(double Alpha);
+	/** Turns the Blade toward the ground by as much as BodyBlock says (0: as the clip holds it). */
+	void ApplyBladeLowering();
 
 	/** Offers the open swing to the targets of the world and reacts to the blows that landed (CenizaPlayerCharacterCombat.cpp). */
 	void ResolveSwing();
@@ -204,6 +213,9 @@ private:
 
 	Ceniza::FPlayerMotion Motion;
 	Ceniza::FCameraRig Rig;
+	Ceniza::FCameraBodyHide BodyHide;
+	/** Height scale of the character (the twins differ): the camera's idea of the body grows with it. */
+	float BodyScale = 1.0f;
 	Ceniza::FFixedStepper Stepper;
 	Ceniza::FLookSettings LookSettings;
 	Ceniza::FCameraShake Shake;
@@ -227,6 +239,8 @@ private:
 	bool bDeathScreenSent = false;
 	bool bStickSwitchArmed = true;
 	Ceniza::FAnimSelector AnimSelector;
+	/** How much the walls and the rocks hold the body back, for the legs and the Blade. */
+	Ceniza::FBlockedMotion BodyBlock;
 	Ceniza::FFace Face;
 	/** Seeded generator of the face's blinks: the same blinks in every run. */
 	Ceniza::FRng FaceRng;
@@ -237,6 +251,10 @@ private:
 	FDelegateHandle SettingsHandle;
 
 	FVector2D MoveInput = FVector2D::ZeroVector;
+	/** The velocity on the ground last asked of the movement component: compared with what the body did. */
+	FVector2D AskedVelocity = FVector2D::ZeroVector;
+	/** From the grip to the tip of the Blade, in its own axes. */
+	FVector BladeAxis = FVector::ZeroVector;
 	int64 StepCounter = 0;
 	int32 ShownExpression = -1;
 	FName CharacterId;
@@ -246,4 +264,5 @@ private:
 	bool bDodgeQueued = false;
 	bool bAttackQueued = false;
 	bool bReady = false;
+	bool bBladeTurned = false;
 };

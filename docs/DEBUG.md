@@ -35,6 +35,7 @@ Ejemplo: `UnrealEditor.exe CenizaYLuz.uproject -game -Character=Ciro -windowed -
 | Comando | Efecto |
 |---|---|
 | `Ceniza.Overlay` | Igual que F3. |
+| `Ceniza.Camera <giro> <inclinación> [settle]` | Orienta la cámara, en grados. Con `settle` la coloca de inmediato a su distancia, como si llevara un rato quieta. |
 | `Ceniza.Key <Tecla>` | Pulsa y suelta una tecla como lo haría el jugador: en los menús llega como pulsación de interfaz y en juego como entrada del personaje. Nombres del motor, por ejemplo `Enter`, `Down`, `PageDown`, `Escape`, `SpaceBar`, `J`. |
 
 Los del motor más útiles para medir rendimiento son `stat fps`, `stat unit`, `stat gpu` y `stat rhi`. Para una captura con la interfaz: `Shot showui` (se guarda en `Saved/Screenshots/`).
