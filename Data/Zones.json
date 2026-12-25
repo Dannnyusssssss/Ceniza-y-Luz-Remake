@@ -156,8 +156,8 @@
       "relief": {"amplitude": 25, "wavelength": 2200, "seed": 20261385, "outerAmplitude": 130},
       "entries": [
         {"id": "FromLumbre", "X": -3550, "Y": 0, "YawDegrees": 0.0},
-        {"id": "Entrada", "X": -2950, "Y": 500, "YawDegrees": 0.0},
-        {"id": "Claro", "X": 1650, "Y": 400, "YawDegrees": 0.0}
+        {"id": "Entrada", "X": -2950, "Y": 500, "YawDegrees": -20.0},
+        {"id": "Claro", "X": 1650, "Y": 400, "YawDegrees": -20.0}
       ],
       "bumps": [
         {"id": "Bosque.Bump01", "X": -3000, "Y": -1400, "radius": 1000, "height": 90},
