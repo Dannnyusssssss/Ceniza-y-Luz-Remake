@@ -61,7 +61,8 @@ esculpida con los ojos hundidos y las pestañas con volumen (`alba_head`), cara 
 (`alba_cloth_paint`); pintan con `lib/paint.py` (trazos, degradados y manchas) y reparten la textura con `lib/atlas.py`.
 Para los enemigos: `enemies/enemy_kit.py`
 (paleta, pesos por pieza, esqueleto, poses, horneado de clips, exportación y comprobaciones) y `lib/creature.py`
-(cuerpos de revolución, tubos con punta, ojos, cejas, bocas y piedras). Herramientas de vista previa que no
+(cuerpos de revolución, tubos con punta, ojos, cejas, bocas y piedras); `enemies/stonework.py` (bloques tallados con
+canto biselado, grietas y musgo del Coloso, con normales propias por cara ancha: `STONE_NORMALS`). Herramientas de vista previa que no
 exportan nada: `enemies/brumilla_variants.py` (las variantes de diseño de la Brumilla) y `enemies/lineup.py`
 (foto de grupo de los enemigos con una silueta de 170 cm; se ejecuta a mano con `--repo` y `--out`).
 
@@ -123,7 +124,21 @@ En los enemigos y el proyectil, los colores salen de las tres columnas de su fil
 | 9 | Brasas (núcleo, nudillos, cola, fondo del cañón, proyectil) | Glow | Glow |
 | 10 | Colmillos | `#e8dfcf` | Body |
 | 11 | Cejas y nariz | Body × 0,45 | Body |
-| 12 | Rubor | Body + 35 % hacia `#c070a0` | Body |
+| 12 | Rubor; en el Coloso, musgo | Body + 35 % hacia `#c070a0`; en el Coloso, `#5a9a60` | Body |
+
+En el Coloso, 11 es también el color de las grietas y de las juntas entre piedras, y 6 el de los cantos gastados. El verde
+del musgo no sale de las columnas del CSV: es un color propio de su material (parámetro `C12`).
+
+### Material de los enemigos en el motor
+
+`Content/Python/build_enemy_materials.py` crea `M_Enemy` y una instancia `MI_<Nombre>_Body` por enemigo:
+
+- **Borde en reposo:** un filo claro y constante en la silueta para separarla del suelo. Se mezcla en el color base, no es
+  emisivo: se ve donde da la luz y en sombra el cuerpo sigue oscuro. `RimRest` (4) es la intensidad,
+  `RimRestExponent` (3) la estrechez y `RimRestColor` el color del cuerpo mezclado un 70 % con blanco. No parpadea;
+  se apaga según sube el aviso de ataque (`WindupGlow`) y no toca la ranura `Glow`.
+- **Aviso de ataque:** `BodyWarn` (0,8) es cuánto se enciende el cuerpo con el aviso.
+- **Musgo del Coloso:** `C12` = `#5a9a60` solo en `MI_Coloso_Body` (tabla `BODY_REGION_OVERRIDES`).
 
 ### Atlas de la cara
 
@@ -245,6 +260,10 @@ llega hasta `Active` (fotograma `round(Active × 30)`); las acciones del `.blend
 `Impact` y `ActiveEnd` con esos fotogramas, y el juego crea sus notificaciones a partir de los mismos datos del
 CSV. Si cambian esos tiempos, se vuelven a generar los clips.
 
+Cada `Windup` se tiene que entender solo por la silueta, sin color ni brillo: la Brumilla se aplasta, el Acechador se agazapa
+(pecho al suelo, codos abiertos, grupa y cola arriba; las patas se resuelven fotograma a fotograma para no patinar), el
+Tirador se arquea hacia atrás, sube el cañón y se hincha, y el Coloso levanta los dos brazos.
+
 ## Presupuestos y comprobaciones
 
 | Modelo | Triángulos | Materiales | Huesos | Texturas |
@@ -254,7 +273,10 @@ CSV. Si cambian esos tiempos, se vuelven a generar los clips.
 | Objetos (`SM_Blade`, `SM_Dummy`, `SM_TiradorProjectile`) | ≤ 5 000 | ≤ 2 | 0 | — |
 | Enemigos (`SK_Brumilla`, `SK_Acechador`, `SK_Coloso`, `SK_Tirador`) | ≤ 25 000 | ≤ 4 | ≤ 40 | ≤ 2048² |
 
-Los LOD se generan en Unreal, salvo los de la naturaleza y el pueblo. `./Scripts/art.ps1` reimporta cada FBX y comprueba: triángulos, materiales,
+Los LOD se generan en Unreal, salvo los de la naturaleza y el pueblo. Los enemigos tienen tres; los que perderían las
+pupilas o los rasgos de la cara conservan más triángulos (tabla `LOD_OVERRIDES` de `Content/Python/import_enemies.py`,
+como parte del LOD 0): Coloso 90 % y 75 % en LOD 1 y 2; Acechador y Tirador 25 % en LOD 2 (por defecto, 25 % y 12,5 %).
+`CENIZA_LODS_ONLY=1` rehace solo los LOD de las mallas ya importadas. `./Scripts/art.ps1` reimporta cada FBX y comprueba: triángulos, materiales,
 huesos (lista y orden idénticos en los dos gemelos y en cada clip), regiones válidas, todos los vértices con
 peso y como mucho 4 influencias, altura, que el modelo mire a +X y que las normales de la cara miren adelante.
 En los clips: duración frente a `Data/Balance.csv` (±1 fotograma), raíz quieta, pies que no atraviesan el suelo
