@@ -1,4 +1,4 @@
-"""Imports the nature models (Art/export: tree, grass clumps, far hills) to /Game/Props/Nature and builds their materials,
+"""Imports the nature models (Art/export: trees, grass clumps, far hills) to /Game/Props/Nature and builds their materials,
 the painted sky of the village and its post-process instance. Run after build_env_materials.py (textures, MPC_Ambient):
   ./Scripts/import.ps1 -Script import_nature.py
 Set CENIZA_NATURE_NANITE=1 to build the tree with Nanite (comparison only; the project uses its own LODs).
@@ -28,10 +28,27 @@ TEMP = "/Game/Developers/NatureImport"
 ENV = env.ENV
 F3 = env.F3
 NANITE = os.environ.get("CENIZA_NATURE_NANITE") == "1"
-# mesh -> screen size of each LOD (empty: single LOD). The tree changes early (about 14 and 20 m for the trees inside the
-# village): its full leaves are thinner than a pixel farther away and shimmer when the camera moves.
-MESHES = {"SM_TreeA": (1.0, 0.6, 0.42), "SM_GrassA": (1.0, 0.07), "SM_GrassB": (1.0, 0.07), "SM_HillsA": ()}
+TREES = ("SM_TreeA", "SM_TreeB", "SM_TreeC")
+# Distances in cm (game camera, scale 1, from the centre of the tree) where LOD 1, 2 and 3 take over in the maps, which draw
+# trees instanced; they grow and shrink with the scale of each tree. The change is a plain swap: no dithered transition.
+TREE_DISTANCES = (2000.0, 3800.0, 6000.0)
+# mesh -> screen size of each LOD (empty: single LOD). The trees take theirs from TREE_DISTANCES.
+MESHES = {"SM_GrassA": (1.0, 0.07), "SM_GrassB": (1.0, 0.07), "SM_HillsA": ()}
 SUN = (-30.0, 55.0)  # zones_common.MOODS["Lumbre"]
+FOREST_SUN = (-50.0, 62.0)  # zones_common.MOODS["Bosque"]
+
+
+def tree_screen_size(bounds, distance):
+    """Screen size for an instanced tree. Instances change by the projection alone (1.492) but measured to the edge of their
+    group, so the half diagonal of one tree's box is taken off the distance. Measured in game."""
+    reach = math.sqrt(bounds.box_extent.x ** 2 + bounds.box_extent.y ** 2 + bounds.box_extent.z ** 2)
+    return min(1.492 * bounds.sphere_radius / max(distance - reach, 100.0), 0.95)
+
+
+def screen_size(radius, distance):
+    """Screen size that makes a LOD take over at this distance with the game camera (100 degrees across, 16:9). The factor is
+    measured in game (forced LOD against free LOD): the engine changes about 12 % before the projection alone (1.492) says."""
+    return min(1.32 * radius / distance, 0.95)
 
 
 # ---------------------------------------------------------------------------
@@ -74,12 +91,31 @@ def import_fbx(name, folder):
     return mesh
 
 
+def trunk_axis(mesh):
+    """Centre and radius of the trunk at body height, measured on LOD 0 (the crowns start higher)."""
+    desc = mesh.get_static_mesh_description(0)
+    xs, ys = [], []
+    for i in range(desc.get_vertex_count()):
+        vertex = unreal.VertexID()
+        vertex.set_editor_property("id_value", i)
+        p = desc.get_vertex_position(vertex)
+        if 80.0 <= p.z <= 180.0 and math.hypot(p.x, p.y) < 120.0:
+            xs.append(p.x)
+            ys.append(p.y)
+    if not xs:
+        raise RuntimeError("No se encontro el tronco de " + mesh.get_name())
+    return (min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0, (max(xs) - min(xs) + max(ys) - min(ys)) / 4.0
+
+
 def trunk_collision(mesh):
     """One capsule around the trunk; the leaves and branches never block anything."""
+    x, y, trunk = trunk_axis(mesh)
+    radius = min(max(trunk + 5.0, 30.0), 70.0)
+    unreal.log("NATURE_TRUNK %s axis=(%.1f,%.1f) radius=%.1f capsule=%.1f" % (mesh.get_name(), x, y, trunk, radius))
     body = mesh.get_editor_property("body_setup")
     capsule = unreal.KSphylElem()
-    capsule.set_editor_property("center", unreal.Vector(0, 0, 150))
-    capsule.set_editor_property("radius", 40.0)
+    capsule.set_editor_property("center", unreal.Vector(x, y, 150))
+    capsule.set_editor_property("radius", radius)
     capsule.set_editor_property("length", 220.0)
     geom = unreal.KAggregateGeom()
     geom.set_editor_property("sphyl_elems", [capsule])
@@ -108,11 +144,11 @@ def merge_slots(mesh, lod_tool):
     mesh.set_editor_property("static_materials", kept)
 
 
-def import_meshes(materials, names=tuple(MESHES)):
+def import_meshes(materials, names):
     eal.make_directory(DEST)
     lod_tool = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
     for name in names:
-        screens = MESHES[name]
+        screens = (1.0,) * (len(TREE_DISTANCES) + 1) if name in TREES else MESHES[name]  # tree sizes: set below
         mesh = import_fbx(name, DEST)
         assign(mesh, materials)
         # Said explicitly: a reimport keeps the setting of the asset that was there.
@@ -126,9 +162,11 @@ def import_meshes(materials, names=tuple(MESHES)):
                 raise RuntimeError("No se pudo poner el LOD %d de %s" % (lod, name))
             eal.delete_asset(TEMP + "/%s_LOD%d" % (name, lod))  # temporary copy made by this script
         merge_slots(mesh, lod_tool)
+        if name in TREES:
+            screens = [1.0] + [tree_screen_size(mesh.get_bounds(), d) for d in TREE_DISTANCES]
         if screens and not lod_tool.set_lod_screen_sizes(mesh, list(screens)):
             raise RuntimeError("No se pudieron fijar las distancias de LOD de " + name)
-        if name == "SM_TreeA":
+        if name in TREES:
             trunk_collision(mesh)
         b = mesh.get_bounds()
         lods = lod_tool.get_lod_count(mesh)
@@ -377,17 +415,37 @@ c = max(c + (frac(52.9829189 * frac(s.x + s.y)) - 0.5) * 0.006, 0.0);
     return finish(m)
 
 
+def build_forest(leaves, bark):
+    """Blue-green leaves and cool bark for the trees of the Forest, lit from its sun, and an autumn variant. Returns the
+    materials by slot name."""
+    p, y = math.radians(FOREST_SUN[0]), math.radians(FOREST_SUN[1])
+    sun = (-math.cos(p) * math.cos(y), -math.cos(p) * math.sin(y), -math.sin(p), 0.0)
+
+    def leaf(name, dark, mid, light, through):
+        return make_instance(name, leaves, vectors={"Dark": hex_to_linear(dark), "Mid": hex_to_linear(mid),
+                                                    "Light": hex_to_linear(light), "SunDir": sun, "Through": through},
+                             folder=ENV)
+
+    green = leaf("MI_Forest_Leaves", "2b5a56", "3b7766", "579672", (0.45, 1.1, 0.7, 1.0))
+    leaf("MI_Forest_LeavesAutumn", "74463a", "a2643a", "c48c48", (1.2, 0.85, 0.3, 1.0))
+    trunk = make_instance("MI_Forest_Bark", bark, vectors={"Base": hex_to_linear("5e5553"), "Light": hex_to_linear("726964"),
+                                                           "Groove": hex_to_linear("463e43")}, folder=ENV)
+    return {"Leaves": green, "Bark": trunk}
+
+
 def run():
     eal.make_directory(ENV)
     mpc = env.build_mpc()
     leaves = build_leaves(mpc)
-    materials = {"Leaves": leaves, "Bark": build_bark(), "Grass": build_grass(mpc), "Hills": build_hills()}
+    bark = build_bark()
+    materials = {"Leaves": leaves, "Bark": bark, "Grass": build_grass(mpc), "Hills": build_hills()}
     make_instance("MI_Tree_LeavesGold", leaves, vectors={"Dark": hex_to_linear("8a6430"), "Mid": hex_to_linear("ab8036"),
                                                          "Light": hex_to_linear("c99c42")}, folder=ENV)
     build_sky()
     # The bands of the post-process end before the hills in the village: their flat colours stay as painted.
     make_instance("MI_PP_Anime_Lumbre", "/Game/Materials/M_PP_Anime", {"FarStart": 4500.0, "FarEnd": 6500.0, "WorldBands": 0.5})
-    import_meshes(materials)
+    import_meshes(materials, ("SM_TreeA",) + tuple(MESHES))
+    import_meshes(build_forest(leaves, bark), ("SM_TreeB", "SM_TreeC"))
     finish_compilation()
     unreal.log("NATURE done (nanite=%s)" % NANITE)
 

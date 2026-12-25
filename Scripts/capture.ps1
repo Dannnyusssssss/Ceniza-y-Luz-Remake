@@ -104,6 +104,12 @@ public static class Flicker {
 }
 '@
 
+# A paused game gives false pictures and timings (-NoFocusPause should prevent it).
+function Assert-NotPaused([string]$Log, [string]$What)
+{
+	if (Select-String -Path $Log -Pattern 'lost the focus' -Quiet) { Fail "$What no vale: el juego se pauso al perder el foco la ventana. Repite sin tocar otras ventanas; revisa $Log" }
+}
+
 if ($Motion)
 {
 	if (-not $Map -and $Route -eq 'Both') { $Route = '1' }
@@ -121,7 +127,7 @@ if ($Motion)
 	$pyArgs = "$py $($dir.Replace('\','/')) $Width $Height $WarmupSeconds $Frames $($mapDirs[$key])/$($maps[$key]).$($maps[$key]) $camTag $($Variant -join ' ')"
 	$execCmds = "$quals,sg.ResolutionQuality $resQuality,r.ScreenPercentage $resQuality$shadowCmd,py $pyArgs"
 	$args = @($ProjectFile, "$($mapDirs[$key])/$($maps[$key])", '-game', '-windowed', "-ResX=$Width", "-ResY=$Height", '-ForceRes',
-		'-benchmark', '-fps=60', '-nosplash', '-NoSound', '-unattended', '-nohmd', "-Character=$Character", "-abslog=$log", "-ExecCmds=$execCmds")
+		'-benchmark', '-fps=60', '-nosplash', '-NoSound', '-unattended', '-nohmd', '-NoFocusPause', "-Character=$Character", "-abslog=$log", "-ExecCmds=$execCmds")
 	if ($Variant | Where-Object { $_ -like 'profile=*' }) { $args = @($args | Where-Object { $_ -ne '-benchmark' -and $_ -ne '-fps=60' }) }
 	Write-Host "Capturando en movimiento $Name ($Width x $Height, $Quality)..."
 	$sw = [Diagnostics.Stopwatch]::StartNew()
@@ -129,6 +135,7 @@ if ($Motion)
 	if (-not $p.WaitForExit(420000)) { $p.Kill(); Fail "La captura $Name no termino en el tiempo previsto; revisa $log" }
 	$bad = @(Select-String -Path $log -Pattern 'Traceback|LogPython: Error|CAPTURE motion failed' | Select-Object -First 8 -ExpandProperty Line)
 	if ($bad.Count) { $bad | ForEach-Object { Write-Host "  $_" }; Fail "Errores de Python en $log" }
+	Assert-NotPaused $log "La captura $name"
 
 	if ($Variant | Where-Object { $_ -like 'profile=*' })
 	{
@@ -178,7 +185,7 @@ foreach ($r in $routes)
 	$pyArgs = "$((Join-Path $RepoRoot "Content\Python\$script").Replace('\','/')) $($shotArg.Replace('\','/')) $Width $Height $WarmupSeconds $prof $($mapDirs[$r])/$($maps[$r]).$($maps[$r])$(if ($Camera -ne 'Hero') { " Cam_$Camera" })$(if ($Expression) { " expr=$Expression" })$(if ($Pose) { " pose=$Pose" })"
 	$execCmds = "$quals,sg.ResolutionQuality $resQuality,r.ScreenPercentage $resQuality$shadowCmd,py $pyArgs"
 	$args = @($ProjectFile, "$($mapDirs[$r])/$($maps[$r])", '-game', '-windowed', "-ResX=$Width", "-ResY=$Height", '-ForceRes',
-		'-nosplash', '-NoSound', '-unattended', '-nohmd', "-Character=$Character", "-abslog=$log", "-ExecCmds=$execCmds")
+		'-nosplash', '-NoSound', '-unattended', '-nohmd', '-NoFocusPause', "-Character=$Character", "-abslog=$log", "-ExecCmds=$execCmds")
 
 	Write-Host "Capturando $name ($Width x $Height, ruta $r)..."
 	$sw = [Diagnostics.Stopwatch]::StartNew()
@@ -191,6 +198,7 @@ foreach ($r in $routes)
 	}
 
 	if (-not (Test-Path $shot)) { Fail "No se genero $shot. Revisa $log" }
+	Assert-NotPaused $log "La captura $name"
 	Write-Host "  Imagen: $shot ($([math]::Round((Get-Item $shot).Length / 1KB)) KB)"
 
 	if ($Profile)
@@ -201,7 +209,8 @@ foreach ($r in $routes)
 		if (-not $csv) { Fail "No se genero el CSV de rendimiento de $name. Revisa $log" }
 		$dest = Join-Path $outDir "$name.csv"
 		Copy-Item $csv.FullName $dest -Force
-		$rows = Import-Csv $dest | Where-Object { $d = 0.0; [double]::TryParse([string]$_.FrameTime, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$d) }
+		# The last lines of the file are the header again and a metadata row ([...]), which can hold a number in any column.
+		$rows = Import-Csv $dest | Where-Object { $d = 0.0; -not ([string]@($_.PSObject.Properties)[0].Value).StartsWith('[') -and [double]::TryParse([string]$_.FrameTime, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$d) }
 		$cols = 'FrameTime', 'GameThreadTime', 'RenderThreadTime', 'GPUTime'
 		# Skip the first 2 s of the profile (state changes right after starting the capture).
 		$rows = @($rows | Select-Object -Skip 60)

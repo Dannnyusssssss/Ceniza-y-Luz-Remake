@@ -7,7 +7,8 @@ The meshes keep their normals, vertex colours and UVs from the file; the _LODn f
 engine reduction, no Nanite, no collision: the walls and houses collide through the blocks of the zone).
 
 Vertex colour of every slot: G edge wear, B occlusion (0.45 to 1). R: tone of each piece; stripe for Cloth (1 red, 0
-cream); potion colour for Glass. Leaves of the shrub: R wind, G random. Leaves and petals of the rest: R tone (petals: 1 is
+cream); potion colour for Glass; Mushroom: 0 stem, 0.55 rim, 1 cap. A of Stone: 1 - moss.
+Leaves of the shrub: R wind, G random. Leaves and petals of the rest: R tone (petals: 1 is
 the centre of the flower), G wind. UV0 in metres, U along the grain.
 """
 import builtins
@@ -58,9 +59,12 @@ if (k == 1)
 {
 	float4 a = TAP(0.55, 0.55, 0.0);
 	float4 b = TAP(1.3, 1.3, 0.41);
-	c *= lerp(0.86, 1.1, smoothstep(0.4, 0.6, a.r));
-	c = lerp(c, c * float3(0.86, 0.9, 0.82), smoothstep(0.58, 0.68, a.g) * 0.7);  // lichen
+	c *= lerp(1.0, lerp(0.86, 1.1, smoothstep(0.4, 0.6, a.r)), Mottle);
+	c = lerp(c, c * float3(0.86, 0.9, 0.82), smoothstep(0.58, 0.68, a.g) * 0.7 * Mottle);  // lichen
 	c *= 1.0 - 0.07 * b.b;
+	// Painted moss where the model asks for it (vertex alpha below 1; 1 on the walls and houses of the village).
+	float3 moss = lerp(MossA, MossB, smoothstep(0.38, 0.62, TAP(2.1, 2.1, 0.13).g));
+	c = lerp(c, moss, saturate(1.0 - Moss));
 }
 else if (k == 2)
 {
@@ -107,11 +111,15 @@ return C * (Lift + rim * 0.5) + spot * Shine * float3(1.0, 0.92, 0.8);
 
 def build_surface():
     m = nature.lit("M_Village")
+    vertex = node(m, unreal.MaterialExpressionVertexColor, -1400, 120)
     inputs = [("UV", node(m, unreal.MaterialExpressionTextureCoordinate, -1400, 0), ""),
-              ("VC", node(m, unreal.MaterialExpressionVertexColor, -1400, 120), ""),
+              ("VC", vertex, ""), ("Moss", vertex, "A"),
+              ("MossA", vector(m, "MossA", hex_to_linear("617a34"), -1700, 120), ""),
+              ("MossB", vector(m, "MossB", hex_to_linear("87a046"), -1700, 280), ""),
               ("Noise", env.texture_param(m, "Noise", "T_EnvNoise", -1800, 0), ""),
               ("Kind", scalar(m, "Kind", 0.0, -1400, 300), ""),
               ("WearGain", scalar(m, "WearGain", 0.3, -1400, 380), ""),
+              ("Mottle", scalar(m, "Mottle", 1.0, -1700, 440), ""),
               ("AOFloor", scalar(m, "AOFloor", 0.5, -1400, 460), "")]
     for i, name in enumerate(("ColorA", "ColorB", "ColorC", "ColorD", "ColorE")):
         inputs.append((name, vector(m, name, hex_to_linear("808080"), -1400, 560 + 180 * i), ""))
