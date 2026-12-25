@@ -308,8 +308,21 @@ def write_region_colors(obj):
 # Archivo y exportación
 # ---------------------------------------------------------------------------
 
+def forget_local_folders():
+    """El explorador de archivos de la interfaz guarda en el .blend la carpeta de documentos del equipo: se deja en `//`
+    (la del propio .blend). Antes se escribe una ruta larga para que no queden restos de la vieja detrás."""
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                params = getattr(space, "params", None) if space.type == "FILE_BROWSER" else None
+                if params is not None:
+                    params.directory = b"//" + b"_" * 250
+                    params.directory = b"//"
+
+
 def save_blend(path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    forget_local_folders()
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
 

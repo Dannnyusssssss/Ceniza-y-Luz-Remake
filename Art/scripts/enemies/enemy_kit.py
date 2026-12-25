@@ -81,8 +81,11 @@ def _hex(rgb):
     return "#" + "".join(f"{max(0, min(255, round(v * 255))):02x}" for v in rgb)
 
 
-def enemy_palette(row):
-    """Color de cada región a partir de las tres columnas (mezclas en sRGB; documentado en docs/ART.md)."""
+def enemy_palette(row, module=None):
+    """Color de cada región a partir de las tres columnas (mezclas en sRGB; documentado en docs/ART.md).
+
+    Solo para las vistas previas. `module.REGION_COLORS` {región: color} cambia las que el enemigo usa para otra cosa.
+    """
     body = c.hex_to_srgb(row["BodyColor"])
     accent = c.hex_to_srgb(row["AccentColor"])
     glow = c.hex_to_srgb(row["GlowColor"])
@@ -101,6 +104,8 @@ def enemy_palette(row):
     pal[c.SKIN] = "#fff8e6"
     pal[c.IRIS] = "#1a1226"
     pal[c.BLADE] = "#e8dfcf"
+    for region, color in getattr(module, "REGION_COLORS", {}).items():
+        pal[region] = color
     return pal
 
 
@@ -130,8 +135,21 @@ def ramp(x, x0, x1):
     return t * t * (3 - 2 * t)
 
 
-def finish_mesh(b, name):
+def stone_normals(obj):
+    """Normales con peso por área: la cara ancha manda en sus vértices y el bisel absorbe el giro (piedra tallada)."""
+    me = obj.data
+    total = [Vector((0.0, 0.0, 0.0)) for _ in me.vertices]
+    for poly in me.polygons:
+        for i in poly.vertices:
+            total[i] += poly.normal * poly.area ** 2
+    me.normals_split_custom_set_from_vertices([n.normalized() for n in total])
+    me.update()
+
+
+def finish_mesh(b, name, stone=False):
     bmesh.ops.recalc_face_normals(b.bm, faces=b.bm.faces)
+    if stone:
+        bmesh.ops.triangulate(b.bm, faces=[f for f in b.bm.faces if len(f.verts) > 4])
     obj = b.to_object(name)
     c.ensure_attributes(obj)
     for mname in MATERIALS:
@@ -143,6 +161,8 @@ def finish_mesh(b, name):
     for k in range(len(MATERIALS)):
         c.unwrap_faces(obj, material_index=k)
     c.write_region_colors(obj)
+    if stone:
+        stone_normals(obj)
     return obj
 
 
@@ -515,8 +535,8 @@ def generate(spec, repo, out_root, report):
     row = rows[spec["row"]]
     b = c.Builder()
     mod.build(b)
-    mesh = finish_mesh(b, spec["mesh"])
-    result = {"mesh": mesh, "armature": None, "actions": {}, "clips": {}, "palette": enemy_palette(row)}
+    mesh = finish_mesh(b, spec["mesh"], getattr(mod, "STONE_NORMALS", False))
+    result = {"mesh": mesh, "armature": None, "actions": {}, "clips": {}, "palette": enemy_palette(row, mod)}
     if spec["kind"] != "enemy":
         return result
     arm = make_armature(mod.BONES)
@@ -580,7 +600,7 @@ def load_blend(spec, out_root, repo):
     arm = bpy.data.objects.get("Armature")
     rows = read_enemies(os.path.join(repo, "Data", "Enemies.csv"))
     row = rows[spec["row"]]
-    result = {"mesh": mesh, "armature": arm, "actions": {}, "clips": {}, "palette": enemy_palette(row)}
+    result = {"mesh": mesh, "armature": arm, "actions": {}, "clips": {}, "palette": enemy_palette(row, spec["module"])}
     if spec["kind"] == "enemy":
         clips = spec["module"].clips(timing(row, read_balance(os.path.join(repo, "Data", "Balance.csv"))))
         result["clips"] = clips

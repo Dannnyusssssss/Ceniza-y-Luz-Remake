@@ -2,8 +2,8 @@
 que sale del pecho (boca con aro claro y el fondo encendido), dos bracitos de humo que lo sujetan, un collar de
 placas de ceniza, dos ojos con ceño y jirones de bruma debajo en lugar de piernas.
 
-Comportamiento "shooter": se mantiene lejos, se hincha y apunta (el fondo del cañón brilla) y dispara una bola
-de brasa lenta (SM_TiradorProjectile) desde el hueso `muzzle`, que no deforma.
+Comportamiento "shooter": se mantiene lejos, se arquea hacia atrás, sube el cañón y se hincha (el fondo del cañón
+brilla) y dispara una bola de brasa lenta (SM_TiradorProjectile) desde el hueso `muzzle`, que no deforma.
 """
 
 import math
@@ -121,15 +121,30 @@ def clips(t):
         ph = 2 * math.pi * k / 4
         move.append((k / 4, _p({"loc": (0, 0, 0.025 * math.sin(ph)), "rot": (9, 0, 0)}, snout=-6,
                                trail=(26 + 6 * math.sin(ph - 1), 18 + 8 * math.sin(ph - 2)))))
-    aim = _p({"rot": (-10, 0, 0), "loc": (0, 0.03, 0.02)}, {"scale": (1.12, 1.04, 1.12)}, head=4, snout=10,
-             trail=(-6, -4), arms=-8)
+    # Aviso: primero se encoge hacia delante y luego se arquea atrás, con el cañón arriba y el pecho hinchado.
+    def swell(k, roll=0.0):
+        """`k` = cuánto se ha hinchado (0-1); la cabeza baja la barbilla para seguir mirando al frente."""
+        def same(v):
+            return (1 + (v - 1) * k,) * 3
+
+        # Los huesos con hijos escalan por igual en los tres ejes: así el clip sale del FBX idéntico (sin sesgo).
+        pose = _p({"rot": (-25 * k, roll, 0), "loc": (0, 0.12 * k, -0.120 * k), "scale": same(1.36)},
+                  {"rot": (-3 * k, 0, 0), "scale": same(1.02)}, head=20 * k, snout=5 * k, trail=(-46 * k, -48 * k))
+        # La cabeza no se hincha; el cañón se acorta y abre la boca; los codos salen a los lados.
+        pose["head"]["scale"] = same(0.74)
+        pose["trail_01"]["scale"] = same(0.76)
+        pose["snout"]["scale"] = (1 - 0.10 * k, 1 - 0.28 * k, 1 - 0.10 * k)
+        for s, sx in (("l", 1), ("r", -1)):
+            pose[f"arm_{s}"] = {"rot": (-8 * k, 0, 16 * sx * k), "scale": (1, 1 - 0.06 * k, 1)}
+        return pose
+
     windup = [
         (0.0, _p()),
-        (0.6, aim),
-        (0.82, _p({"rot": (-11, 1.5, 0), "loc": (0, 0.03, 0.02)}, {"scale": (1.15, 1.05, 1.15)}, head=4, snout=11,
-                  trail=(-8, -6), arms=-9)),
-        (1.0, _p({"rot": (-11, -1.5, 0), "loc": (0, 0.03, 0.02)}, {"scale": (1.16, 1.05, 1.16)}, head=4, snout=11,
-                 trail=(-8, -6), arms=-9)),
+        (0.16, _p({"rot": (7, 0, 0), "loc": (0, -0.01, -0.03), "scale": (0.96, 0.98, 0.96)}, {"scale": (0.96, 1.0, 0.96)}, head=-3,
+                  snout=6, trail=(8, 8), arms=4)),
+        (0.55, swell(0.94)),
+        (0.82, swell(1.0, roll=1.5)),
+        (1.0, swell(1.04, roll=-1.5)),
     ]
     n, active = t["attack"], t["active"]
     attack = [
