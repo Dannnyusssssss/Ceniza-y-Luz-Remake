@@ -58,7 +58,7 @@ def grass(lv):
 
     def place(x, y, scale, tall):
         name = "SM_GrassA" if rng.random() < (0.8 if tall else 0.4) else "SM_GrassB"
-        clumps[name].append(transform(x, y, lv.ground(x, y) - 1.0, rng.uniform(0, 360), scale))
+        clumps[name].append(transform(x, y, lv.ground(x, y) - 3.0, rng.uniform(0, 360), scale))
 
     def patch(cx, cy, radius, count, low, high, tall=False):
         for _ in range(count):
@@ -153,9 +153,10 @@ def corner_flowers(lv):
 def hills(lv):
     """Three copies of the arc around the zone (slightly different sizes: the overlapping ends never share a surface), and a
     ground skirt that runs under them so that no point of play sees the end of the world."""
-    lv.shape("Cube", (0, 0, -52), (26000, 26000, 100), "Grass", kind="GroundFar", collide=False, shadow=False)
+    far = lv.terrain.far_top  # under the lowest dip of the ground mesh, which dives into it at its rim
+    lv.shape("Cube", (0, 0, far - 50), (26000, 26000, 100), "Grass", kind="GroundFar", collide=False, shadow=False)
     for i, scale in enumerate((0.75, 0.766, 0.734)):  # nearer than modelled: they close the empty plain
-        a = lv.mesh(NATURE + "SM_HillsA", (0, 0, 0), (scale, scale, scale * 1.15), rotation=rot(yaw=20.0 + 120.0 * i), kind="Hills",
+        a = lv.mesh(NATURE + "SM_HillsA", (0, 0, far + 2.0), (scale, scale, scale * 1.15), rotation=rot(yaw=20.0 + 120.0 * i), kind="Hills",
                     collide=False, shadow=False)
         a.static_mesh_component.set_editor_property("affect_distance_field_lighting", False)
 

@@ -28,6 +28,8 @@ DIALOGUE_COLS = ["Name", "Npc", "State", "Line", "Speaker", "TextKeyAlba", "Text
 STATES = ("Before", "After", "Finished")
 FLAGS = ("BladeTaken", "GameCompleted")
 PLAYER = "Player"
+# Zones.json "relief" of each zone (zones_terrain.py): key -> (lowest, highest), cm; the seed is a whole number.
+RELIEF_RANGES = {"amplitude": (0, 25), "wavelength": (1200, 6000), "outerAmplitude": (0, 150), "seed": (0, 2 ** 31 - 1)}
 
 
 def is_num(v):
@@ -153,6 +155,16 @@ class _Checker:
 
     # JSON
 
+    def relief(self, file, zone, relief):
+        where = f"{zone}.relief"
+        if not isinstance(relief, dict) or set(relief) != set(RELIEF_RANGES):
+            self.rep.add(file, None, where, f"debe tener {', '.join(RELIEF_RANGES)}")
+            return
+        for key, (low, high) in RELIEF_RANGES.items():
+            v = relief[key]
+            if not is_num(v) or not low <= v <= high or (key == "seed" and not isinstance(v, int)):
+                self.rep.add(file, None, where, f"{key}: {v!r} fuera de [{low}, {high}]")
+
     def load_json(self, name):
         path = os.path.join(self.data_dir, name)
         if not os.path.isfile(path):
@@ -205,6 +217,7 @@ class _Checker:
         for z in zones:
             zid = z["id"]
             self.text(f, None, f"{zid}.nameKey", z.get("nameKey"))
+            self.relief(f, zid, z.get("relief"))
             world["zones"].append((zid, z.get("nameKey"), entries[zid], entry if zid == start else ""))
             for c in self.objects(f, f"{zid}.chests", z.get("chests"), ("X", "Y")):
                 placed.append(c["id"])

@@ -1,12 +1,18 @@
-"""Helpers of build_zones.py (no side effects on import): spawning, terrain height, the dome and mist assets, light and sky.
+"""Helpers of build_zones.py (no side effects on import): spawning, terrain height, the ground mesh and mist assets, light and
+sky.
 
 Actor naming used by the game: the main actor of each element of Data/Zones.json and Data/Puzzles.json has the id as label and
 as first tag, and its kind as second tag (ids can repeat between kinds, e.g. Bosque.Alcoba is a chest and a gate, so search by
 both). Extra pieces of an element have the tags Part + id and are attached to the main actor; decoration has the tag Scenery.
 """
 import math
+import os
+import sys
 
 import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import zones_terrain  # noqa: E402
 
 ELL = unreal.EditorLevelLibrary
 eal = unreal.EditorAssetLibrary
@@ -15,8 +21,9 @@ MAT = "/Game/Materials"
 ENV = MAT + "/Env/"
 PROPS = "/Game/Props/Lumbre/"
 SHAPES = "/Engine/BasicShapes/"
-DOME = "/Game/Maps/Meshes/SM_ZoneDome"
+GROUND_MESH = "/Game/Maps/Meshes/SM_Ground_"  # + zone id
 MIST = MAT + "/Env/M_ZoneMist"
+MOON = "/Game/Maps/Meshes/SM_SymbolMoon"
 # Materials with their own version in the village (build_env_materials.LUMBRE).
 LUMBRE_SKIN = ("Path", "Stone", "StoneMoss", "Wood", "WoodDark", "Plaster", "Roof")
 SKY_MAT = MAT + "/Env/M_SkyPainted"
@@ -44,15 +51,17 @@ class Level:
         self.zone = zone
         self.count = {}
         self.parts = 0
+        self._terrain = None
+
+    @property
+    def terrain(self):
+        if self._terrain is None:
+            self._terrain = zones_terrain.Terrain(self.zone)
+        return self._terrain
 
     def ground(self, x, y):
-        """Height of the terrain: flat at 0 plus the smooth domes of the zone (same profile as the dome mesh)."""
-        z = 0.0
-        for b in self.zone["bumps"]:
-            d = math.hypot(x - b["X"], y - b["Y"])
-            if d < b["radius"]:
-                z = max(z, b["height"] * math.cos(math.pi * 0.5 * d / b["radius"]) ** 2)
-        return z
+        """Height of the ground mesh (zones_terrain.py): the hills of the data and the soft waves."""
+        return self.terrain.height(x, y)
 
     def register(self, actor, ident, kind, parent=None):
         if parent is not None:
@@ -103,7 +112,7 @@ class Level:
         return self.mesh(SHAPES + name, loc, (size[0] / 100.0, size[1] / 100.0, size[2] / 100.0), material, **kw)
 
     def instances(self, path, transforms, kind, material=None, slot=None, collide=False, shadow=True, cull=(0.0, 0.0),
-                  wpo_off=0):
+                  wpo_off=0, skin=None, visible=True):
         """One actor with a hierarchical instanced component: many copies of a mesh in few draw calls."""
         if not transforms:
             return None
@@ -120,11 +129,16 @@ class Level:
         c.set_static_mesh(load(path))
         if material:
             c.set_material(c.get_material_index(slot), load(material))
+        for name, path_of in sorted((skin or {}).items()):  # more than one slot: slot name -> material
+            c.set_material(c.get_material_index(name), load(path_of))
         if not collide:
             c.set_collision_profile_name("NoCollision")
             c.set_editor_property("can_ever_affect_navigation", False)
         else:
             c.set_collision_profile_name("BlockAll")
+        if not visible:
+            c.set_visibility(False)
+            shadow = False
         c.set_editor_property("cast_shadow", shadow)
         c.set_editor_property("affect_distance_field_lighting", False)
         c.set_editor_property("instance_start_cull_distance", int(cull[0]))
@@ -136,6 +150,21 @@ class Level:
         self.register(a, "", kind)
         unreal.log("ZONES %s instances %s %s: %d" % (self.zone["id"], kind, path.rsplit("/", 1)[1], c.get_instance_count()))
         return a
+
+    def hull(self, x, y, z, yaw, radii, height, scale=1.0):
+        """Unseen body that follows an irregular outline. radii: reach of the model from (x, y) every 22.5 degrees of its
+        own frame; one crossed box for each pair of opposite directions. Gathered into one instanced actor per zone."""
+        if not hasattr(self, "hulls"):
+            self.hulls = []
+        width = 0.42 * min(radii) * scale
+        for k in range(8):
+            near, far = radii[k] * scale, radii[k + 8] * scale
+            angle = math.radians(yaw + 22.5 * k)
+            shift = (near - far) / 2.0
+            self.hulls.append(unreal.Transform(
+                location=unreal.Vector(x + shift * math.cos(angle), y + shift * math.sin(angle), z + height / 2.0),
+                rotation=rot(yaw=yaw + 22.5 * k),
+                scale=unreal.Vector((near + far) / 100.0, width / 100.0, height / 100.0)))
 
     def point(self, loc, yaw, ident, kind):
         a = ELL.spawn_actor_from_class(unreal.TargetPoint, unreal.Vector(*loc), rot(yaw=yaw))
@@ -167,28 +196,28 @@ class Level:
         c.set_editor_property("constrain_aspect_ratio", False)
 
 
-def build_dome():
-    """Unit dome (radius 100, height 100, cos^2 profile) used for the gentle hills; walkable (complex collision)."""
-    if eal.does_asset_exist(DOME):
-        return
-    folder, name = DOME.rsplit("/", 1)
-    mesh = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.StaticMesh, None)
+def build_ground_mesh(lv, material):
+    """The ground of the zone as one mesh, from the grid of zones_terrain.py. The collision is the mesh itself (complex as
+    simple), so what is walked and traced on is what is seen. Rebuilt in place on every run."""
+    terrain, path = lv.terrain, GROUND_MESH + lv.zone["id"]
+    if eal.does_asset_exist(path):
+        mesh = load(path)
+    else:
+        folder, name = path.rsplit("/", 1)
+        mesh = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.StaticMesh, None)
     if mesh is None:
-        raise RuntimeError("No se pudo crear " + DOME)
+        raise RuntimeError("No se pudo crear " + path)
     desc = mesh.create_static_mesh_description()
     group = desc.create_polygon_group()
-    # A mesh without a material slot ignores the material set on the actor (it shows the default grid).
-    desc.set_polygon_group_material_slot_name(group, mesh.add_material(load(ENV + "MI_Env_Grass")))
-    rings, sides = 14, 48
+    # A mesh without a material slot ignores the material set on the actor.
+    slots = mesh.get_editor_property("static_materials")
+    slot = slots[0].get_editor_property("material_slot_name") if slots else mesh.add_material(load(material))
+    desc.set_polygon_group_material_slot_name(group, slot)
 
-    def vertex(r, a):
+    def vertex(x, y, z):
         v = desc.create_vertex()
-        desc.set_vertex_position(v, unreal.Vector(100.0 * r * math.cos(a), 100.0 * r * math.sin(a),
-                                                  100.0 * math.cos(math.pi * 0.5 * r) ** 2 - 0.5))
+        desc.set_vertex_position(v, unreal.Vector(x, y, z))
         return v
-
-    centre = vertex(0.0, 0.0)
-    grid = [[vertex(i / rings, 2.0 * math.pi * j / sides) for j in range(sides)] for i in range(1, rings + 1)]
 
     def triangle(*vertices):
         corners = []
@@ -199,19 +228,25 @@ def build_dome():
             corners.append(vi)
         desc.create_triangle(group, corners)
 
-    for j in range(sides):
-        k = (j + 1) % sides
-        triangle(centre, grid[0][k], grid[0][j])
-        for i in range(rings - 1):
-            triangle(grid[i][j], grid[i][k], grid[i + 1][k])
-            triangle(grid[i][j], grid[i + 1][k], grid[i + 1][j])
-    # Closed underneath (inside the ground): an open sheet gets a broken distance field and Lumen paints it black.
-    bottom = desc.create_vertex()
-    desc.set_vertex_position(bottom, unreal.Vector(0.0, 0.0, -0.5))
-    for j in range(sides):
-        triangle(bottom, grid[-1][j], grid[-1][(j + 1) % sides])
+    xs, ys = terrain.xs, terrain.ys
+    nx, ny = len(xs), len(ys)
+    grid = [[vertex(x, y, terrain.vertex(i, j)) for j, y in enumerate(ys)] for i, x in enumerate(xs)]
+    for i in range(nx - 1):
+        for j in range(ny - 1):
+            triangle(grid[i][j], grid[i][j + 1], grid[i + 1][j + 1])
+            triangle(grid[i][j], grid[i + 1][j + 1], grid[i + 1][j])
+    # Closed underneath: an open sheet gets a broken distance field and Lumen paints it black.
+    rim = ([(i, 0) for i in range(nx - 1)] + [(nx - 1, j) for j in range(ny - 1)]
+           + [(i, ny - 1) for i in range(nx - 1, 0, -1)] + [(0, j) for j in range(ny - 1, 0, -1)])
+    top = [vertex(xs[i], ys[j], terrain.vertex(i, j)) for i, j in rim]
+    low = [vertex(xs[i], ys[j], -150.0) for i, j in rim]
+    centre = vertex(0.0, 0.0, -150.0)
+    for n in range(len(rim)):
+        m = (n + 1) % len(rim)
+        triangle(top[n], top[m], low[m])
+        triangle(top[n], low[m], low[n])
+        triangle(centre, low[n], low[m])
     mesh.build_from_static_mesh_descriptions([desc], fast_build=False)
-    # The description carries no normals: have the engine compute them (the editor subsystem is missing in a commandlet).
     library = unreal.EditorStaticMeshLibrary
     settings = library.get_lod_build_settings(mesh, 0)
     settings.set_editor_property("recompute_normals", True)
@@ -219,7 +254,59 @@ def build_dome():
     library.set_lod_build_settings(mesh, 0, settings)
     body = mesh.get_editor_property("body_setup")
     body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
-    eal.save_asset(DOME, only_if_is_dirty=False)
+    eal.save_asset(path, only_if_is_dirty=False)
+    unreal.log("ZONES %s ground mesh: %d vertices" % (lv.zone["id"], nx * ny))
+    return path
+
+
+def build_crescent():
+    """Flat crescent of the moon symbol, facing +Y and 4 cm thick: a disc of radius 24 minus one of radius 20 centred at
+    (11, 6). A real shape, so that nothing has to cover part of a disc on top of a painted stone."""
+    if eal.does_asset_exist(MOON):
+        return
+    folder, name = MOON.rsplit("/", 1)
+    mesh = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.StaticMesh, None)
+    desc = mesh.create_static_mesh_description()
+    group = desc.create_polygon_group()
+    desc.set_polygon_group_material_slot_name(group, mesh.add_material(load(MAT + "/MI_Lumbre_GlowOn")))
+    big, small, (cx, cz) = 24.0, 20.0, (11.0, 6.0)
+    # The two points where the circles cross, as angles around each centre.
+    apart, toward = math.hypot(cx, cz), math.atan2(cz, cx)
+    outer = math.acos((apart * apart + big * big - small * small) / (2.0 * apart * big))
+    inner = math.acos((apart * apart + small * small - big * big) / (2.0 * apart * small))
+    steps = 48
+
+    def arc(x, z, radius, first, last):
+        angles = [first + (last - first) * i / steps for i in range(steps + 1)]
+        return [(x + radius * math.cos(a), z + radius * math.sin(a)) for a in angles]
+
+    # Both arcs run from one tip to the other, counterclockwise seen with X to the right and Z up.
+    out = arc(0.0, 0.0, big, toward + outer, toward + 2.0 * math.pi - outer)
+    hole = arc(cx, cz, small, toward + math.pi - inner, toward + math.pi + inner)
+
+    def triangle(*points):
+        corners = []
+        for x, y, z in points:
+            v = desc.create_vertex()
+            desc.set_vertex_position(v, unreal.Vector(x, y, z))
+            vi = desc.create_vertex_instance(v)
+            desc.set_vertex_instance_uv(vi, unreal.Vector2D(x / 48.0, z / 48.0), 0)
+            corners.append(vi)
+        desc.create_triangle(group, corners)
+
+    def quad(a, b, c, d):
+        """Both sides: the outline is only a few centimetres deep."""
+        for one, two in (((a, b, c), (a, c, d)), ((c, b, a), (d, c, a))):
+            triangle(*one)
+            triangle(*two)
+
+    for i in range(steps):
+        a, b, c, d = out[i], out[i + 1], hole[i + 1], hole[i]
+        quad(*((p[0], 2.0, p[1]) for p in (a, b, c, d)))
+        for p, q in ((a, b), (d, c)):
+            quad((p[0], 2.0, p[1]), (q[0], 2.0, q[1]), (q[0], -2.0, q[1]), (p[0], -2.0, p[1]))
+    mesh.build_from_static_mesh_descriptions([desc], fast_build=False)
+    eal.save_asset(MOON, only_if_is_dirty=False)
 
 
 def build_mist():

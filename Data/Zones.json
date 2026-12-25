@@ -8,6 +8,7 @@
       "nameKey": "Zone.Lumbre.Name",
       "halfX": 2600,
       "halfY": 2800,
+      "relief": {"amplitude": 25, "wavelength": 2200, "seed": 20261424, "outerAmplitude": 130},
       "entries": [
         {"id": "Start", "X": -1600, "Y": 0, "YawDegrees": 0.0},
         {"id": "FromBosque", "X": 2150, "Y": 0, "YawDegrees": 180.0},
@@ -152,6 +153,7 @@
       "nameKey": "Zone.Bosque.Name",
       "halfX": 4000,
       "halfY": 3600,
+      "relief": {"amplitude": 25, "wavelength": 2200, "seed": 20261385, "outerAmplitude": 130},
       "entries": [
         {"id": "FromLumbre", "X": -3550, "Y": 0, "YawDegrees": 0.0},
         {"id": "Entrada", "X": -2950, "Y": 500, "YawDegrees": 0.0},

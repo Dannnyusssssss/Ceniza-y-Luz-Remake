@@ -7,7 +7,7 @@ import random
 import unreal
 
 import zones_village as village
-from zones_common import ELL, MAT, load, rot
+from zones_common import ELL, load, rot
 
 
 def segment_distance(x, y, p):
@@ -51,15 +51,6 @@ class Spots:
         return not (clearings and any(math.hypot(x - c["X"], y - c["Y"]) < c["radius"] for c in z["scatter"]["clear"]))
 
 
-def cheap(actor, far=0.0):
-    """Decoration stays out of the distance field used by Lumen; small pieces also stop being drawn far away."""
-    c = actor.static_mesh_component
-    c.set_editor_property("affect_distance_field_lighting", False)
-    if far:
-        c.set_editor_property("ld_max_draw_distance", far)
-    return c
-
-
 def in_corner(lv, x, y):
     """Corner of Oren in the village, dressed by zones_corner.py with the new models instead of primitives."""
     return lv.zone["id"] == "Lumbre" and x > 300 and y > 400
@@ -71,40 +62,39 @@ def by_well(zone, x, y):
 
 def tree(lv, rng, x, y, leaves, near):
     skip = in_corner(lv, x, y)  # the random numbers are drawn anyway: the rest of the map does not change
-    z = lv.ground(x, y)
     height = rng.uniform(300, 430)
     trunk = rng.uniform(42, 66)
-    modelled = village.active(lv)  # seen as SM_TreeA; near trees keep their trunk as unseen collision
-    if not skip and modelled:
-        if near:
-            lv.shape("Cylinder", (x, y, z + height / 2), (trunk, trunk, height), None, kind="Tree", visible=False)
-    elif not skip:
-        lv.shape("Cylinder", (x, y, z + height / 2), (trunk, trunk, height), "Bark", kind="Tree", collide=near)
-    crown = rng.uniform(250, 370)
+    rng.uniform(250, 370)  # numbers of the former crown, so that the scatter keeps the same places
     mat = rng.choice(leaves)
-    blobs = [(0.0, 0.0, 40.0, crown)]
-    for i in range(3 if near else 1):
-        a = math.radians(120 * i + rng.uniform(0, 90))
-        blobs.append((math.cos(a) * crown * 0.33, math.sin(a) * crown * 0.33, rng.uniform(-10, 130), crown * rng.uniform(0.52, 0.72)))
-    if modelled and not skip:
-        look = random.Random("%d %d" % (int(x), int(y)))  # its own numbers: the scatter keeps the same sequence
+    for _ in range((3 if near else 1) * 3):
+        rng.random()
+    if skip:
+        return
+    autumn = mat == "LeavesAutumn"
+    look = random.Random("%d %d" % (int(x), int(y)))  # its own numbers: the scatter keeps the same sequence
+    if village.active(lv):
         if near:
-            # The visible trunk is about as thick as its collision; the crown is kept narrow and high for the camera.
+            # Seen as SM_TreeA; the trunk keeps its unseen collision. The crown is narrow and high for the camera.
+            z = lv.ground(x, y) - 4.0
+            lv.shape("Cylinder", (x, y, z + height / 2), (trunk, trunk, height), None, kind="Tree", visible=False)
             scale = min(0.85, max(0.68, trunk / 2.0 / village.TRUNK_RADIUS))
             yaw, stretch = look.uniform(0, 360), 1.18
             if by_well(lv.zone, x, y):  # first view of the village: the crown goes high, the stall and the house show
                 yaw, scale, stretch = 260.0, 0.62, 1.9
-            village.add_tree(lv, x, y, yaw, scale, mat == "LeavesAutumn", stretch)
-        else:
-            # The outer ring has no collision: more variety of size and place, so that it does not read as a row.
-            village.add_tree(lv, x + look.uniform(-110, 110), y + look.uniform(-110, 110), look.uniform(0, 360),
-                             look.uniform(0.7, 1.2), mat == "LeavesAutumn", look.uniform(0.85, 1.2))
-    for dx, dy, dz, d in [] if skip or modelled else blobs:
-        a = lv.shape("Sphere", (x + dx, y + dy, z + height + dz), (d, d, d * 0.8), mat, kind="Canopy", collide=False)
-        c = cheap(a)
-        c.set_editor_property("world_position_offset_disable_distance", 2500)
-        # The sway of the leaves is a few centimetres: keep their virtual shadow cached.
-        c.set_editor_property("shadow_cache_invalidation_behavior", unreal.ShadowCacheInvalidationBehavior.RIGID)
+            village.add_tree(lv, x, y, yaw, scale, autumn, stretch)
+            return
+    elif near:
+        # Three species; the trunk capsule of the mesh is the collision. Its thickness follows the former trunk.
+        species = look.choice(("SM_TreeA", "SM_TreeA", "SM_TreeB", "SM_TreeB", "SM_TreeC"))
+        low, high, radius, stretch = {"SM_TreeA": (0.72, 0.88, 38.8, 1.2), "SM_TreeB": (0.75, 0.95, 32.0, 1.0),
+                                      "SM_TreeC": (0.6, 0.7, 50.0, 1.25)}[species]
+        scale = min(high, max(low, trunk / 2.0 / radius))
+        village.add_tree(lv, x, y, look.uniform(0, 360), scale, autumn, stretch, species, True)
+        return
+    # The outer ring has no collision: more variety of size and place, so that it does not read as a row.
+    species = "SM_TreeA" if village.active(lv) else look.choice(("SM_TreeA", "SM_TreeB", "SM_TreeC"))
+    village.add_tree(lv, x + look.uniform(-110, 110), y + look.uniform(-110, 110), look.uniform(0, 360),
+                     look.uniform(0.7, 1.2), autumn, look.uniform(0.85, 1.2), species)
 
 
 def scatter(lv, puzzles):
@@ -146,45 +136,39 @@ def scatter(lv, puzzles):
 
     def rock(x, y):
         d = rng.uniform(60, 170)
-        size = (d, d * rng.uniform(0.6, 0.9), d * rng.uniform(0.45, 0.7))
-        mat = "StoneMoss" if rng.random() < 0.5 else "Stone"
-        turned = rot(yaw=rng.uniform(0, 360))
-        if not in_corner(lv, x, y):
-            lv.shape("Sphere", (x, y, lv.ground(x, y) + d * 0.18), size, mat, rotation=turned, kind="Rock", collide=d > 90)
+        for _ in range(3):  # numbers of the former shape and material
+            rng.random()
+        yaw = rng.uniform(0, 360)
+        if in_corner(lv, x, y):
+            return
+        # The model and its size follow the former width; only the big ones collide.
+        if d <= 90:
+            name, scale = "SM_RockA", min(1.15, max(0.9, d / 65.0))
+        elif d <= 130:
+            name, scale = "SM_RockB", min(1.15, max(0.85, d / 110.0))
+        else:
+            name, scale = "SM_RockC", min(1.0, max(0.85, d / 165.0))
+        village.add(lv, name, x, y, lv.ground(x, y), yaw, scale)
 
     place(s["rocks"], 100, True, rock, gap=200)
 
     def flower(x, y):
-        if village.active(lv):
-            look = random.Random("%d %d" % (int(x), int(y)))
-            for _ in range(5 * 3):  # the numbers of the old flowers, so that the rest of the scatter does not move
-                rng.random()
-            rng.choice(range(4))
-            if not in_corner(lv, x, y):
-                village.flower_cluster(lv, look, x, y, look.randint(2, 3))
+        look = random.Random("%d %d" % (int(x), int(y)))
+        for _ in range(5 * 3):  # the numbers of the former flowers, so that the rest of the scatter does not move
+            rng.random()
+        rng.choice(range(4))
+        if in_corner(lv, x, y):
             return
-        colour = rng.choice(["LeavesAutumn", "Roof", "Plaster", "Plaster"])
-        for _ in range(5):
-            px, py = x + rng.uniform(-55, 55), y + rng.uniform(-55, 55)
-            gz = lv.ground(px, py)
-            h = rng.uniform(10, 20)
-            if in_corner(lv, x, y):
-                continue
-            cheap(lv.shape("Cylinder", (px, py, gz + h / 2), (3, 3, h), "Leaves", kind="Flower", collide=False, shadow=False), 4000)
-            cheap(lv.shape("Sphere", (px, py, gz + h), (24, 24, 10), colour, kind="Flower", collide=False, shadow=False), 4000)
+        names = ("SM_FlowersA", "SM_FlowersB") if village.active(lv) else ("SM_FlowersC",)
+        village.flower_cluster(lv, look, x, y, look.randint(2, 3), names)
 
     place(s["flowers"], 40, False, flower)
 
     def mushroom(x, y):
-        glow = rng.random() < 0.3
-        for i in range(3):
-            px, py = x + rng.uniform(-40, 40), y + rng.uniform(-40, 40)
-            gz = lv.ground(px, py)
-            h = rng.uniform(18, 46) if i else rng.uniform(45, 70)
-            cheap(lv.shape("Cylinder", (px, py, gz + h / 2), (h * 0.24, h * 0.24, h), "Plaster", kind="Mushroom", collide=False,
-                           shadow=False), 4000)
-            cheap(lv.shape("Sphere", (px, py, gz + h), (h * 0.85, h * 0.85, h * 0.45),
-                           MAT + "/MI_Crystal_R1" if glow else "Roof", kind="Mushroom", collide=False, shadow=False), 5000)
+        for _ in range(1 + 3 * 3):  # numbers of the former mushrooms
+            rng.random()
+        look = random.Random("%d %d" % (int(x), int(y)))
+        village.add(lv, "SM_MushroomsA", x, y, lv.ground(x, y), look.uniform(0, 360), look.uniform(0.85, 1.25))
 
     place(s["mushrooms"], 60, False, mushroom)
     if s["fireflies"]:

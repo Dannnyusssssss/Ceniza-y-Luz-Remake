@@ -2,7 +2,7 @@
 paths, blocks, structures, trees and rocks (fixed seed), chests, beacons, people, signs, gates, puzzle pieces, entry points,
 exits, enemy points, light, post-process and the NavMesh of both agents. Placement only. It rebuilds the maps in place, so do
 not edit them by hand. Run: ./Scripts/import.ps1 -Script build_zones.py   (needs the materials, props, characters and
-import_nature.py).
+import_scenery.py).
 
 Actors the game looks up: label and first tag = id, second tag = kind (see zones_common.py). Kinds: Entry, Chest, Beacon, Npc,
 Sign, Gate, Exit, EnemyGroup, Switch, Mural, Reset, PushBlock, Plate, Solid, Structure, Block. Also "PlayerStart" (default
@@ -24,14 +24,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import env_textures  # noqa: E402
 import zones_pieces as pieces  # noqa: E402
 import zones_village as village  # noqa: E402
+from zones_camera import camera_bodies  # noqa: E402
 from zones_corner import corner  # noqa: E402
 from zones_scatter import scatter, segment_distance  # noqa: E402
-from zones_common import DOME, ELL, ENV, MAT, Level, build_dome, build_mist, eal, rot, spawn_light_and_post  # noqa: E402
+from zones_common import (ELL, ENV, Level, build_crescent, build_ground_mesh, build_mist, eal, rot,  # noqa: E402
+                          spawn_light_and_post)
 
 MAPS = "/Game/Maps"
 ZONES = ("Lumbre", "Bosque")
 DEFAULT_ENTRY = {"Lumbre": "Start", "Bosque": "FromLumbre"}
-MARGIN = 1200.0  # ground beyond the playable area, where the outer ring of trees stands
 
 # tag: (location, target)
 CAMERAS = {
@@ -76,10 +77,12 @@ def terrain(lv):
     z = lv.zone
     grass = "Grass" if z["id"] == "Lumbre" else "GrassForest"
     hx, hy = z["halfX"], z["halfY"]
-    lv.shape("Cube", (0, 0, -50), ((hx + MARGIN) * 2, (hy + MARGIN) * 2, 100), grass, kind="Ground")
+    material = ENV + "MI_Env_" + grass
+    ground = lv.mesh(build_ground_mesh(lv, material), (0, 0, 0), material=material, kind="Ground")
+    ground.static_mesh_component.set_collision_profile_name("BlockAll")
+    # The hills are part of the ground mesh; each keeps a point with its id.
     for b in z["bumps"]:
-        lv.mesh(DOME, (b["X"], b["Y"], 0), (b["radius"] / 100.0, b["radius"] / 100.0, b["height"] / 100.0),
-                ENV + "MI_Env_" + grass, ident=b["id"], kind="Bump", shadow=False)
+        lv.point((b["X"], b["Y"], lv.ground(b["X"], b["Y"])), 0.0, b["id"], "Bump")
     # Paths, paving and the puzzle grid are painted by the ground material (mask made from the data); each path keeps a
     # point with its id.
     for p in z["paths"]:
@@ -92,8 +95,11 @@ def terrain(lv):
 
 
 def blocks(lv, puzzles):
+    """The blocks are the collision. What is seen: the walls of the village, the ruins, or the model of the structure that
+    stands there. A block with none of them stays visible."""
     z = lv.zone
     by_footprint = {(s["X"], s["Y"]): s["kind"] for s in z["structures"]}
+    sanctuaries = [s for s in z["structures"] if s["kind"] == "sanctuary"]
     for b in z["blocks"]:
         x, y, hx, hy, h = b["X"], b["Y"], b["halfX"], b["halfY"], b["height"]
         mural = next((p for p in puzzles.values() if p.get("mural") and p["zone"] == z["id"]
@@ -101,26 +107,53 @@ def blocks(lv, puzzles):
         if mural:
             pieces.mural(lv, mural, b)
             continue
-        kind = by_footprint.get((x, y))
-        modelled = village.active(lv) and b["kind"] == "wall"  # seen as the models of zones_village.wall
-        hidden = modelled or kind in ("house", "stall", "well")  # the structure is what is seen; the block is its collision
-        if b["id"] == "Lumbre.B13":
-            mat = "Stone"  # altar of the Blade
-        elif b["kind"] == "ruin":
-            mat = "StoneMoss"
-        else:
-            mat = "Stone"
-        root = lv.shape("Cube", (x, y, h / 2), (hx * 2, hy * 2, h), mat, ident=b["id"], kind="Block", visible=not hidden)
-        if b["kind"] in ("wall", "ruin") and not modelled:  # capstones, slightly uneven
-            along_y = hy >= hx
-            half = hy if along_y else hx
-            n = max(1, int(half * 2 // 160))
-            for i in range(n):
-                t = -half + (i + 0.5) * half * 2 / n
-                loc = (x, y + t, h + 9) if along_y else (x + t, y, h + 9)
-                step = half * 2 / n - 8
-                size = (hx * 2 + 24, step, 18 + 14 * (i % 3 == 1)) if along_y else (step, hy * 2 + 24, 18 + 14 * (i % 3 == 1))
-                lv.shape("Cube", loc, size, "Stone", parent=root, ident=b["id"], collide=False)
+        hidden = ((village.active(lv) and b["kind"] == "wall") or b["kind"] == "ruin"
+                  or by_footprint.get((x, y)) in ("house", "stall", "well")
+                  or any(village.inside(s, b) for s in sanctuaries))
+        # The body follows what is seen where the model is not the box of the data: the round well, the wider altar and
+        # the stones of the village wall, with a pillar at each end.
+        shape, size = "Cube", (hx * 2, hy * 2, h)
+        wall = village.active(lv) and b["kind"] == "wall"
+        if by_footprint.get((x, y)) == "well":
+            shape, size = "Cylinder", (194, 194, h)
+        elif hx >= 60 and any(village.inside(s, b) for s in sanctuaries):
+            size = (220, 220, 145)
+        elif wall:
+            size = (86, hy * 2, h)
+        root = lv.shape(shape, (x, y, h / 2), size, "Stone", ident=b["id"], kind="Block", visible=not hidden)
+        if wall:
+            for end in (y - hy + village.WALL_END, y + hy - village.WALL_END):
+                lv.shape("Cube", (x, end, 130), (104, 104, 260), None, parent=root, ident=b["id"], visible=False)
+        if by_footprint.get((x, y)) == "well":  # the low stone beside the rim
+            lv.shape("Cube", (x + 80, y - 80, 22), (30, 30, 44), None, parent=root, ident=b["id"], visible=False)
+        if hx < 60 and any(village.inside(s, b) for s in sanctuaries):  # the foot of the column
+            lv.shape("Cube", (x, y, 125), (90, 90, 250), None, parent=root, ident=b["id"], visible=False)
+        if b["kind"] == "ruin":
+            ruin(lv, b, root)
+
+
+def ruin(lv, b, root):
+    """Modules of about 250 cm along the longer side of the block, all turned the same way, and a broken end at each tip."""
+    x, y, hx, hy = b["X"], b["Y"], b["halfX"], b["halfY"]
+    along_y = hy >= hx
+    half, thick = (hy, hx) if along_y else (hx, hy)
+    yaw = 90.0 if along_y else 0.0
+
+    def place(name, t, turned, scale):
+        px, py = (x, y + t) if along_y else (x + t, y)
+        village.add(lv, name, px, py, lv.ground(px, py), turned, scale)
+
+    n = max(1, int(round(half * 2 / 250.0)))
+    step = half * 2.0 / n
+    pattern = "ABBABAAB"
+    for i in range(n):
+        place("SM_RuinWall" + pattern[(i + int(b["id"][-2:])) % len(pattern)], -half + (i + 0.5) * step, yaw,
+              (step / 250.0, 1.15 if thick >= 60 else 1.0, 1.0))
+    place("SM_RuinEnd", -half + 55.0, yaw, 1.0)
+    place("SM_RuinEnd", half - 55.0, yaw + 180.0, 1.0)
+    for t in (-half + 55.0, half - 55.0):  # the broken ends are wider than a thin wall
+        px, py = (x, y + t) if along_y else (x + t, y)
+        lv.shape("Cube", (px, py, 100), (126, 126, 200), None, parent=root, ident=b["id"], visible=False)
 
 
 def markers(lv):
@@ -144,12 +177,13 @@ def markers(lv):
         lv.mesh("/Game/Props/Blade/SM_Blade", (a["X"], a["Y"], 190), rotation=rot(pitch=-90), ident="Altar", kind="Altar",
                 collide=False, movable=True)
         lv.light((a["X"] - 60, a["Y"], 190), (170, 220, 255), 6.0, 600.0)
-    for c in z["crystals"]:
+    for i, c in enumerate(z["crystals"]):
         gz = lv.ground(c["X"], c["Y"])
-        root = lv.shape("Cone", (c["X"], c["Y"], gz + 80), (60, 60, 160), MAT + "/MI_Crystal_R1", kind="Crystal")
-        for dx, dy, h, tilt in ((45, 10, 90, 20), (-35, 30, 70, -25), (0, -45, 60, 15)):
-            lv.shape("Cone", (c["X"] + dx, c["Y"] + dy, gz + h / 2), (34, 34, h), MAT + "/MI_Crystal_R1",
-                     rotation=rot(pitch=tilt), parent=root, ident="Crystal", collide=False)
+        name = "SM_CrystalA" if i % 2 == 0 else "SM_CrystalB"
+        # Unseen body around the base and the spikes of the model.
+        lv.shape("Cylinder", (c["X"], c["Y"], gz + 80), (80, 80, 160), None, kind="Crystal", visible=False)
+        lv.hull(c["X"], c["Y"], gz, 77.0 * i, village.CRYSTAL_OUTLINE[name], 160.0)
+        village.add(lv, name, c["X"], c["Y"], gz, 77.0 * i)
 
 
 def sign_yaw(zone, s):
@@ -189,7 +223,8 @@ def build_zone(zone, puzzles, npcs):
     if village.active(lv):
         village.dress(lv)
         corner(lv)
-        village.flush(lv)
+    village.flush(lv)
+    camera_bodies(lv, ELL.get_all_level_actors())
     side = lambda half: (half + 100.0) * 2.0 / 200.0  # noqa: E731
     vol = ELL.spawn_actor_from_class(unreal.NavMeshBoundsVolume, unreal.Vector(0, 0, 300))
     vol.set_actor_scale3d(unreal.Vector(side(zone["halfX"]), side(zone["halfY"]), 4.0))
@@ -289,8 +324,8 @@ def run():
         return
     zones, puzzles, npcs = load_data()
     eal.make_directory(MAPS)
-    build_dome()
     build_mist()
+    build_crescent()
     env_textures.refresh_masks()
     # CENIZA_ZONES=Lumbre rebuilds only that map (the other one stays byte for byte).
     wanted = [z for z in ZONES if z in os.environ.get("CENIZA_ZONES", ",".join(ZONES)).split(",")]

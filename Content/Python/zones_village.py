@@ -1,8 +1,9 @@
-"""The village of Lumbre dressed with the models of import_village.py and the tree of import_nature.py (used by
-build_zones.py). Only visuals: every collision stays where the zone data puts it, so these meshes have none.
+"""Models of the zone maps (import_village.py, import_scenery.py, import_nature.py), used by build_zones.py: the village of
+Lumbre and the pieces both zones share. Only visuals: every collision stays where the zone data puts it (the rocks and the
+tree trunks collide with their own shape).
 
-Repeated pieces are gathered while the map is built and spawned at the end (flush) as one instanced actor per mesh and
-material. Fixed seeds, apart from the ones of the scatter, so that nothing else in the map moves.
+Repeated pieces are gathered while the map is built and spawned at the end (flush) as one instanced actor per mesh. Fixed
+seeds, apart from the ones of the scatter, so that nothing else in the map moves.
 """
 import math
 import os
@@ -13,24 +14,47 @@ import zlib
 
 import unreal
 
-from zones_common import ENV, rot, turn
+from zones_common import ENV, SHAPES, rot, turn
 
 VILLAGE = "/Game/Props/Village/"
-TREE = "/Game/Props/Nature/SM_TreeA"
+FOREST = "/Game/Props/Forest/"
+NATURE = "/Game/Props/Nature/"
 GOLD = ENV + "MI_Tree_LeavesGold"
-# Axis of the trunk of SM_TreeA at body height and its radius there, at scale 1 (cm, measured on the mesh).
-TRUNK_AXIS, TRUNK_RADIUS = (15.0, -16.0), 33.0
+# Axis of the trunk of each tree at body height, at scale 1 (cm, the capsule of the mesh).
+TRUNK_AXIS = {"SM_TreeA": (15.0, -16.0), "SM_TreeB": (7.0, -5.5), "SM_TreeC": (-13.3, -19.3)}
+TRUNK_RADIUS = 33.0  # visible trunk of SM_TreeA at body height
+# Outline of the unseen bodies, measured on the models (see Level.hull).
+TREE_OUTLINE = {"SM_TreeA": (33, 31, 34, 38, 37, 41, 43, 41, 38, 39, 36, 30, 34, 34, 31, 34),
+                "SM_TreeB": (26, 25, 25, 29, 30, 28, 29, 31, 31, 28, 25, 26, 27, 25, 25, 27),
+                "SM_TreeC": (66, 61, 77, 77, 60, 64, 56, 48, 49, 50, 44, 50, 54, 54, 53, 66)}
+CRYSTAL_OUTLINE = {"SM_CrystalA": (53, 55, 42, 49, 50, 44, 48, 51, 52, 57, 53, 52, 53, 41, 57, 60),
+                   "SM_CrystalB": (70, 65, 57, 51, 47, 30, 56, 64, 50, 52, 53, 47, 56, 55, 49, 70)}
+FOLIAGE_FROM = {"SM_TreeA": 275.0, "SM_TreeB": 425.0}  # lowest leaves or boughs of each model
+CLEARANCE = 320.0
+CAMERA_REACH = 600.0
 WALL_END = 66.0  # half size of SM_WallEnd
 WALL_LENGTH = 340.0
 
-# mesh -> (casts shadow, cull start, cull end, distance at which the sway stops)
-PIECES = {
-    "SM_WallA": (True, 0, 0, 0), "SM_WallB": (True, 0, 0, 0), "SM_WallEnd": (True, 0, 0, 0),
-    "SM_Lantern": (True, 0, 0, 0), "SM_CurbA": (False, 0, 0, 0), "SM_CurbB": (False, 0, 0, 0),
-    "SM_CurbC": (False, 0, 0, 0), "SM_ShrubA": (True, 0, 0, 3000),
+# mesh -> (folder, casts shadow, cull start, cull end, distance at which the sway stops, collides)
+PIECES = {name: (VILLAGE, True, 0, 0, 0, False) for name in (
+    "SM_WallA", "SM_WallB", "SM_WallEnd", "SM_Lantern", "SM_SanctuaryColumn", "SM_SanctuaryBeam", "SM_CrystalA",
+    "SM_CrystalB")}
+PIECES.update({name: (FOREST, True, 0, 0, 0, False) for name in (
+    "SM_RuinWallA", "SM_RuinWallB", "SM_RuinEnd", "SM_RuinPillar", "SM_StandingStone", "SM_PuzzleSolid")})
+PIECES.update({name: (VILLAGE, False, 0, 0, 0, False) for name in ("SM_CurbA", "SM_CurbB", "SM_CurbC")})
+PIECES.update({
+    "SM_ShrubA": (VILLAGE, True, 0, 0, 3000, False),
     # Small bright flowers shimmer far away: they sink into the grass (material fade) before they are culled.
-    "SM_FlowersA": (False, 2500, 3400, 3600), "SM_FlowersB": (False, 2500, 3400, 3600),
-}
+    "SM_FlowersA": (VILLAGE, False, 2500, 3400, 3600, False), "SM_FlowersB": (VILLAGE, False, 2500, 3400, 3600, False),
+    "SM_FlowersC": (FOREST, False, 2500, 3400, 3600, False),
+    "SM_MushroomsA": (FOREST, False, 4500, 5500, 0, False),
+    # Only the big rocks stop anyone, as before.
+    "SM_RockA": (FOREST, False, 0, 0, 0, False), "SM_RockB": (FOREST, True, 0, 0, 0, True),
+    "SM_RockC": (FOREST, True, 0, 0, 0, True),
+})
+
+# Models of the houses; any house not listed uses SM_HouseA.
+HOUSES = {"Lumbre.S01": "SM_HouseB", "Lumbre.S02": "SM_HouseD", "Lumbre.S03": "SM_HouseD", "Lumbre.S05": "SM_HouseC"}
 
 
 def active(lv):
@@ -46,17 +70,54 @@ def add(lv, name, x, y, z, yaw, scale=1.0):
         unreal.Transform(location=unreal.Vector(x, y, z), rotation=rot(yaw=yaw), scale=unreal.Vector(*s)))
 
 
-def add_tree(lv, x, y, yaw, scale, gold, stretch=1.0):
-    """A tree whose visible trunk stands on (x, y). stretch raises the crown without widening it."""
-    dx, dy = turn(TRUNK_AXIS[0] * scale, TRUNK_AXIS[1] * scale, yaw)
+def root_height(lv, x, y, radius):
+    """Lowest ground under the roots, so that none of them hangs over a slope."""
+    around = [turn(radius, 0.0, 45.0 * i) for i in range(8)]
+    centre = lv.ground(x, y)
+    return max(centre - 12.0, min([centre] + [lv.ground(x + dx, y + dy) for dx, dy in around]))
+
+
+def add_tree(lv, x, y, yaw, scale, gold, stretch=1.0, species="SM_TreeA", collide=False):
+    """A tree whose visible trunk stands on (x, y). stretch raises the crown without widening it. gold = the warm leaves
+    of the zone (autumn in the Forest). Near the ground where one walks the crown is kept above the camera."""
+    species, scale, stretch = clear_of_camera(lv, x, y, species, scale, stretch)
+    axis = TRUNK_AXIS[species]
+    dx, dy = turn(axis[0] * scale, axis[1] * scale, yaw)
     if not hasattr(lv, "trees"):
-        lv.trees = {False: [], True: []}
-    lv.trees[gold].append(unreal.Transform(location=unreal.Vector(x - dx, y - dy, lv.ground(x, y) - 3.0),
-                                           rotation=rot(yaw=yaw), scale=unreal.Vector(scale, scale, scale * stretch)))
+        lv.trees = {}
+    # Also the trees of the outer ring whose trunk stands inside the walls of the zone: the player can reach them.
+    if collide or (abs(x) < lv.zone["halfX"] + 60 and abs(y) < lv.zone["halfY"] + 60):
+        trunk_body(lv, x, y, yaw, scale, species, stretch)
+    lv.trees.setdefault((species, gold, collide), []).append(
+        unreal.Transform(location=unreal.Vector(x - dx, y - dy, root_height(lv, x, y, 110.0 * scale) - 3.0),
+                         rotation=rot(yaw=yaw), scale=unreal.Vector(scale, scale, scale * stretch)))
 
 
-def flower_cluster(lv, rng, x, y, count):
-    name = rng.choice(("SM_FlowersA", "SM_FlowersB"))
+def clear_of_camera(lv, x, y, species, scale, stretch):
+    """Within CAMERA_REACH of where one walks: no SM_TreeC (low branches) and the foliage of the others above CLEARANCE."""
+    dx, dy = max(0.0, abs(x) - lv.zone["halfX"]), max(0.0, abs(y) - lv.zone["halfY"])
+    if math.hypot(dx, dy) >= CAMERA_REACH:
+        return species, scale, stretch
+    if species == "SM_TreeC":
+        species = "SM_TreeB" if int(abs(x) + abs(y)) % 2 == 0 else "SM_TreeA"
+        scale = max(scale, 0.75)
+    stretch = max(stretch, CLEARANCE / (FOLIAGE_FROM[species] * scale))
+    return species, scale, stretch
+
+
+def trunk_body(lv, x, y, yaw, scale, species, stretch=1.0):
+    """The capsule of the mesh is thinner than some trunks: the unseen body reaches the visible bark."""
+    if species in TREE_OUTLINE:
+        lv.hull(x, y, lv.ground(x, y) - 6.0, yaw, TREE_OUTLINE[species], 220.0, scale)
+    if species == "SM_TreeC":  # its low branch is at head height
+        dx, dy = turn(98.0 * scale, 0.0, yaw + 162.0)
+        lv.hulls.append(unreal.Transform(
+            location=unreal.Vector(x + dx, y + dy, root_height(lv, x, y, 110.0 * scale) - 3.0 + 191.0 * scale * stretch),
+            rotation=rot(yaw=yaw + 162.0), scale=unreal.Vector(0.76 * scale, 0.22 * scale, 0.38 * scale * stretch)))
+
+
+def flower_cluster(lv, rng, x, y, count, names=("SM_FlowersA", "SM_FlowersB")):
+    name = rng.choice(names)
     for i in range(count):
         a, r = rng.uniform(0, 2.0 * math.pi), 0.0 if i == 0 else rng.uniform(32, 62)
         px, py = x + r * math.cos(a), y + r * math.sin(a)
@@ -67,8 +128,9 @@ def flower_cluster(lv, rng, x, y, count):
 # Single pieces
 # ---------------------------------------------------------------------------
 
-def single(lv, name, x, y, parent, ident):
-    return lv.mesh(VILLAGE + name, (x, y, lv.ground(x, y)), parent=parent, ident=ident, collide=False)
+def single(lv, name, x, y, parent, ident, yaw=0.0, shadow=True):
+    return lv.mesh(VILLAGE + name, (x, y, lv.ground(x, y)), rotation=rot(yaw=yaw), parent=parent, ident=ident,
+                   collide=False, shadow=shadow)
 
 
 def structure_root(lv, s):
@@ -77,8 +139,42 @@ def structure_root(lv, s):
                     visible=False)
 
 
+def house_yaw(s):
+    """Yaw that turns the door (local -Y) to the street, with the ridge (local X) along the longer side."""
+    if s["sizeX"] < s["sizeY"]:
+        return 90.0 if s["X"] < 0 else 270.0
+    return 180.0 if s["Y"] < 0 else 0.0
+
+
 def house(lv, s):
-    single(lv, "SM_HouseA", s["X"], s["Y"], structure_root(lv, s), s["id"])
+    single(lv, HOUSES.get(s["id"], "SM_HouseA"), s["X"], s["Y"], structure_root(lv, s), s["id"], yaw=house_yaw(s))
+
+
+def well(lv, s):
+    root = structure_root(lv, s)
+    single(lv, "SM_Well", s["X"], s["Y"], root, s["id"])
+    single(lv, "SM_WellWater", s["X"], s["Y"], root, s["id"], shadow=False)
+
+
+def inside(s, b):
+    return abs(b["X"] - s["X"]) <= s["sizeX"] / 2.0 and abs(b["Y"] - s["Y"]) <= s["sizeY"] / 2.0
+
+
+def sanctuary(lv, s):
+    """Columns on the slim blocks of the footprint, the altar on the other one and a beam over each pair of columns."""
+    structure_root(lv, s)
+    columns = []
+    for b in lv.zone["blocks"]:
+        if not inside(s, b):
+            continue
+        if b["halfX"] < 60:
+            add(lv, "SM_SanctuaryColumn", b["X"], b["Y"], lv.ground(b["X"], b["Y"]), 90.0 * (len(columns) % 4))
+            columns.append(b)
+        else:
+            lv.mesh(VILLAGE + "SM_Altar", (b["X"], b["Y"], lv.ground(b["X"], b["Y"])), kind="AltarStone",
+                    collide=False)
+    for x in sorted({b["X"] for b in columns}):
+        add(lv, "SM_SanctuaryBeam", x, s["Y"], lv.ground(x, s["Y"]), 0.0)
 
 
 def stall(lv, s):
@@ -267,8 +363,8 @@ def shrubs(lv):
         if s["kind"] != "house":
             continue
         x, y, hx, hy = s["X"], s["Y"], s["sizeX"] / 2.0, s["sizeY"] / 2.0
-        # The door looks at the middle of the village (same rule as zones_pieces.house): keep its front clear.
-        door = (-1 if x > 0 else 1, 0) if abs(x) >= abs(y) else (0, -1 if y > 0 else 1)
+        # Keep the front of the door clear.
+        door = tuple(int(round(v)) for v in turn(0.0, -1.0, house_yaw(s)))
         for nx, ny in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             half = hy if nx else hx
             spots = [-half * 0.85, half * 0.85] if (nx, ny) == door else [rng.uniform(-half, -half * 0.3),
@@ -301,11 +397,22 @@ def outer_shrubs(lv):
 
 
 def flush(lv):
+    """Spawns the gathered pieces and trees."""
     for name, transforms in sorted(getattr(lv, "pieces", {}).items()):
-        shadow, start, end, sway = PIECES[name]
-        lv.instances(VILLAGE + name, transforms, "Village", shadow=shadow, cull=(start, end), wpo_off=sway)
-    for gold, transforms in sorted(getattr(lv, "trees", {}).items()):
-        lv.instances(TREE, transforms, "TreeFar", material=GOLD if gold else None, slot="Leaves", wpo_off=4000)
+        folder, shadow, start, end, sway, collide = PIECES[name]
+        # The rocks come with the stone of the Forest.
+        skin = {"Stone": ENV + "MI_Village_Stone"} if active(lv) and name.startswith("SM_Rock") else None
+        lv.instances(folder + name, transforms, name[3:], collide=collide, shadow=shadow, cull=(start, end), wpo_off=sway,
+                     skin=skin)
+    lv.instances(SHAPES + "Cube", getattr(lv, "hulls", []), "Hull", collide=True, visible=False)
+    for (species, gold, collide), transforms in sorted(getattr(lv, "trees", {}).items()):
+        if active(lv):
+            skin = {"Leaves": GOLD} if gold else None
+        else:
+            leaves = ENV + ("MI_Forest_LeavesAutumn" if gold else "MI_Forest_Leaves")
+            skin = {"Leaves": leaves, "Bark": ENV + "MI_Forest_Bark"}
+        lv.instances(NATURE + species, transforms, "Tree" if collide else "TreeFar", skin=skin, collide=collide,
+                     wpo_off=4000)
 
 
 def dress(lv):
