@@ -52,7 +52,10 @@ public:
 
 	bool IsActive() const { return bActive; }
 
-	/** One logic step (the director calls it every 1/60 s). Out says if the attack touches the player or a projectile is fired. */
+	/**
+	 * One logic step (the director calls it every 1/60 s). Out says if the attack touches the player or a projectile is fired. A
+	 * melee attack does not touch a player covered by a wall or a closed gate, the same rule as the player's blade.
+	 */
 	void StepLogic(const Ceniza::FEnemyContext& Context, Ceniza::FRng& Rng, int64 StepIndex, TArray<Ceniza::FLogicEvent>& Events,
 		Ceniza::FEnemyOutput& Out);
 
@@ -92,6 +95,8 @@ public:
 	bool IsFollowingPath() const { return PathNext < PathPoints.Num(); }
 
 private:
+	/** The static world stands between this enemy and the player (UCenizaCombatSubsystem::IsBlowCovered). */
+	bool IsPlayerCovered(const Ceniza::FEnemyContext& Context) const;
 	void LoadMaterials();
 	void SetMaterialScalar(FName Name, float Value);
 	void ApplyMaterialValues(float Dissolve, float WindupGlow, float HitFlash);

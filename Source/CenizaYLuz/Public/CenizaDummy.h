@@ -6,6 +6,7 @@
 #include "CenizaCombo.h"
 #include "CenizaHit.h"
 #include "CenizaLogicEvent.h"
+#include "CenizaPlayerStrike.h"
 
 #include "CenizaDummy.generated.h"
 
@@ -32,11 +33,12 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	/**
-	 * Offers it a swing: if the dummy is in the strike zone and has not been hit by this swing yet, it takes the damage.
+	 * Offers it a swing: if the dummy is in the strike zone, not covered (IsBlocked) and not hit by this swing yet, it takes the
+	 * damage.
 	 * Appends the logic events (HitLanded, EntityDefeated) to Events. True if it was hit.
 	 */
 	bool TryReceiveSwing(const FVector2D& AttackerPos, double FacingYaw, const Ceniza::FComboStepParams& Swing, int32 SwingId, int64 Step,
-		TArray<Ceniza::FLogicEvent>& Events);
+		TArray<Ceniza::FLogicEvent>& Events, Ceniza::FIsStrikeBlocked IsBlocked);
 
 	const Ceniza::FDummy& GetLogic() const { return Logic; }
 

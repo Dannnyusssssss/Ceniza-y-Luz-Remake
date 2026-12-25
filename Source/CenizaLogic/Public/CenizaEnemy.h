@@ -104,6 +104,9 @@ namespace Ceniza
 
 		const FVector2D& GetPosition() const { return Position; }
 
+		/** The blow of this swing already landed here: it takes no other. */
+		bool HasTakenSwing(int32 SwingId) const { return SwingId == LastSwingId; }
+
 		double GetYaw() const { return Yaw; }
 
 		/** Facing before the last step (to interpolate the render). */

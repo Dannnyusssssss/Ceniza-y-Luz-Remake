@@ -14,13 +14,37 @@ namespace Ceniza
 		return Strike;
 	}
 
+	bool IsStrikeLineClear(const FVector2D& AttackerPos, const FVector2D& TargetPos, double TargetRadius, FIsStrikeBlocked IsBlocked)
+	{
+		if (!IsBlocked(TargetPos))
+		{
+			return true;
+		}
+		const FVector2D Offset = TargetPos - AttackerPos;
+		const double Distance = Offset.Size();
+		if (!(Distance > UE_DOUBLE_KINDA_SMALL_NUMBER))
+		{
+			return false;
+		}
+		const FVector2D Side = FVector2D(-Offset.Y, Offset.X) * (FMath::Max(TargetRadius, 0.0) * StrikeSideShare / Distance);
+		return !IsBlocked(TargetPos + Side) || !IsBlocked(TargetPos - Side);
+	}
+
 	namespace
 	{
-		/** Hits one enemy if it can be hit and is in the strike zone. True if it was hurt. */
-		bool StrikeOne(const FStrikeSpec& Strike, FEnemy& Enemy, FRng& Rng, int64 StepIndex, TArray<FLogicEvent>& Events)
+		bool NothingBlocks(const FVector2D&)
 		{
-			if (!Enemy.IsHittable() || !IsInStrikeZone(Strike.AttackerPos, Strike.FacingYaw, Enemy.GetPosition(), Enemy.GetParams().Radius,
-										   Strike.Range, Strike.HalfArc))
+			return false;
+		}
+
+		/** Hits one enemy if it can be hit, is in the strike zone and is not covered. True if it was hurt. */
+		bool StrikeOne(
+			const FStrikeSpec& Strike, FEnemy& Enemy, FRng& Rng, int64 StepIndex, TArray<FLogicEvent>& Events, FIsStrikeBlocked IsBlocked)
+		{
+			if (!Enemy.IsHittable() || Enemy.HasTakenSwing(Strike.SwingId) ||
+				!IsInStrikeZone(
+					Strike.AttackerPos, Strike.FacingYaw, Enemy.GetPosition(), Enemy.GetParams().Radius, Strike.Range, Strike.HalfArc) ||
+				!IsStrikeLineClear(Strike.AttackerPos, Enemy.GetPosition(), Enemy.GetParams().Radius, IsBlocked))
 			{
 				return false;
 			}
@@ -33,17 +57,23 @@ namespace Ceniza
 		int32 Hurt = 0;
 		for (FEnemy& Enemy : Enemies)
 		{
-			Hurt += StrikeOne(Strike, Enemy, Rng, StepIndex, Events) ? 1 : 0;
+			Hurt += StrikeOne(Strike, Enemy, Rng, StepIndex, Events, NothingBlocks) ? 1 : 0;
 		}
 		return Hurt;
 	}
 
 	int32 ApplyStrike(const FStrikeSpec& Strike, TConstArrayView<FEnemy*> Enemies, FRng& Rng, int64 StepIndex, TArray<FLogicEvent>& Events)
 	{
+		return ApplyStrike(Strike, Enemies, Rng, StepIndex, Events, NothingBlocks);
+	}
+
+	int32 ApplyStrike(const FStrikeSpec& Strike, TConstArrayView<FEnemy*> Enemies, FRng& Rng, int64 StepIndex, TArray<FLogicEvent>& Events,
+		FIsStrikeBlocked IsBlocked)
+	{
 		int32 Hurt = 0;
 		for (FEnemy* Enemy : Enemies)
 		{
-			Hurt += (Enemy && StrikeOne(Strike, *Enemy, Rng, StepIndex, Events)) ? 1 : 0;
+			Hurt += (Enemy && StrikeOne(Strike, *Enemy, Rng, StepIndex, Events, IsBlocked)) ? 1 : 0;
 		}
 		return Hurt;
 	}

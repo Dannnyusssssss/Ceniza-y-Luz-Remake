@@ -1,6 +1,7 @@
 #include "CenizaEnemyActor.h"
 
 #include "Animation/AnimSequence.h"
+#include "CenizaCombatSubsystem.h"
 #include "CenizaEnemyAnimInstance.h"
 #include "CenizaEnemyAssets.h"
 #include "CenizaFeedbackSubsystem.h"
@@ -297,6 +298,11 @@ void ACenizaEnemy::StepLogic(const FEnemyContext& Context, FRng& Rng, int64 Step
 	const FVector Location = GetActorLocation();
 	Logic.SetPosition(FVector2D(Location.X, Location.Y));
 	Logic.Step(FixedStepSeconds, Context, Rng, StepIndex, Events, Out);
+	if (Out.bStrike && IsPlayerCovered(Context))
+	{
+		// Not landed: the attack can still reach the player if a clear line opens before it ends.
+		Out.bStrike = false;
+	}
 	Animator.Step(FixedStepSeconds, Logic.GetPhase(), Logic.GetMoveVelocity().Size());
 
 	// A fading enemy no longer blocks anyone.
@@ -305,6 +311,13 @@ void ACenizaEnemy::StepLogic(const FEnemyContext& Context, FRng& Rng, int64 Step
 		SetBodyCollision(false);
 	}
 	ApplyVelocity(Context.PlayerPos);
+}
+
+bool ACenizaEnemy::IsPlayerCovered(const FEnemyContext& Context) const
+{
+	UCenizaCombatSubsystem* Combat = GetWorld()->GetSubsystem<UCenizaCombatSubsystem>();
+	const FVector Feet = GetActorLocation() - FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	return Combat && Combat->IsBlowCovered(Feet, Context.PlayerPos, Context.PlayerRadius);
 }
 
 void ACenizaEnemy::RequestHitStop(const FHitStopParams& Params, bool bReduceMotion, int64 StepIndex)

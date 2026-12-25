@@ -47,6 +47,9 @@ namespace Ceniza
 
 		bool IsDown() const { return bDown; }
 
+		/** The blow of this swing already landed here: it takes no other. */
+		bool HasTakenSwing(int32 SwingId) const { return SwingId == LastSwingId; }
+
 		int32 GetTargetId() const { return TargetId; }
 
 	private:

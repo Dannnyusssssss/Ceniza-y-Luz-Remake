@@ -105,15 +105,17 @@ void ACenizaDummy::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-bool ACenizaDummy::TryReceiveSwing(
-	const FVector2D& AttackerPos, double FacingYaw, const FComboStepParams& Swing, int32 SwingId, int64 Step, TArray<FLogicEvent>& Events)
+bool ACenizaDummy::TryReceiveSwing(const FVector2D& AttackerPos, double FacingYaw, const FComboStepParams& Swing, int32 SwingId, int64 Step,
+	TArray<FLogicEvent>& Events, FIsStrikeBlocked IsBlocked)
 {
 	if (!bReady || Logic.IsDown())
 	{
 		return false;
 	}
 	const FVector Location = GetActorLocation();
-	if (!IsInStrikeZone(AttackerPos, FacingYaw, FVector2D(Location.X, Location.Y), Params.Radius, Swing.Range, Swing.HalfArc))
+	const FVector2D Position(Location.X, Location.Y);
+	if (Logic.HasTakenSwing(SwingId) || !IsInStrikeZone(AttackerPos, FacingYaw, Position, Params.Radius, Swing.Range, Swing.HalfArc) ||
+		!IsStrikeLineClear(AttackerPos, Position, Params.Radius, IsBlocked))
 	{
 		return false;
 	}

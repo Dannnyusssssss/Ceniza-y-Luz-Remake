@@ -35,15 +35,29 @@ void UCenizaCombatSubsystem::UnregisterEnemy(ACenizaEnemy* Enemy)
 	Enemies.RemoveSingleSwap(Enemy);
 }
 
-int32 UCenizaCombatSubsystem::ResolveSwing(const FVector2D& AttackerPos, double FacingYaw, const Ceniza::FComboStepParams& Swing,
+bool UCenizaCombatSubsystem::IsLineBlocked(const FVector& AttackerFeet, const FVector2D& To)
+{
+	// Only the static world covers: neither the target, the attacker nor the other enemies. The line follows the ground.
+	return BladeTrace.IsWallBetween(*GetWorld(), AttackerFeet, To, BladeLineRadius, BladeLineHeight, nullptr);
+}
+
+bool UCenizaCombatSubsystem::IsBlowCovered(const FVector& AttackerFeet, const FVector2D& TargetPos, double TargetRadius)
+{
+	return !Ceniza::IsStrikeLineClear(FVector2D(AttackerFeet.X, AttackerFeet.Y), TargetPos, TargetRadius,
+		[this, &AttackerFeet](const FVector2D& To) { return IsLineBlocked(AttackerFeet, To); });
+}
+
+int32 UCenizaCombatSubsystem::ResolveSwing(const FVector& AttackerFeet, double FacingYaw, const Ceniza::FComboStepParams& Swing,
 	int32 SwingId, int64 Step, TArray<Ceniza::FLogicEvent>& Events)
 {
+	const FVector2D AttackerPos(AttackerFeet.X, AttackerFeet.Y);
+	const auto IsBlocked = [this, &AttackerFeet](const FVector2D& To) { return IsLineBlocked(AttackerFeet, To); };
 	int32 Hits = 0;
 	for (const TWeakObjectPtr<ACenizaDummy>& Weak : Dummies)
 	{
 		if (ACenizaDummy* Dummy = Weak.Get())
 		{
-			Hits += Dummy->TryReceiveSwing(AttackerPos, FacingYaw, Swing, SwingId, Step, Events) ? 1 : 0;
+			Hits += Dummy->TryReceiveSwing(AttackerPos, FacingYaw, Swing, SwingId, Step, Events, IsBlocked) ? 1 : 0;
 		}
 	}
 
@@ -64,7 +78,7 @@ int32 UCenizaCombatSubsystem::ResolveSwing(const FVector2D& AttackerPos, double 
 		const int32 EventsBefore = Events.Num();
 		// The enemies' rolls (sparks) are not part of any fixed sequence: the blow has its own generator, seeded by the swing.
 		Ceniza::FRng Rng(static_cast<uint64>(SwingId) * 2654435761ull + static_cast<uint64>(Step));
-		Hits += Ceniza::ApplyStrike(Ceniza::MakeStrikeSpec(Swing, AttackerPos, FacingYaw, SwingId), Targets, Rng, Step, Events);
+		Hits += Ceniza::ApplyStrike(Ceniza::MakeStrikeSpec(Swing, AttackerPos, FacingYaw, SwingId), Targets, Rng, Step, Events, IsBlocked);
 		const UCenizaFeedbackSubsystem* Feedback =
 			GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UCenizaFeedbackSubsystem>() : nullptr;
 		Ceniza::FHitStopParams HitStopParams;

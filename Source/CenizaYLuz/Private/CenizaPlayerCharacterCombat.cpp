@@ -2,6 +2,7 @@
 #include "CenizaFeedbackSubsystem.h"
 #include "CenizaPlayerCharacter.h"
 #include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
 
 using namespace Ceniza;
 
@@ -12,12 +13,12 @@ void ACenizaPlayerCharacter::ResolveSwing()
 		return;
 	}
 	const FCombo& Combo = Motion.GetCombo();
-	const FVector Location = GetActorLocation();
+	const FVector Feet = GetActorLocation() - FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	const int32 EventsBefore = Events.Num();
 	// The temple of the Blade makes each blow bite harder.
 	FComboStepParams Swing = Combo.GetStepParams(Tuning.Player.Combo);
 	Swing.Damage *= BladeDamageFactor;
-	CombatSubsystem->ResolveSwing(FVector2D(Location.X, Location.Y), Motion.GetYaw(), Swing, Combo.GetSwingId(), StepCounter, Events);
+	CombatSubsystem->ResolveSwing(Feet, Motion.GetYaw(), Swing, Combo.GetSwingId(), StepCounter, Events);
 
 	// A blow that landed gives the camera its small kick.
 	for (int32 Index = EventsBefore; Index < Events.Num(); ++Index)

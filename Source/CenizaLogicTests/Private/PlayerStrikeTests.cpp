@@ -175,4 +175,66 @@ bool FStrikePointersTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStrikeLineTest, "CenizaYLuz.Logic.Strike.CoveredOnlyIfCentreAndSidesAre", CENIZA_LOGIC_TEST_FLAGS)
+bool FStrikeLineTest::RunTest(const FString& Parameters)
+{
+	// The target is straight ahead at 200 cm, radius 40: its sides are 36 cm to each side of the centre.
+	const FVector2D Attacker = FVector2D::ZeroVector;
+	const FVector2D Target(200.0, 0.0);
+	TArray<FVector2D> Asked;
+	const auto Covered = [&Asked](double MinY, double MaxY)
+	{
+		return [&Asked, MinY, MaxY](const FVector2D& To)
+		{
+			Asked.Add(To);
+			return To.Y >= MinY && To.Y <= MaxY;
+		};
+	};
+
+	TestTrue(TEXT("Nothing in the way"), IsStrikeLineClear(Attacker, Target, 40.0, Covered(1.0, 0.0)));
+	TestEqual(TEXT("A clear centre asks nothing else"), Asked.Num(), 1);
+	Asked.Reset();
+	TestFalse(TEXT("Centre and both sides covered"), IsStrikeLineClear(Attacker, Target, 40.0, Covered(-100.0, 100.0)));
+	TestEqual(TEXT("Centre and two sides asked"), Asked.Num(), 3);
+	TestTrue(TEXT("Across the line of the blow"),
+		Asked[1].Equals(FVector2D(200.0, 36.0), 0.01) && Asked[2].Equals(FVector2D(200.0, -36.0), 0.01));
+	TestTrue(
+		TEXT("Centre and one side covered: the other side is in view"), IsStrikeLineClear(Attacker, Target, 40.0, Covered(-10.0, 100.0)));
+	TestTrue(TEXT("And the other way round"), IsStrikeLineClear(Attacker, Target, 40.0, Covered(-100.0, 10.0)));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStrikeCoveredTest, "CenizaYLuz.Logic.Strike.ACoveredEnemyKeepsItsBlow", CENIZA_LOGIC_TEST_FLAGS)
+bool FStrikeCoveredTest::RunTest(const FString& Parameters)
+{
+	TArray<FEnemy> Array;
+	AddEnemy(Array, 1, CenizaTest::ChargerParams(), FVector2D(150.0, 0.0));
+	AddEnemy(Array, 2, CenizaTest::ChargerParams(), FVector2D(0.0, 150.0));
+	const TArray<FEnemy*> Pointers = {&Array[0], &Array[1]};
+	const FStrikeSpec Around = MakeStrikeSpec(CenizaTest::ComboParams().Steps[0], FVector2D::ZeroVector, UE_DOUBLE_PI / 4.0, 1);
+	const double Full = Array[0].GetHealth();
+
+	FRng Rng;
+	TArray<FLogicEvent> Events;
+	int32 Asked = 0;
+	const auto WallAhead = [&Asked](const FVector2D& To)
+	{
+		++Asked;
+		return To.X > 75.0;
+	};
+	TestEqual(TEXT("Only the one in view is hurt"), ApplyStrike(Around, Pointers, Rng, 1, Events, WallAhead), 1);
+	TestEqual(TEXT("The covered one is whole"), Array[0].GetHealth(), Full);
+	TestTrue(TEXT("The other is not"), Array[1].GetHealth() < Full);
+
+	Asked = 0;
+	TestEqual(TEXT("Still covered in the next step"), ApplyStrike(Around, Pointers, Rng, 2, Events, WallAhead), 0);
+	TestEqual(TEXT("Only the covered one is asked about again (centre and sides)"), Asked, 3);
+
+	const auto Clear = [](const FVector2D&) { return false; };
+	TestEqual(TEXT("In view during the same swing: it takes it"), ApplyStrike(Around, Pointers, Rng, 3, Events, Clear), 1);
+	TestTrue(TEXT("Hurt now"), Array[0].GetHealth() < Full);
+	TestEqual(TEXT("And only once"), ApplyStrike(Around, Pointers, Rng, 4, Events, Clear), 0);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
