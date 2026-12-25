@@ -314,6 +314,22 @@ def save_blend(path):
     bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
 
 
+def strip_source_path(path):
+    """Quita del FBX la carpeta local del .blend que escribe el exportador: deja la ruta dentro del proyecto, rellenada
+    con espacios hasta la misma longitud para que los desplazamientos del archivo sigan siendo válidos."""
+    source = bpy.data.filepath
+    if not source:
+        return
+    old = source.encode("utf-8")
+    new = ("Art/source/" + os.path.basename(source)).encode("utf-8")
+    with open(path, "rb") as f:
+        data = f.read()
+    if len(new) > len(old):
+        new = b""
+    with open(path, "wb") as f:
+        f.write(data.replace(old, new.ljust(len(old))))
+
+
 def export_fbx(path, objects):
     """FBX para Unreal: centímetros sin escala en ningún nodo, sin huesos hoja ni animación."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -347,3 +363,4 @@ def export_fbx(path, objects):
         path_mode="STRIP",
         embed_textures=False,
     )
+    strip_source_path(path)

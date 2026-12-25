@@ -295,6 +295,7 @@ def export_anim_fbx(path, arm, action, frames):
         bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False, bake_anim_force_startend_keying=True,
         bake_anim_step=1.0, bake_anim_simplify_factor=0.0, use_custom_props=False, path_mode="STRIP",
     )
+    c.strip_source_path(path)
 
 
 def import_fbx(path):

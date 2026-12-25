@@ -1,4 +1,4 @@
-"""Casas del pueblo: generador paramétrico (ancho, fondo, variante, semilla y LOD).
+"""Casas del pueblo: generador paramétrico (ancho, fondo, variante, semilla y LOD). Las otras casas (houses.py) usan sus piezas.
 
 La cumbrera va a lo largo de X (el lado largo). Se diseña con la puerta y dos ventanas hacia -Y y al final se gira media
 vuelta: en el FBX miran a +Y y, como el importador de Unreal invierte ese eje, en el juego miran a -Y local sin girar
@@ -24,11 +24,12 @@ VARIANTS = {0: {"door": -0.02, "dormer": 0.17, "chimney": (-0.29, 0.10), "attic"
 class Roof:
     """Superficie del tejado: pendiente que se tiende en el alero y cumbrera algo vencida por el centro."""
 
-    def __init__(self, width, depth):
+    def __init__(self, width, depth, wall=WALL, pitch=0.99, row=42.0, tile=38.0):
+        self.wall, self.row, self.tile = wall, row, tile       # alto de la pared en el alero y medidas de la teja
         self.hx, self.run = width / 2 + 35.0, depth / 2 + 55.0
-        self.drop = 0.99 * self.run
+        self.drop = pitch * self.run
         q = (depth / 2 - INSET) / self.run
-        self.top = WALL + 24.0 + self.drop * (1.18 * q - 0.18 * q * q)
+        self.top = wall + 24.0 + self.drop * (1.18 * q - 0.18 * q * q)
         s = np.linspace(0, 1, 60)
         self.slope = np.concatenate([[0], np.cumsum(np.hypot(np.diff(s) * self.run, np.diff(1.18 * s - 0.18 * s * s) * self.drop))])
         self.length = float(self.slope[-1])
@@ -63,12 +64,12 @@ def split(r, a, b, lo, hi):
     return cuts + [b]
 
 
-def plinth(k, faces, door):
+def plinth(k, faces, door, base=-14.0):
     """Dos hiladas de piedra alrededor de la casa y sillares en las esquinas."""
     for f, (fr, half) in enumerate(faces):
         r = np.random.RandomState(k.rng.randint(1 << 30))
         z1 = 21.0 + r.uniform(-3, 3)
-        for row, (z0, top) in enumerate(((-14.0, z1), (z1, PLINTH))):
+        for row, (z0, top) in enumerate(((base, z1), (z1, PLINTH))):
             spans = [(-half + 24, half - 24)]
             if f == 0 and door is not None:
                 spans = [(-half + 24, door - 66), (door + 66, half - 24)]
@@ -79,11 +80,11 @@ def plinth(k, faces, door):
                     up = r.uniform(-3, 3) if row else 0.0
                     k.pillow("Stone", fr, [(u0 + g, z0 + g), (u1 - g, z0 + g), (u1 - g, top - g + up), (u0 + g, top - g + up)],
                              -4.0, r.uniform(9.0, 14.0), bevel=4.5, tilt=0.06, until=row, plain=row == 0)
-        k.sheet("Stone", [[fr.p(a, z, 2.0) for z in (-14, PLINTH - 5)] for a in (-half, 0, half)], fr.n, tones=0.35, shade=0.6)
+        k.sheet("Stone", [[fr.p(a, z, 2.0) for z in (base, PLINTH - 5)] for a in (-half, 0, half)], fr.n, tones=0.35, shade=0.6)
     (fx, hx), (fy, hy) = (faces[0][0], faces[0][1]), (faces[1][0], faces[1][1])
     for sx in (-1, 1):
         for sy in (-1, 1):
-            for row, (z0, z1) in enumerate(((-14, 20), (20, 57))):
+            for row, (z0, z1) in enumerate(((base, 20), (20, 57))):
                 size = (50 + 10 * (row == 0), 46 + 10 * (row == 1), z1 - z0 - 1.5)
                 at = (sx * (hx + 14.5 - size[0] / 2), sy * (hy + 14.5 - size[1] / 2), (z0 + z1) / 2)
                 k.box("Stone", at, size, bevel=5.0, jitter=1.6, skip="z" if row == 0 else "", wear=0.8)
@@ -150,8 +151,9 @@ def window(k, fr, u, v, w, h, shutters=True, flowers=True, sill=True, bars=(1, 1
                segs=1)
     k.beam("WoodDark", [fr.p(u - w / 2 - t - 6, v + h + t / 2, 0), fr.p(u + w / 2 + t + 6, v + h + t / 2, 0)], fr.n, t + 3, d + 3, back=2,
            bow=fr.v * 3.0, segs=3)
-    if bars[0]:
-        k.beam("WoodDark", [fr.p(u, v, 3), fr.p(u, v + h, 3)], fr.n, 6, 6, segs=1, until=1)
+    for i in range(bars[0]):                                   # uno, en el centro; dos, a los tercios
+        x = u + w * ((i + 1) / (bars[0] + 1) - 0.5)
+        k.beam("WoodDark", [fr.p(x, v, 3), fr.p(x, v + h, 3)], fr.n, 6, 6, segs=1, until=1)
     if bars[1]:
         k.beam("WoodDark", [fr.p(u - w / 2, v + h * 0.56, 3), fr.p(u + w / 2, v + h * 0.56, 3)], fr.n, 6, 5, segs=1, until=1)
     if sill:
@@ -248,9 +250,9 @@ def timbers(k, faces, roof, door_u):
 
 def tiles(k, roof, hole):
     """Hiladas de tejas con relieve; `hole(x, dist, side)` quita las que taparía la buhardilla."""
-    rows = int(round(roof.length / 42.0))
+    rows = int(round(roof.length / roof.row))
     step = roof.length / rows
-    lean = 38.0
+    lean = roof.tile
     for side in (-1, 1):
         r = np.random.RandomState(k.rng.randint(1 << 30))
         for row in range(rows - 1, -1, -1):
@@ -351,14 +353,18 @@ def roofing(k, roof, dormer):
 
 
 class Dormer:
-    """Buhardilla con ventana encendida y tejadillo a dos aguas propio, sobre el faldón delantero."""
+    """Buhardilla con ventana encendida y tejadillo a dos aguas propio, sobre el faldón delantero.
 
-    def __init__(self, roof, x):
-        self.roof, self.x = roof, x
-        self.half, self.face = 56.0, -0.66 * roof.run
-        self.base = roof.z(x, 0.66) - 10
-        self.eave = self.base + 84
-        self.top = self.eave + 66
+    `half` = media anchura; `at` = dónde está su cara (fracción del faldón); `wall` y `rise` = alto de su pared y de su hastial.
+    """
+
+    def __init__(self, roof, x, half=56.0, at=0.66, wall=84.0, rise=66.0, light=(50, 56, 14)):
+        self.roof, self.x, self.light = roof, x, light
+        self.half, self.face = half, -at * roof.run
+        self.base = roof.z(x, at) - 10
+        self.eave = self.base + wall
+        self.top = self.eave + rise
+        self.drop = rise + 12.0
         q = np.linspace(0, 1, 200)
         z = np.array([roof.z(x, v) for v in q])
         self.meet = lambda h: -roof.run * float(q[np.argmin(np.abs(z - h))])    # dónde corta el faldón a la altura h
@@ -385,21 +391,23 @@ class Dormer:
             k.beam("WoodDark", [fr.p(s * (h - 5), self.base - 12, 0), fr.p(s * (h - 5), self.eave + 3, 0)], fr.n, 15, 8, back=9,
                    closed=True)
         k.beam("WoodDark", [fr.p(-h, self.eave + 2, 0), fr.p(h, self.eave + 2, 0)], fr.n, 12, 8, back=3, segs=1)
-        window(k, fr, 0, self.base + 14, 50, 56, shutters=False, flowers=False, small=True)
+        w, high, up = self.light
+        window(k, fr, 0, self.base + up, w, high, shutters=False, flowers=False, small=True)
         run, front = h + 20, self.face - 24
-        length = math.hypot(run, 78)
+        length = math.hypot(run, self.drop)
         for s in (-1, 1):
-            down = unit(np.array([s * run, 0, -78.0]))
-            n = np.array([s * 78.0, 0, run]) / length
+            down = unit(np.array([s * run, 0, -self.drop]))
+            n = np.array([s * self.drop, 0, run]) / length
             top = np.array([self.x, 0, self.top + 6])
             pt = lambda d, y, off=0.0: top + down * d + Y * y + n * off
-            back = lambda d: self.meet(self.top + 6 - 78 * d / length) + 16
+            back = lambda d: self.meet(self.top + 6 - self.drop * d / length) + 16
             k.sheet("Roof", [[pt(0, y0), pt(length, y1)] for y0, y1 in ((front + 2, front + 2), (back(0), back(length)))], n, tones=0.3,
                     shade=0.6 if k.lod < 2 else 1.0)
             k.sheet("WoodDark", [[pt(0, front + 2, -6), pt(length, front + 2, -6)], [pt(0, back(0), -6), pt(length, back(length), -6)]],
                     -n, tones=0.5)
             k.beam("WoodDark", [pt(1, front, -2), pt(length + 4, front, -2)], (0, -1, 0), 14, 4, back=4, closed=True, segs=2)
-            rows, step = 3, length / 3
+            rows = max(3, int(round(length / 40.0)))
+            step = length / rows
             for row in range(rows - 1, -1, -1):
                 r = np.random.RandomState(k.rng.randint(1 << 30))
                 first = np.arange(front - 3 + (17 if row % 2 else 32), back(row * step) + 10, 32)

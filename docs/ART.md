@@ -13,6 +13,7 @@ Requisitos: Blender (versión fija del proyecto) y la variable de entorno `BLEND
 |---|---|
 | `./Scripts/art.ps1` | Todo, en orden: Alba, Ciro, Blade, Dummy, Anims, Brumilla, Acechador, Coloso, Tirador, Projectile |
 | `./Scripts/art.ps1 -Only Ciro` | Un modelo (`Alba`, `Ciro`, `Blade`, `Dummy`, `Anims`, `Brumilla`, `Acechador`, `Coloso`, `Tirador`, `Projectile`) |
+| `./Scripts/art.ps1 -Only Sanctuary` | Escenario: `Nature`, `Village`, `Sanctuary`, `Forest`, `Puzzles`, `Trees`, `Houses`; y `NpcAnims`, el reposo de los vecinos |
 | `./Scripts/art.ps1 -NoPreviews` | Sin vistas previas (más rápido) |
 | `./Scripts/art.ps1 -PreviewsOnly` | Solo las vistas previas, desde los `.blend` existentes |
 | `./Scripts/art.ps1 -OutRoot <carpeta>` | Escribe `.blend`, FBX y texturas en `<carpeta>\Art\...` (pruebas) |
@@ -207,6 +208,7 @@ común. Las curvas se hornean con una clave por fotograma en todos los huesos.
 | `A_Attack3` | 19 | Tajo vertical con paso al frente (`Combo3`) |
 | `A_Hurt` | 15 | Retroceso al recibir un golpe |
 | `A_Fall` | 60 | Cae de rodillas y queda tendido de lado |
+| `A_NpcIdle` | 150, ciclo | Reposo de los vecinos y del mercader: brazos sueltos, sin la Hoja (`npcs/npc_anims.py`) |
 
 - **Tiempos:** la duración de los ataques y de la esquiva sale de `Data/Balance.csv` (`Combo*.Duration`,
   `Dodge.Duration`, redondeada al fotograma). Cada golpe tiene la anticipación antes de `HitFrom`, el corte entre
@@ -215,7 +217,11 @@ común. Las curvas se hornean con una clave por fotograma en todos los huesos.
   (`Player.WalkSpeed`, `Player.RunSpeed`) y rueda del talón a la punta sin deslizar. Si cambian esas
   velocidades, se vuelven a generar los clips.
 - **Rig por código** (`lib/rig.py`): piernas por IK con el pie apoyado de verdad, brazos por IK en el espacio
-  del pecho, la mano derecha siempre cerrada sobre la empuñadura.
+  del pecho, la mano derecha cerrada sobre la empuñadura (o suelta, si la pose trae `palm_r` y `curl_r`).
+- **Reposo de los vecinos** (`./Scripts/art.ps1 -Only NpcAnims`): tiene su propio `npc_anims.blend`, así que los clips de los
+  gemelos no se vuelven a exportar. Una respiración y un cambio de peso por ciclo de 5 s, con los pies clavados. La comprobación
+  mide el deslizamiento de los pies, el cierre del ciclo, el alcance de brazos y piernas y que los huesos sean los de `SK_Alba`,
+  `SK_Oren` y `SK_Villager`. El FBX lleva una clave cada dos fotogramas.
 - **Movimiento secundario horneado** (`lib/secondary.py`): pelo, capa, bufanda y falda se simulan como cadenas
   con inercia, gravedad, viento al correr y choques contra el cuerpo; en los ciclos se corrige la deriva para
   que enlacen.
@@ -347,12 +353,12 @@ que volver a medirla.
 
 ## Naturaleza: árbol, hierba y colinas
 
-`./Scripts/art.ps1 -Only Nature` (`props/nature.py`) genera `Art/source/nature.blend` y ocho mallas fijas. Todo es
+`./Scripts/art.ps1 -Only Nature` (`props/nature.py`) genera `Art/source/nature.blend` y nueve mallas fijas. Todo es
 geometría opaca, sin tarjetas con transparencia ni texturas. Vistas previas en `previews\hito45\C\`.
 
 | Malla | Triángulos (máx.) | Medidas (cm) | Ranuras |
 |---|---|---|---|
-| `SM_TreeA`, `_LOD1`, `_LOD2` | 12 000 / 3 500 / 900 | 658 × 819 de copa, 695 de alto | `Bark`, `Leaves` |
+| `SM_TreeA`, `_LOD1`, `_LOD2`, `_LOD3` | 12 000 / 6 600 / 3 300 / 1 500 | 658 × 819 de copa, 695 de alto | `Bark`, `Leaves` |
 | `SM_GrassA`, `_LOD1` | 220 / 80 | 65 × 64, 32 de alto | `Grass` |
 | `SM_GrassB`, `_LOD1` | 220 / 80 | 67 × 78, 22 de alto | `Grass` |
 | `SM_HillsA` | 6 000 | arco de 150°, cinco lomas entre 83 y 180 m | `Hills` |
@@ -361,8 +367,10 @@ geometría opaca, sin tarjetas con transparencia ni texturas. Vistas previas en 
   es el **centro del arco**: la malla se coloca en el centro de la zona, a la altura del suelo, sin escala, y mira hacia +X.
   Tres copias giradas 120° cierran el horizonte (los extremos bajan hasta el suelo y se solapan). El faldón llega a 29 m bajo
   el origen, así que el borde inferior queda tapado por el terreno.
-- **LOD:** las mallas `_LODn` se hacen aquí y se importan como LOD de la principal, sin reductor automático. Los tres LOD del
-  árbol comparten tronco, masas y la misma lista ordenada de puntos de hojas; el informe compara sus siluetas.
+- **LOD:** las mallas `_LODn` se hacen aquí y se importan como LOD de la principal, sin reductor automático. Los cuatro LOD
+  del árbol tienen el mismo tronco, las mismas ramas y **las mismas hojas**: 4, 2 y 1 triángulo por hoja, con la misma área, y en
+  el último un abanico de 2 por grupo. Nada desaparece al alejarse. El informe compara cada silueta con la del LOD anterior
+  (`lod_match`): 0,98 en el primer salto, 0,96 en el segundo y 0,91 en el tercero.
 - **Color de vértice** (bytes sin conversión): **R** peso del viento, de 0 (tronco, uniones, base) a 1 (punta o borde de la
   masa); **G** azar por hoja o brizna, y en las colinas el plano (0, 0,5 y 1, de cerca a lejos); **B** oclusión suave de 0,45
   a 1, y en la hierba la altura (0 en la base, 1 en la punta) para tomar abajo el color del suelo; A = 1.
@@ -373,15 +381,32 @@ geometría opaca, sin tarjetas con transparencia ni texturas. Vistas previas en 
   material de dos caras debe anular el cambio de signo de la normal en la cara de atrás.
 
 En el árbol, la comprobación falla si la punta de una rama no queda al menos 30 cm dentro de una masa de follaje o si una hoja
-arranca a más de 6 cm del núcleo. Además reimporta cada FBX y mira triángulos, ranuras, alto, que la base se hunda, posición, color y UV iguales, y que
+arranca a más de 6 cm del núcleo (22 y 16 cm en los dos LOD lejanos, de núcleo más tosco). Además reimporta cada FBX y mira triángulos, ranuras, alto, que la base se hunda, posición, color y UV iguales, y que
 las normales no se desvíen más de 1° de media. El informe guarda una huella (`digest`) por malla: con la misma semilla, dos
-ejecuciones dan la misma.
+ejecuciones dan la misma. Solo se escriben los FBX cuya geometría cambia, redondeados por debajo de lo que se ve para que pesen menos.
+
+### Otras especies
+
+`./Scripts/art.ps1 -Only Trees` (`props/trees.py`) hace dos árboles más con el mismo sistema, ranuras, colores y LOD. Cada especie
+es una tabla (`nature.Species`): masas de la copa, ramas, raíces, eje y perfil del tronco.
+
+| Malla | Triángulos (LOD 0 a 3) | Medidas (cm) | Silueta | Parecido entre LOD |
+|---|---|---|---|---|
+| `SM_TreeB` | 11 980 / 6 552 / 3 047 / 1 436 | 443 × 440, 1 131 de alto | Alto y esbelto, copa estrecha por pisos | 0,97 / 0,95 / 0,88 |
+| `SM_TreeC` | 11 968 / 6 588 / 3 084 / 1 462 | 1 073 × 945, 647 de alto | Viejo y retorcido, copa plana y abierta | 0,97 / 0,94 / 0,88 |
 
 ### En Unreal
 
 `./Scripts/import.ps1 -Script import_nature.py` (después de `build_env_materials.py`) importa las mallas a
-`/Game/Props/Nature/`, monta sus LOD (pantalla 1 / 0,42 / 0,18 en el árbol; 1 / 0,07 en la hierba), pone una cápsula solo
-en el tronco y crea sus materiales y el cielo pintado. LOD propios, sin Nanite.
+`/Game/Props/Nature/`, monta sus LOD, pone una cápsula solo en el tronco (ajustada al eje y al grosor medidos) y crea sus
+materiales y el cielo pintado. LOD propios, sin Nanite.
+
+- **Cambio de LOD de los tres árboles:** 20, 38 y 60 m a escala 1 (con la escala del árbol crecen o menguan), medidos con la
+  cámara del juego (100° de campo de visión). El cambio es directo, **sin tramado** (*Dithered LOD Transition*) ni ruido. Las
+  calidades no mueven estas distancias. Valen para árboles **instanciados** (HISM), medidas desde el centro de la instancia;
+  un árbol suelto cambiaría bastante antes. La hierba cambia en pantalla 0,07.
+- **Bosque:** `MI_Forest_Leaves`, `MI_Forest_Bark` (verdiazules, iluminadas desde el sol del Bosque) y `MI_Forest_LeavesAutumn`.
+  `SM_TreeB` y `SM_TreeC` las llevan por defecto; `SM_TreeA` lleva las de Lumbre y en el Bosque se cambian por ranura.
 
 - **Hojas:** dos caras con la normal de vértice en espacio de mundo (el motor no la voltea atrás), tres tonos por G,
   oclusión por B y luz a contraluz como emisivo.
@@ -460,7 +485,9 @@ a `/Game/Props/Village/`, monta sus LOD, reimporta `SM_HillsA` y crea los materi
   `M_VillageGlow` (cristales encendidos, sin iluminación y sin parpadeo). Las paletas son instancias `MI_Village_*`; el
   detalle pintado (vetas, moteado, manchas) sale de `T_EnvNoise` en la UV en metros.
 - **Cambio de LOD** (distancia a la cámara del juego): muro 25 y 42 m; casa 35 y 75 m; puesto 28 y 60 m; mercancía 22 m;
-  farola 25 m; bordillos 18 m; arbusto 25 m; flores 32 m. El árbol cambia a unos 14 y 20 m (los de dentro del pueblo).
+  farola 25 m; bordillos 18 m; arbusto 25 m; flores 32 m. Las pantallas de estas mallas se calcularon sin contar la cámara
+  del juego (100°): puestas sueltas cambian cerca de un 26 % antes (la casa A, a 26 y 56 m); instanciadas, algo más lejos que
+  sueltas. Las del árbol, arriba.
 - **Estabilidad a distancia:** lo que es más fino que un píxel parpadea al mover la cámara. Hojas, pétalos, puntas de
   hierba, piedra, madera y yeso funden su contraste en el color medio según el tamaño del píxel en el mundo (distancia y
   resolución); las normales de las copas se juntan. Las flores se hunden en la hierba y dejan de dibujarse entre 25 y 34 m
@@ -481,6 +508,87 @@ Medidas y orientación comprobadas tras importar, sin rotación ni escala (cm, m
 | `SM_CurbA`, `B`, `C` | -20 / 19 | -11 / 10 | -9 / 9 |
 | `SM_ShrubA` | -48 / 50 | -55 / 53 | -4 / 68 |
 | `SM_FlowersA`, `B` | -24 / 22 | -23 / 20 | -4 / 39 |
+
+## Santuario, pozo, ruinas y casas
+
+Mismas reglas que el pueblo: geometría opaca con normales propias, origen en el suelo y en el centro de la huella, UV0 en metros,
+sin texturas y con sus LOD. Piezas básicas en `props/scenery_kit.py` (piedra tallada a partir de planos, cristal, musgo y
+enredadera) y vistas previas en `props/scenery_preview.py` (`previews\hito45\D2\`). Todo baja unos 28 cm bajo z = 0 para que el
+terreno pueda ondular; el `.blend` guarda el LOD 0 y el guion rehace los demás.
+
+| Orden | Malla | Triángulos por LOD | Medidas (cm: X × Y × alto) | Ranuras |
+|---|---|---|---|---|
+| `Sanctuary` | `SM_SanctuaryColumn` | 2 300 / 924 / 218 | 119 × 119 × 392 | `Stone`, `Leaves` |
+| | `SM_SanctuaryBeam` | 4 668 / 1 464 / 280 | 143 × 1 000, de z 385 a 452 | `Stone`, `WoodDark`, `Leaves` |
+| | `SM_Altar` | 2 815 / 974 / 240 | 226 × 225 × 146 | `Stone`, `Crystal` |
+| | `SM_CrystalA`, `SM_CrystalB` | 1 270 / 370 / 250 | 143 × 112 × 162 y 158 × 114 × 136 | `Stone`, `Crystal` |
+| | `SM_Well` | 4 762 / 1 191 / 414 | 213 × 252 × 311 | `Stone`, `WoodDark`, `Roof` |
+| | `SM_WellWater` | 16 | 126 × 126, en z 62 | `Water` |
+| | `SM_GatePlank`, `S`, `L` | 3 180 / 864 / 284 | 480, 300 y 640 de ancho × 32 × 290 | `Wood`, `WoodDark`, `Metal` |
+| `Forest` | `SM_RockA`, `B`, `C` | 224, 467 y 709 / 69, 135 y 210 / —, 87 y 101 | 50, 101 y 175 de ancho; 27, 67 y 110 de alto | `Stone` |
+| | `SM_RuinWallA`, `SM_RuinWallB` | 1 754 / 565 / 200 | módulo de 250 × 106 × 182 | `Stone`, `Leaves` |
+| | `SM_RuinEnd`, `SM_RuinPillar` | 874 / 274 / 104 y 1 778 / 658 / 178 | 136 × 136 × 227 y 159 × 133 × 436 | `Stone`, `Leaves` |
+| | `SM_StandingStone` | 620 / 199 / 48 | 73 × 105 × 194 | `Stone`, `Leaves` |
+| | `SM_MushroomsA` | 948 / 228 | 76 × 64 × 50 | `Mushroom` |
+| | `SM_FlowersC` | 212 / 90 | 52 × 46 × 30 | `Leaves`, `Petals` |
+| `Puzzles` | `SM_Signpost` | 981 / 232 / 102 | 47 × 125 × 176 | `Stone`, `Wood`, `WoodDark` |
+| | `SM_MuralStone` | 1 860 / 525 / 192 | 277 × 88 × 242 | `Stone`, `Leaves` |
+| | `SM_SwitchStone` | 744 / 215 / 52 | 106 × 68 × 154 | `Stone` |
+| | `SM_PushBlock` | 1 142 / 426 / 212 | 160 × 160 × 160 | `Wood`, `WoodDark`, `Metal` |
+| | `SM_PuzzleSolid` | 1 056 / 338 / 96 | 190 × 188 × 165 | `Stone`, `Leaves` |
+| `Houses` | `SM_HouseB` | 13 728 / 4 338 / 1 354 | 893 × 734 × 814 | las de `SM_HouseA` |
+| | `SM_HouseC` | 14 176 / 4 264 / 1 468 | 893 × 631 × 628 | las de `SM_HouseA` |
+| | `SM_HouseD` | 13 761 / 4 133 / 1 213 | 893 × 733 × 725 | las de `SM_HouseA` |
+
+- **Color de vértice:** como en el pueblo, con tres ranuras nuevas y el musgo en el canal A.
+
+| Ranura | R | G | B | A |
+|---|---|---|---|---|
+| `Stone` | tono de cada pieza | desgaste de los cantos | oclusión | 1 − musgo (1 = piedra limpia) |
+| `Crystal` | altura en el cristal: 0 base, 1 punta | cantos | oclusión y claridad de cada faceta | 1 |
+| `Water` | 0,5 | 0 | orilla 0,6, centro 0,85 | 1 |
+| `Mushroom` | 0 pie y láminas, 0,55 borde, cerca de 1 sombrero | 0 | oclusión | 1 |
+
+- **Santuario:** la viga corre a lo largo de Y y se apoya en dos capiteles (z 385) separados 900 cm; columna y viga llevan el
+  origen en el suelo. El motivo tallado, una hoja con tres trazos a cada lado, es propio y se repite en columna, altar, pilar y portón.
+- **Pozo:** la cumbrera y el torno van a lo largo de Y. El agua es otra malla con el mismo origen.
+- **Portón:** una pieza a lo largo de X, igual por las dos caras.
+- **Ruinas:** módulos de 250 cm a lo largo de X. Las juntas del borde coinciden en los dos, así que valen en cualquier orden con el
+  mismo giro; `SM_RuinEnd` tapa el extremo con su origen 55 cm hacia dentro.
+- **Letrero y puzzles** (`props/puzzles.py`): el letrero mira a +X y sus trazos no son letras. El mural y la piedra de los
+  interruptores tienen la cara lisa en Y +30 (en Unreal), donde el juego pinta los símbolos: en el mural, x ±117 y z 75 a 187; en el
+  interruptor, un círculo de 40 cm de radio con centro en z 100. El bloque que se empuja no sale nunca de su cubo y tiene las cuatro
+  caras iguales; la piedra fija es de sillares con musgo para que no se confundan. Letrero, interruptor y bloque llevan contorno: la
+  comprobación lanza rayos desde 26 rumbos y falla si se ve el revés de alguna cara.
+- **Casas** (`props/houses.py`, con las piezas de `village_house.py`): B, tejado empinado y pies derechos juntos; C, baja, con aspas y
+  dos buhardillas; D, pared alta con frontón y arcos de madera. La puerta mira a -Y como en `SM_HouseA`.
+
+La comprobación añade a la del pueblo que ninguna pieza sobresalga más de 15 cm del bloque de colisión hasta 180 cm de alto (ruinas,
+pilares y piedra hincada).
+
+### En Unreal
+
+`./Scripts/import.ps1 -Script import_scenery.py` (después de `build_env_materials.py`, `import_art.py`, `import_nature.py` e
+`import_village.py`) importa estas mallas, los tres árboles y el clip `A_NpcIdle`. Sin Nanite ni lightmaps; materiales por
+**nombre** de ranura.
+
+| Carpeta | Mallas |
+|---|---|
+| `/Game/Props/Village/` | `SM_SanctuaryColumn`, `SM_SanctuaryBeam`, `SM_Altar`, `SM_CrystalA/B`, `SM_Well`, `SM_WellWater`, `SM_GatePlank`, `SM_HouseB/C/D`, `SM_Signpost` |
+| `/Game/Props/Forest/` | `SM_GatePlankS/L`, `SM_RockA/B/C`, `SM_RuinWallA/B`, `SM_RuinEnd`, `SM_RuinPillar`, `SM_StandingStone`, `SM_MushroomsA`, `SM_FlowersC`, `SM_MuralStone`, `SM_SwitchStone`, `SM_PushBlock`, `SM_PuzzleSolid` |
+
+- **Materiales:** los de `Village/` usan `MI_Village_*`; los de `Forest/` usan `MI_Forest_Stone`, `MI_Forest_Vine`
+  (`Leaves`), `MI_Forest_Petals` y `MI_Forest_Mushroom` (maderas y metal, los del pueblo). En Lumbre, a una roca se le pone
+  `MI_Village_Stone`. `SM_HouseB` lleva `MI_Village_RoofB` (más oscuro) y `SM_HouseD`, `MI_Village_RoofD` (ocre).
+- **Musgo:** `M_Village` mezcla la piedra con `MossA`/`MossB` según 1 − A del color de vértice; en las mallas del pueblo A = 1.
+- **Nuevos:** `M_Crystal` / `MI_Crystal` (degradado y brillo fijo, sin tiempo en el sombreador) y `M_VillageWater` /
+  `MI_Village_Water` (opaca y quieta).
+- **Cambio de LOD** (cámara del juego, 100°): casas 35 y 75 m; columna, dintel, altar, pozo, ruinas, pilar, mural y piedra
+  fija 25 y 50 m; portones 25 y 55 m; cristales, rocas, piedra hincada e interruptor 20 y 40 m; bloque 22 y 45 m; letrero 18
+  y 40 m; setas 18 m; `SM_FlowersC` 32 m. Valen para mallas sueltas; instanciadas cambian algo más lejos.
+- **Colisión:** solo las rocas (una envolvente convexa ceñida; la malla sobresale como mucho 4 cm) y los troncos. El resto
+  no tiene: la dan los `blocks`.
+- **`A_NpcIdle`:** en `/Game/Characters/Shared/Anims/`, sobre `SKEL_Twins`, en bucle y sin movimiento de raíz.
 
 ## Lectura de los FBX en Unreal
 Las mallas con esqueleto se importan con el lector `ufbx` de Interchange (`Content/Python/fbx_reader.py`). El lector por

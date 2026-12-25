@@ -12,7 +12,8 @@ Una pose se describe con pocos parámetros legibles (espacio de diseño: metros,
 - Brazos por IK en el espacio del pecho (las posiciones se dan como si el pecho estuviera en reposo):
   `hand_r` (muñeca), `blade` (dirección de la Hoja), `elbow_r` (polo del codo), `roll_r` (giro de la mano sobre
   la hoja); `hand_l`, `elbow_l`, `palm_l` (hacia dónde mira la palma) y `curl_l` (0 abierta, 1 puño).
-La mano derecha siempre cierra el puño sobre la empuñadura (la Hoja va en `weapon_r`).
+La mano derecha cierra el puño sobre la empuñadura (la Hoja va en `weapon_r`), salvo que la pose traiga `palm_r` y
+`curl_r`: entonces cuelga suelta como la izquierda (personajes sin Hoja).
 """
 
 import math
@@ -167,7 +168,7 @@ class Rig:
             elbow, wrist = self.two_bone(shoulder, wrist_t, self.len[upper], self.len[lower], pole)
             qu, ql = sk.limb_deltas(self.L, upper, lower, elbow - shoulder, wrist - elbow)
             f = (wrist - elbow).normalized()
-            if s == "r":
+            if s == "r" and "palm_r" not in P:
                 b = (chest_q @ vec(P.get("blade", (0, -1, 0)))).normalized()
                 # La mano gira para que los dedos sigan al antebrazo; si la Hoja casi sigue la línea del
                 # antebrazo esa referencia se pierde: se mezcla con "nudillos hacia abajo" del pecho.
@@ -180,10 +181,11 @@ class Rig:
                 qh = sk.frame_quat(self.blade0, self.d0_r - self.blade0 * self.d0_r.dot(self.blade0), b, fx)
                 qh = Quaternion(b, math.radians(sc(P.get("roll_r", 0.0)))) @ qh
             else:
-                palm = chest_q @ vec(P.get("palm_l", (-1.0, 0.0, -0.3)))
-                bend = math.radians(sc(P.get("wrist_l", 0.0)))
+                palm = chest_q @ vec(P.get(f"palm_{s}", (-1.0, 0.0, -0.3)))
+                bend = math.radians(sc(P.get(f"wrist_{s}", 0.0)))
                 d_t = (f * math.cos(bend) + (palm - f * palm.dot(f)).normalized() * math.sin(bend)).normalized()
-                qh = sk.frame_quat(self.d0_l, self.palm0_l, d_t, palm)
+                d0, _f, palm0, _k = self.hand_frames[1 if s == "l" else -1]
+                qh = sk.frame_quat(d0, palm0, d_t, palm)
             # Parte del giro de la muñeca pasa al antebrazo (reparte la torsión, sin huesos de giro).
             rel = ql.inverted() @ qh
             tw = sk.twist_part(rel, sk.rest_dir(self.L, lower))
@@ -198,20 +200,22 @@ class Rig:
     def finger_pose(self, P):
         """Giros relativos de los dedos: puño en la derecha (sobre la empuñadura); la izquierda, según curl_l."""
         pose = {}
-        k_l = min(max(sc(P.get("curl_l", 0.3)), 0.0), 1.0)
+        fist = "curl_r" not in P
         for sx, s in ((-1, "r"), (1, "l")):
             d, front, palm, _k = self.hand_frames[sx]
             axis = d.cross(palm)
-            if sx < 0:
+            grip = sx < 0 and fist
+            k_l = min(max(sc(P.get(f"curl_{s}", 0.3)), 0.0), 1.0)
+            if grip:
                 curls = (78, 88, 55)
             else:
                 curls = tuple(cg_lerp(a, b, k_l) for a, b in zip((8, 10, 8), (70, 85, 55)))
             for f in ("index", "middle"):
                 for k in range(3):
-                    extra = 6 if (f == "middle" and sx < 0) else (4 if f == "middle" else 0)
+                    extra = 6 if (f == "middle" and grip) else (4 if f == "middle" else 0)
                     pose[f"{f}_0{k + 1}_{s}"] = sk.curl(axis, curls[k] + extra)
             t_dir = (self.L[f"thumb_02_{s}"][1] - self.L[f"thumb_02_{s}"][0]).normalized()
-            if sx < 0:
+            if grip:
                 wrap_axis = t_dir.cross(-front)
                 pose[f"thumb_01_{s}"] = sk.curl(front.cross(palm), 24) @ sk.curl(wrap_axis, 22)
                 pose[f"thumb_02_{s}"] = sk.curl(wrap_axis, 34)

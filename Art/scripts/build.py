@@ -91,6 +91,13 @@ MODELS.update({
 MODELS["Nature"] = {"blend": "Art/source/nature.blend", "fbx": "Art/export", "kind": "props", "kit": "nature"}
 # --- Hito 4.5 D: arquitectura y pueblo (props/village.py) ---
 MODELS["Village"] = {"blend": "Art/source/village.blend", "fbx": "Art/export", "kind": "props", "kit": "village"}
+# --- Hito 4.5 D2: santuario y pozo, casas, árboles y bosque (props/scenery_kit.py) y reposo de los aldeanos ---
+MODELS["Sanctuary"] = {"blend": "Art/source/sanctuary.blend", "fbx": "Art/export", "kind": "props", "kit": "sanctuary"}
+MODELS["Forest"] = {"blend": "Art/source/forest.blend", "fbx": "Art/export", "kind": "props", "kit": "forest"}
+MODELS["Puzzles"] = {"blend": "Art/source/puzzles.blend", "fbx": "Art/export", "kind": "props", "kit": "puzzles"}
+MODELS["Trees"] = {"blend": "Art/source/trees.blend", "fbx": "Art/export", "kind": "props", "kit": "trees"}
+MODELS["Houses"] = {"blend": "Art/source/houses.blend", "fbx": "Art/export", "kind": "props", "kit": "houses"}
+MODELS["NpcAnims"] = {"blend": "Art/source/npc_anims.blend", "fbx": "Art/export", "kind": "props", "kit": "npc_anims"}
 
 
 def parse_args():
@@ -483,7 +490,8 @@ def set_action(arm, action):
         arm.animation_data.action_slot = action.slots[0]
 
 
-def export_anim_fbx(path, arm, action, frames):
+def export_anim_fbx(path, arm, action, frames, simplify=0.0, step=1.0):
+    """`simplify` > 0 quita las claves repetidas de los canales que no se mueven; `step` = fotogramas entre claves."""
     scene = bpy.context.scene
     set_action(arm, action)
     scene.frame_start, scene.frame_end = 0, frames
@@ -498,8 +506,9 @@ def export_anim_fbx(path, arm, action, frames):
         bake_space_transform=False, add_leaf_bones=False, primary_bone_axis="Y", secondary_bone_axis="X",
         armature_nodetype="NULL", use_armature_deform_only=False, bake_anim=True, bake_anim_use_all_bones=True,
         bake_anim_use_nla_strips=False, bake_anim_use_all_actions=False, bake_anim_force_startend_keying=True,
-        bake_anim_step=1.0, bake_anim_simplify_factor=0.0, use_custom_props=False, path_mode="STRIP",
+        bake_anim_step=step, bake_anim_simplify_factor=simplify, use_custom_props=False, path_mode="STRIP",
     )
+    c.strip_source_path(path)
 
 
 def anim_metrics(rig, name, clip, Ds, poss):
