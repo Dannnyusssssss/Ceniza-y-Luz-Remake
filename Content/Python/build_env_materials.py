@@ -3,7 +3,8 @@ or weapon asset. Needs MPC_Ambient or creates it; needs BLENDER_EXE for the text
 
 Run: ./Scripts/import.ps1 -Script build_env_materials.py  (build_lumbre_materials.py runs it too).
 
-./Scripts/import.ps1 -Script build_env_materials.py with CENIZA_ENV=ground rebuilds only the ground.
+./Scripts/import.ps1 -Script build_env_materials.py with CENIZA_ENV=ground rebuilds only the ground and its textures,
+with CENIZA_ENV=ground_material only M_EnvGround (textures and instances stay byte for byte).
 
 Creates:
   /Game/Materials/Env/Textures/T_Env*      tiling masks and the ground mask of each zone (Art/scripts/env_maps.py)
@@ -124,9 +125,16 @@ float far = 1.0 - smoothstep(NormalNear, NormalFar, distance(CamPos, WP));
 // smaller than a few pixels turns into its own mean: nothing is left to crawl or to read as a field of dots.
 float fx = max(length(wx), 0.001), fy = max(length(wy), 0.001);
 float foot = lerp(sqrt(fx * fy), max(fx, fy), 0.15);
-// A trace of the stones stays far away (their contrast, not their sharpness).
+// A trace of the stones stays far away (their contrast, not their sharpness). These two drive the normals.
 float flatCobble = smoothstep(CobbleNear, CobbleFar, foot) * 0.82;
 float flatFine = smoothstep(0.9, 2.6, foot);
+// The colour keeps its detail much farther than the normals. Its textures are filtered along the long side of the pixel
+// (mipmaps and anisotropy), so the short side says when a painted detail really gets too small (ColorFootBias 1 = same
+// measure as the normals).
+float sharp = lerp(min(fx, fy), foot, ColorFootBias);
+float farColor = 1.0 - smoothstep(ColorDistNear, ColorDistFar, distance(CamPos, WP));
+float cobbleColor = smoothstep(ColorCobbleNear, ColorCobbleFar, sharp) * 0.82;
+float fineColor = smoothstep(ColorFineNear, ColorFineFar, sharp);
 // The courses of the paving and the patches of earth bend over a few metres, so that they never run straight.
 float2 bend = (float2(mid.r, mid.a) - 0.5) * 34.0 + (float2(big.g, big.r) - 0.5) * 60.0;
 
@@ -141,9 +149,9 @@ float4 gt = Texture2DSampleGrad(GrassMap, GrassMapSampler, mul(turn2, w) / 455.0
 float other = smoothstep(0.42, 0.58, mid.g);
 gs.rg = lerp(gs.rg, gt.rg, other);
 float2 gn = lerp(mul(gs.ba * 2.0 - 1.0, turn), mul(gt.ba * 2.0 - 1.0, turn2), other);
-gs.rg = lerp(gs.rg, float2(0.5, 0.93), smoothstep(1.3, 4.5, foot));
+gs.rg = lerp(gs.rg, float2(0.5, 0.93), smoothstep(ColorStrokeNear, ColorStrokeFar, sharp));
 float strength = lerp(0.35, 1.0, smoothstep(0.36, 0.64, mid.a));
-float3 c = grass * (1.0 + (gs.r - 0.5) * StrokeTone * strength * lerp(0.6, 1.0, far)) * lerp(1.0, gs.g, 0.1 * strength);
+float3 c = grass * (1.0 + (gs.r - 0.5) * StrokeTone * strength * lerp(0.6, 1.0, farColor)) * lerp(1.0, gs.g, 0.1 * strength);
 // Broad warmer and cooler washes.
 c *= lerp(float3(0.94, 0.99, 1.04), float3(1.07, 1.01, 0.9), smoothstep(0.36, 0.64, fine.r));
 float2 slope = gn * 0.11 * strength * far;
@@ -177,9 +185,9 @@ if (path > 0.0)
 	float rut = (1.0 - smoothstep(9.0, 20.0, at)) * wheel;
 	float lip = smoothstep(16.0, 24.0, at) * (1.0 - smoothstep(26.0, 40.0, at)) * wheel;
 	dirt *= (1.0 - 0.13 * rut) * (1.0 + 0.1 * lip);
-	dirt *= lerp(lerp(0.75, 1.0, so.g), 1.0, flatFine);
+	dirt *= lerp(lerp(0.75, 1.0, so.g), 1.0, fineColor);
 	// Pebbles with volume: the face towards the sun is pale and the other one dark.
-	float pebble = smoothstep(0.6, 0.66, so.r) * (1.0 - flatFine) * (1.0 - max(packed, rut));
+	float pebble = smoothstep(0.6, 0.66, so.r) * (1.0 - fineColor) * (1.0 - max(packed, rut));
 	float lit = dot(so.ba * 2.0 - 1.0, float2(-0.57, -0.82));
 	float3 pebbleColor = lerp(PathC * 0.72, PathB * 1.2, smoothstep(-0.35, 0.3, lit));
 	dirt = lerp(dirt, pebbleColor, pebble * 0.85);
@@ -194,17 +202,17 @@ float4 pv = Texture2DSampleGrad(Pave, PaveSampler, (w + bend) / 480.0, wx / 480.
 float ds = d.g + (mid.g - 0.5) * 36.0 + (fine.g - 0.5) * 20.0;
 float dm = d.b + (mid.g - 0.5) * 30.0 + (fine.g - 0.5) * 26.0;
 float es = max(fwidth(d.g) / 38.0, 0.08), em = max(fwidth(d.b) / 38.0, 0.08);
-float ph = lerp(pv.r, PAVE_HEIGHT, flatCobble);
+float ph = lerp(pv.r, PAVE_HEIGHT, cobbleColor);
 float paving = smoothstep(-es, es, -ds / 38.0 + (ph - height - 0.05) * 1.3);
 float mossy = smoothstep(-em, em, -dm / 38.0 + (ph - height - 0.05) * 1.3);
 if (paving + mossy > 0.0)
 {
 	// Per stone: joint, shading of the dome and tone; far away, the means of the texture.
-	float joint = lerp(1.0 - smoothstep(0.16, 0.48, pv.r), PAVE_JOINT, flatCobble);
-	float shade = lerp(lerp(0.82, 1.0, smoothstep(0.15, 0.8, pv.r)), PAVE_SHADE, flatCobble);
-	float tone = lerp(smoothstep(0.1, 0.9, pv.g), 0.5, flatCobble);
+	float joint = lerp(1.0 - smoothstep(0.16, 0.48, pv.r), PAVE_JOINT, cobbleColor);
+	float shade = lerp(lerp(0.82, 1.0, smoothstep(0.15, 0.8, pv.r)), PAVE_SHADE, cobbleColor);
+	float tone = lerp(smoothstep(0.1, 0.9, pv.g), 0.5, cobbleColor);
 	// Some stones lean warm and some cool.
-	float lean = lerp(smoothstep(0.25, 0.75, abs(pv.g - 0.5) * 2.0), 0.5, flatCobble);
+	float lean = lerp(smoothstep(0.25, 0.75, abs(pv.g - 0.5) * 2.0), 0.5, cobbleColor);
 	float3 hue = lerp(float3(0.97, 0.98, 1.01), float3(1.11, 1.0, 0.85), lean);
 	float wear = 0.86 + 0.24 * smoothstep(0.34, 0.66, big.g);
 	// Broad soft patches, which are what is read at middle distance.
@@ -215,7 +223,7 @@ if (paving + mossy > 0.0)
 	float3 stone = lerp(StoneA, StoneB, tone) * hue * shade * wear * patch;
 	float3 bed = lerp(StoneC, PathC * 0.8, 0.65);
 	// Far away the joints also lose contrast.
-	float depth = lerp(lerp(0.82, 0.55, 1.0 - far), 0.5, flatCobble);
+	float depth = lerp(lerp(0.82, 0.55, 1.0 - farColor), 0.5, cobbleColor);
 	float3 paved = lerp(stone, lerp(stone, bed, depth), joint);
 	paved = lerp(paved, grass * 0.82, grassy);
 	c = lerp(c, paved, paving);
@@ -353,7 +361,11 @@ def build_ground():
         inputs.append((name, e, "RGBA"))
         y += 160
     for name, value in (("StrokeTone", 0.17), ("Relief", 0.8), ("NormalNear", 600.0), ("NormalFar", 2200.0),
-                        ("CobbleNear", 1.2), ("CobbleFar", 5.5)):
+                        ("CobbleNear", 1.2), ("CobbleFar", 5.5),
+                        # Colour only (cm per pixel along the short side; distances in cm): how far the detail stays sharp.
+                        ("ColorFootBias", 0.0), ("ColorCobbleNear", 1.2), ("ColorCobbleFar", 5.5), ("ColorFineNear", 1.2),
+                        ("ColorFineFar", 3.0), ("ColorStrokeNear", 1.3), ("ColorStrokeFar", 4.5), ("ColorDistNear", 1500.0),
+                        ("ColorDistFar", 5000.0)):
         inputs.append((name, scalar(m, name, value, -1400, y), ""))
         y += 100
     inputs += [("Noise", texture_param(m, "Noise", "T_EnvNoise", -1800, 0), ""),
@@ -548,4 +560,10 @@ def run():
 
 if not getattr(builtins, "CENIZA_NO_BUILD", False):
     # CENIZA_ENV=ground rebuilds only the ground (less to store in version control).
-    run_ground() if os.environ.get("CENIZA_ENV") == "ground" else run()
+    only = os.environ.get("CENIZA_ENV")
+    if only == "ground_material":
+        build_ground()
+        finish_compilation()
+        unreal.log("ENV_MATERIALS ground material done")
+    else:
+        run_ground() if only == "ground" else run()
