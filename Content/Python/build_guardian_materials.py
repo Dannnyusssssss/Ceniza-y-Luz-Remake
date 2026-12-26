@@ -4,7 +4,7 @@ M_Guardian follows the route of the other enemies (Default Lit; bands and shadow
 makes it read as crystal: a rim that is stronger where the mask says the plate is thin, a carved reflection picked by the
 reflected direction, a hard glint and the painted glow. The Glow slot is unlit. Parameters for the game code:
   CoreGlow  multiplies the glow (1 at rest)        HitFlash  soft light tint, capped (the code limits its frequency)
-  Dissolve  0 whole, 1 gone, from the head down    (M_OutlineEnemy copy: same mask, so the contour goes with the body)
+  Dissolve  0 whole, 1 gone, from the head down    (M_OutlineGuardian, copy of the enemies contour: same mask, so the contour goes with the body)
 Nothing here depends on time: nothing pulses or blinks by itself.
 """
 import os
@@ -47,6 +47,7 @@ def build(enemy):
     F1, F2, F3 = enemy["F1"], enemy["F2"], enemy["F3"]
     m = enemy["get_material"]("M_Guardian")
     m.set_editor_property("used_with_skeletal_mesh", True)
+    m.set_editor_property("used_with_niagara_mesh_particles", True)  # pieces of the broken armour
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
 
@@ -126,6 +127,9 @@ def run():
     if original not in enemy["DISSOLVE_CODE"]:
         raise RuntimeError("Cambio el ruido de disolucion de los enemigos")
     enemy["DISSOLVE_CODE"] = enemy["DISSOLVE_CODE"].replace(original, turned)
+    # The contour of the enemies with the noise turned over is a material of its own, next to the Guardian.
+    make = enemy["get_material"]
+    enemy["get_material"] = lambda name: make("M_OutlineGuardian" if name == "M_OutlineEnemy" else name)
     build(enemy)
     eal.save_loaded_asset(enemy["build_outline"](), only_if_is_dirty=False)
 
@@ -140,7 +144,7 @@ def run():
         eal.save_loaded_asset(mi, only_if_is_dirty=False)
         return mi
 
-    outline = enemy["make_instance"]("MI_Guardian_Outline", "M_OutlineEnemy",
+    outline = enemy["make_instance"]("MI_Guardian_Outline", "M_OutlineGuardian",
                                      {"ObjectHeight": 400.0, "WidthPerCm": 0.0009}, {"OutlineColor": (0.0015, 0.001, 0.0035, 1.0)})
     eal.save_loaded_asset(outline, only_if_is_dirty=False)
     body = {slot: instance("MI_Guardian_" + slot, slot, "T_Guardian") for slot in ("Body", "Petal", "Glow")}

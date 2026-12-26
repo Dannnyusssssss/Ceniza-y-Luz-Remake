@@ -1,6 +1,8 @@
 """Small helpers shared by the Lumbre scripts (no side effects on import)."""
+import contextlib
 import csv
 import os
+import shutil
 
 import unreal
 
@@ -12,6 +14,29 @@ tools = unreal.AssetToolsHelpers.get_asset_tools()
 
 def project_path(*parts):
     return os.path.join(unreal.SystemLibrary.get_project_directory(), *parts)
+
+
+@contextlib.contextmanager
+def beside_assets(folder, sources):
+    """Copies of the source files in the disk folder of the assets, only while they are imported: an asset keeps the path of its
+    source relative when both are together and absolute (with the folders of this computer) when they are not. Import them
+    with unreal.TextureFactory: Interchange also keeps the absolute path in the names of its nodes."""
+    disk = project_path("Content", *folder.split("/")[2:])
+    copies = [os.path.join(disk, os.path.basename(source)) for source in sources]
+    for source, copy in zip(sources, copies):
+        if not os.path.isfile(source):
+            raise RuntimeError("Falta " + source)
+        if os.path.exists(copy):
+            raise RuntimeError("Ya existe " + copy)
+    os.makedirs(disk, exist_ok=True)
+    try:
+        for source, copy in zip(sources, copies):
+            shutil.copyfile(source, copy)
+        yield copies
+    finally:
+        for copy in copies:
+            if os.path.exists(copy):
+                os.remove(copy)
 
 
 def csv_rows(name):

@@ -285,6 +285,7 @@ def _init_state(rig, spec, D, pos):
 def _run(rig, specs, states, frames_D, frames_pos, order, speed):
     """Avanza la simulación por la secuencia `order` de fotogramas. Devuelve [(fotograma, {spec: puntos})]."""
     dt = 1.0 / 30.0 / SUBSTEPS
+    wind = speed if isinstance(speed, (list, tuple)) else [speed] * len(frames_D)
     out = []
     prev = None
     for fi in order:
@@ -295,7 +296,7 @@ def _run(rig, specs, states, frames_D, frames_pos, order, speed):
         res = {}
         for spec in specs:
             st = states[id(spec)]
-            _step_chain(rig, spec, st, D, pos, Dp, pp, body, speed, dt)
+            _step_chain(rig, spec, st, D, pos, Dp, pp, body, wind[fi], dt)
             heads = [rig.fk_pos(spec["bones"][0], D, pos)] + st["x"]
             if spec["bones"][0].startswith("skirt"):
                 body.add_chain("skirt", heads, 0.030)
@@ -307,7 +308,8 @@ def _run(rig, specs, states, frames_D, frames_pos, order, speed):
 
 
 def simulate(rig, frames_D, frames_pos, speed=0.0, loop=False, preroll=30):
-    """Simula todas las cadenas sobre poses ya resueltas (listas de D y pos por fotograma); modifica `frames_D`."""
+    """Simula todas las cadenas sobre poses ya resueltas (listas de D y pos por fotograma); modifica `frames_D`.
+    `speed`: la del viento en m/s, una para todo el clip o una lista con la de cada fotograma."""
     specs = [s for s in chain_specs(rig.L) if all(b in rig.H for b in s["bones"])]
     n = len(frames_D)
     states = {id(s): _init_state(rig, s, frames_D[0], frames_pos[0]) for s in specs}

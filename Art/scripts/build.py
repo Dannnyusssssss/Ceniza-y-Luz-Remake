@@ -103,6 +103,8 @@ MODELS["Cave"] = {"blend": "Art/source/cave.blend", "fbx": "Art/export", "kind":
 # --- Hito 5 G: el Guardián de Cristal, su coraza, la púa, el fragmento y sus clips (enemies/guardian_rig.py) ---
 MODELS["Guardian"] = {"blend": "Art/source/guardian.blend", "fbx": "Art/export", "kind": "props", "kit": "guardian_rig"}
 MODELS["NpcAnims"] = {"blend": "Art/source/npc_anims.blend", "fbx": "Art/export", "kind": "props", "kit": "npc_anims"}
+# --- Hito 5 G: los clips de habilidad de los gemelos, A_Air y A_Pulse (characters/skill_anims.py) ---
+MODELS["SkillAnims"] = {"blend": "Art/source/skill_anims.blend", "fbx": "Art/export", "kind": "props", "kit": "skill_anims"}
 
 
 def parse_args():

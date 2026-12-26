@@ -49,9 +49,10 @@ def build_system(name, emitters):
 
 
 def add_emitter(fx, ctx, label, colour, alpha, life, size, grow, burst=0, rate=0.0, radius=0.0, box=None, speed=0.0,
-                drag=0.0, gravity=0.0, local=False, material=MATERIAL, ribbon=0.0):
+                drag=0.0, gravity=0.0, local=False, material=MATERIAL, ribbon=0.0, mesh=None, mesh_scale=1.0):
     """One sprite emitter, or a ribbon of the given width through the particles (ribbon > 0). burst = particles spawned once; rate = per second while active. size grows from 1 to `grow` of
-    itself and the alpha falls to 0 along the life of each particle."""
+    itself and the alpha falls to 0 along the life of each particle. With `mesh` the particles are that mesh (its own
+    material), pointing where they fly, shrinking to a fifth."""
     emitter = ctx.add_empty_emitter(label)
     if local:
         emitter.set_local_space(True)
@@ -104,6 +105,10 @@ def add_emitter(fx, ctx, label, colour, alpha, life, size, grow, burst=0, rate=0
     put(init, "Color", fx.create_script_input_linear_color(unreal.LinearColor(colour[0], colour[1], colour[2], alpha)))
     put(init, "Sprite Size Mode", enum("ENiagara_SizeScaleMode.ENiagara_SizeScaleMode", "Uniform"))
     put(init, "Uniform Sprite Size", fx.create_script_input_float(size), True, True)
+    if mesh:
+        # Without the mode a mesh particle has no size of its own and is not drawn.
+        put(init, "Mesh Scale Mode", enum("ENiagara_SizeScaleMode.ENiagara_SizeScaleMode", "Uniform"))
+        put(init, "Mesh Uniform Scale", fx.create_script_input_float(1.0), True, True)
     if ribbon:
         put(init, "Ribbon Width Mode", enum("Ribbons/ENiagara_UnsetDirectSet.ENiagara_UnsetDirectSet", "Direct Set"))
         put(init, "Ribbon Width", fx.create_script_input_float(ribbon), True, True)
@@ -125,10 +130,18 @@ def add_emitter(fx, ctx, label, colour, alpha, life, size, grow, burst=0, rate=0
     module("ParticleState", "/Niagara/Modules/Update/Lifetime/ParticleState.ParticleState", cat.PARTICLE_UPDATE, [1, 1])
     fade = module("ScaleColor", "/Niagara/Modules/Update/Color/ScaleColor.ScaleColor", cat.PARTICLE_UPDATE)
     put(fade, "Scale Alpha", over_life(1.0, 0.0))
-    scale = module("ScaleSpriteSize", "/Niagara/Modules/Update/Size/ScaleSpriteSize.ScaleSpriteSize", cat.PARTICLE_UPDATE)
-    # Without the mode the module takes its default curve, which grows every sprite from nothing.
-    put(scale, "Scale Sprite Size Mode", enum("SpriteRenderer/ENiagara_ScaleSpriteSize.ENiagara_ScaleSpriteSize", "Uniform"))
-    put(scale, "Uniform Scale Factor", over_life(1.0, grow))
+    if mesh:
+        number = fx.create_script_input_float
+        shrink = module("ScaleMeshSize", "/Niagara/Modules/Update/Size/ScaleMeshSize.ScaleMeshSize", cat.PARTICLE_UPDATE)
+        put(shrink, "Scale Factor", dynamic("/Niagara/DynamicInputs/Lerp/Lerp_Vector.Lerp_Vector",
+            unreal.NiagaraScriptInputType.VEC3, A=fx.create_script_input_vector(unreal.Vector(1.0, 1.0, 1.0)),
+            B=fx.create_script_input_vector(unreal.Vector(0.2, 0.2, 0.2)), Alpha=fx.create_script_input_linked_parameter(
+                "Particles.NormalizedAge", unreal.NiagaraScriptInputType.FLOAT)))
+    else:
+        scale = module("ScaleSpriteSize", "/Niagara/Modules/Update/Size/ScaleSpriteSize.ScaleSpriteSize", cat.PARTICLE_UPDATE)
+        # Without the mode the module takes its default curve, which grows every sprite from nothing.
+        put(scale, "Scale Sprite Size Mode", enum("SpriteRenderer/ENiagara_ScaleSpriteSize.ENiagara_ScaleSpriteSize", "Uniform"))
+        put(scale, "Uniform Scale Factor", over_life(1.0, grow))
     if speed or gravity:
         if gravity:
             fall = module("GravityForce", "/Niagara/Modules/Update/Forces/GravityForce.GravityForce", cat.PARTICLE_UPDATE)
@@ -139,9 +152,18 @@ def add_emitter(fx, ctx, label, colour, alpha, life, size, grow, burst=0, rate=0
         module("SolveForcesAndVelocity", "/Niagara/Modules/Solvers/SolveForcesAndVelocity.SolveForcesAndVelocity",
                cat.PARTICLE_UPDATE)
 
-    kind = "Ribbon" if ribbon else "Sprite"
-    renderer = unreal.NiagaraRibbonRendererProperties() if ribbon else unreal.NiagaraSpriteRendererProperties()
-    renderer.set_editor_property("material", unreal.load_asset(material))
+    if mesh:
+        kind = "Mesh"
+        renderer = unreal.NiagaraMeshRendererProperties()
+        piece = unreal.NiagaraMeshRendererMeshProperties()
+        piece.set_editor_property("mesh", unreal.load_asset(mesh))
+        piece.set_editor_property("scale", unreal.Vector(mesh_scale, mesh_scale, mesh_scale))
+        renderer.set_editor_property("meshes", [piece])
+        renderer.set_editor_property("facing_mode", unreal.NiagaraMeshFacingMode.VELOCITY)
+    else:
+        kind = "Ribbon" if ribbon else "Sprite"
+        renderer = unreal.NiagaraRibbonRendererProperties() if ribbon else unreal.NiagaraSpriteRendererProperties()
+        renderer.set_editor_property("material", unreal.load_asset(material))
     emitter.add_renderer(kind + "Renderer", renderer)
     emitter.set_enabled(True)
 

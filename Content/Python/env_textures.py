@@ -10,7 +10,7 @@ import tempfile
 
 import unreal
 
-from lumbre_common import eal, mel, project_path
+from lumbre_common import beside_assets, eal, mel, project_path
 
 TEX = "/Game/Materials/Env/Textures"
 GROUND_MAPS = ("T_GroundPave", "T_GroundSoil", "T_GroundGrass")  # only M_EnvGround uses them
@@ -35,17 +35,19 @@ def generate():
 
 
 def import_maps(folder, names, clamp=False):
-    tasks = []
-    for name in names:
-        task = unreal.AssetImportTask()
-        task.set_editor_property("filename", os.path.join(folder, name + ".png"))
-        task.set_editor_property("destination_path", TEX)
-        task.set_editor_property("destination_name", name)
-        task.set_editor_property("automated", True)
-        task.set_editor_property("replace_existing", True)
-        task.set_editor_property("save", False)
-        tasks.append(task)
-    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
+    with beside_assets(TEX, [os.path.join(folder, name + ".png") for name in names]) as copies:
+        tasks = []
+        for name, copy in zip(names, copies):
+            task = unreal.AssetImportTask()
+            task.set_editor_property("filename", copy)
+            task.set_editor_property("destination_path", TEX)
+            task.set_editor_property("destination_name", name)
+            task.set_editor_property("automated", True)
+            task.set_editor_property("replace_existing", True)
+            task.set_editor_property("save", False)
+            task.set_editor_property("factory", unreal.TextureFactory())
+            tasks.append(task)
+        unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
     for name in names:
         tex = unreal.load_asset(TEX + "/" + name)
         if tex is None:
@@ -57,6 +59,7 @@ def import_maps(folder, names, clamp=False):
         address = unreal.TextureAddress.TA_CLAMP if clamp else unreal.TextureAddress.TA_WRAP
         tex.set_editor_property("address_x", address)
         tex.set_editor_property("address_y", address)
+        tex.set_editor_property("composite_texture_mode", unreal.CompositeTextureMode.CTM_DISABLED)
         eal.save_loaded_asset(tex, only_if_is_dirty=False)
         unreal.log("ENV_TEX %s %dx%d" % (name, tex.blueprint_get_size_x(), tex.blueprint_get_size_y()))
 

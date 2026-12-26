@@ -4,7 +4,7 @@ Result (reproducible: running it again replaces the same assets, nothing is dupl
   /Game/Characters/Shared/SKEL_Twins        shared skeleton of Alba and Ciro (79 bones)
   /Game/Characters/Alba/SK_Alba, T_Alba_Face, T_Alba_Body, T_Alba_Hair (painted clothes and hair)
   /Game/Characters/Ciro/SK_Ciro, T_Ciro_Face, T_Ciro_Body, T_Ciro_Hair (painted clothes and hair)
-  /Game/Characters/Shared/Anims/A_*         the 9 clips, once, on SKEL_Twins (30 fps, no root motion)
+  /Game/Characters/Shared/Anims/A_*         the 11 clips, once, on SKEL_Twins (30 fps, no root motion)
   /Game/Props/Blade/SM_Blade, /Game/Props/Dummy/SM_Dummy (simple collision)
 Both meshes carry the socket weapon_r. HeightScale is NOT applied here: the game scales the mesh component.
 
@@ -25,7 +25,8 @@ BLADE_DIR = "/Game/Props/Blade"
 DUMMY_DIR = "/Game/Props/Dummy"
 SKEL_PATH = SHARED_DIR + "/SKEL_Twins"
 EXPECTED_BONES = 79
-CLIPS = ("A_Idle", "A_Walk", "A_Run", "A_Dodge", "A_Attack1", "A_Attack2", "A_Attack3", "A_Hurt", "A_Fall")
+CLIPS = ("A_Idle", "A_Walk", "A_Run", "A_Dodge", "A_Attack1", "A_Attack2", "A_Attack3", "A_Hurt", "A_Fall",
+         "A_Air", "A_Pulse")
 LOD_COUNT = 3
 PAINTED = {"Alba": ("Body", "Hair"), "Ciro": ("Body", "Hair")}  # slots with their own painted texture T_<Name>_<Slot>
 
@@ -69,6 +70,8 @@ def make_pipeline(kind, skeleton=None):
         ap.set_editor_property("import_bone_tracks", True)
         ap.set_editor_property("use30_hz_to_bake_bone_animation", True)
         ap.set_editor_property("remove_curve_redundant_keys", False)
+        # Armature-only files carry no bind pose: take frame 0 on purpose instead of warning that it had to.
+        p.common_skeletal_meshes_and_animations_properties.set_editor_property("use_t0_as_ref_pose", True)
     if skeleton is not None:
         p.common_skeletal_meshes_and_animations_properties.set_editor_property("skeleton", skeleton)
     return p
@@ -290,10 +293,10 @@ def import_characters():
             import_texture("T_%s_%s" % (name, slot), folder, painted=True)
 
 
-def import_anims():
+def import_anims(clips=CLIPS):
     eal.make_directory(ANIM_DIR)
     skel = unreal.load_asset(SKEL_PATH)
-    for clip in CLIPS:
+    for clip in clips:
         import_file(os.path.join(export_dir(), clip + ".fbx"), ANIM_DIR, make_pipeline("anim", skel))
         anim = unreal.load_asset("%s/%s" % (ANIM_DIR, clip))
         if not isinstance(anim, unreal.AnimSequence):
@@ -347,6 +350,13 @@ def import_props():
 
 
 def run():
+    # CENIZA_CLIPS="A_Air,A_Pulse" imports only those clips and rewrites nothing else.
+    only = [c for c in os.environ.get("CENIZA_CLIPS", "").split(",") if c]
+    if only:
+        if any(c not in CLIPS for c in only) or not skeleton_is_current():
+            raise RuntimeError("CENIZA_CLIPS: clip desconocido o falta el esqueleto actual: %s" % only)
+        import_anims(only)
+        return
     import_characters()
     import_anims()
     import_props()
