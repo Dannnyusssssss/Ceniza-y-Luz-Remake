@@ -17,6 +17,11 @@ def segment_distance(x, y, p):
     return math.hypot(x - ax - t * dx, y - ay - t * dy), (ax + t * dx, ay + t * dy)
 
 
+# Where these groups stood when the Bosque was sown: they moved away from the arrival points afterwards, and the seeded
+# decoration keeps its places (the look of the zone does not change).
+SOWN_AT = {"Bosque.E03": (200, -900), "Bosque.E04": (2300, -1000), "Bosque.E05": (2700, 1400)}
+
+
 class Spots:
     """Where decoration may not go."""
 
@@ -26,7 +31,9 @@ class Spots:
         self.rects = [(b["X"], b["Y"], b["halfX"], b["halfY"]) for b in zone["blocks"]]
         self.rects += [(s["X"], s["Y"], s["sizeX"] / 2, s["sizeY"] / 2) for s in zone["structures"]]
         for key in ("entries", "chests", "beacons", "npcs", "signs", "crystals", "gates", "enemies"):
-            self.circles += [(i["X"], i["Y"], 220.0) for i in zone.get(key, [])]
+            for i in zone.get(key, []):
+                x, y = SOWN_AT.get(i.get("id"), (i["X"], i["Y"]))
+                self.circles.append((x, y, 220.0))
         for extra in (zone.get("dummy"), zone.get("altar")):
             if extra:
                 self.circles.append((extra["X"], extra["Y"], 300.0))

@@ -226,12 +226,12 @@
       "enemies": [
         {"id": "Bosque.E01", "X": -1900, "Y": -700, "spread": 160, "kinds": ["Brumilla", "Brumilla"]},
         {"id": "Bosque.E02", "X": -1400, "Y": 2000, "spread": 200, "kinds": ["Brumilla", "Brumilla", "Brumilla"]},
-        {"id": "Bosque.E03", "X": 200, "Y": -900, "spread": 200, "kinds": ["Brumilla", "Brumilla", "Tirador"]},
-        {"id": "Bosque.E04", "X": 2300, "Y": -1000, "spread": 200, "kinds": ["Acechador", "Brumilla", "Brumilla"]},
+        {"id": "Bosque.E03", "X": 100, "Y": -1200, "spread": 200, "kinds": ["Brumilla", "Brumilla", "Tirador"]},
+        {"id": "Bosque.E04", "X": 2300, "Y": -1500, "spread": 200, "kinds": ["Acechador", "Brumilla", "Brumilla"]},
         {
           "id": "Bosque.E05",
-          "X": 2700,
-          "Y": 1400,
+          "X": 2950,
+          "Y": 1950,
           "spread": 220,
           "kinds": ["Brumilla", "Brumilla", "Brumilla", "Tirador"]
         }

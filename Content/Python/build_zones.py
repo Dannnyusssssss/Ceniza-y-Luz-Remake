@@ -1,11 +1,13 @@
-"""Builds /Game/Maps/L_Lumbre and /Game/Maps/L_Bosque from Data/Zones.json and Data/Puzzles.json (centimetres): ground, hills,
+"""Builds /Game/Maps/L_Lumbre, L_Bosque, L_Cienaga and L_Cueva from Data/Zones.json and Data/Puzzles.json (centimetres): ground, hills,
 paths, blocks, structures, trees and rocks (fixed seed), chests, beacons, people, signs, gates, puzzle pieces, entry points,
 exits, enemy points, light, post-process and the NavMesh of both agents. Placement only. It rebuilds the maps in place, so do
 not edit them by hand. Run: ./Scripts/import.ps1 -Script build_zones.py   (needs the materials, props, characters and
-import_scenery.py).
+import_scenery.py; the two wild zones, in zones_wilds*.py, also build_zone_materials.py, import_zone_props.py and
+build_zone_fx.py).
 
 Actors the game looks up: label and first tag = id, second tag = kind (see zones_common.py). Kinds: Entry, Chest, Beacon, Npc,
-Sign, Gate, Exit, EnemyGroup, Switch, Mural, Reset, PushBlock, Plate, Solid, Structure, Block. Also "PlayerStart" (default
+Sign, Gate, Exit, EnemyGroup, Switch, Mural, Reset, PushBlock, Plate, Solid, Structure, Block, PulseTarget, Shrine, Crack,
+BossRoom. Also "PlayerStart" (default
 entry of the zone), "Dummy" and "Altar" (Lumbre). Cameras Cam_* are only for capture.ps1 -Map.
 """
 import collections
@@ -24,6 +26,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import env_textures  # noqa: E402
 import zones_pieces as pieces  # noqa: E402
 import zones_village as village  # noqa: E402
+import zones_wilds  # noqa: E402
+import zones_wilds_sync  # noqa: E402
 from zones_camera import camera_bodies  # noqa: E402
 from zones_corner import corner  # noqa: E402
 from zones_scatter import scatter, segment_distance  # noqa: E402
@@ -31,8 +35,8 @@ from zones_common import (ELL, ENV, Level, build_crescent, build_ground_mesh, bu
                           spawn_light_and_post)
 
 MAPS = "/Game/Maps"
-ZONES = ("Lumbre", "Bosque")
-DEFAULT_ENTRY = {"Lumbre": "Start", "Bosque": "FromLumbre"}
+ZONES = ("Lumbre", "Bosque", "Cienaga", "Cueva")
+DEFAULT_ENTRY = {"Lumbre": "Start", "Bosque": "FromLumbre", "Cienaga": "FromBosque", "Cueva": "FromCienaga"}
 
 # tag: (location, target)
 CAMERAS = {
@@ -177,7 +181,7 @@ def markers(lv):
         lv.mesh("/Game/Props/Blade/SM_Blade", (a["X"], a["Y"], 190), rotation=rot(pitch=-90), ident="Altar", kind="Altar",
                 collide=False, movable=True)
         lv.light((a["X"] - 60, a["Y"], 190), (170, 220, 255), 6.0, 600.0)
-    for i, c in enumerate(z["crystals"]):
+    for i, c in enumerate([] if z["id"] in zones_wilds.ZONES else z["crystals"]):  # the wild zones dress their own
         gz = lv.ground(c["X"], c["Y"])
         name = "SM_CrystalA" if i % 2 == 0 else "SM_CrystalB"
         # Unseen body around the base and the spikes of the model.
@@ -198,8 +202,8 @@ def sign_yaw(zone, s):
     return math.degrees(math.atan2(py - s["Y"], px - s["X"]))
 
 
-def build_zone(zone, puzzles, npcs):
-    lv = Level(zone)
+def build_village_or_forest(lv, puzzles, npcs):
+    zone = lv.zone
     spawn_light_and_post(zone["id"])
     terrain(lv)
     blocks(lv, puzzles)
@@ -224,12 +228,21 @@ def build_zone(zone, puzzles, npcs):
         village.dress(lv)
         corner(lv)
     village.flush(lv)
+
+
+def build_zone(zone, puzzles, npcs):
+    lv = Level(zone)
+    if zone["id"] in zones_wilds.ZONES:
+        zones_wilds.build(lv, puzzles, npcs, sign_yaw)
+        markers(lv)
+    else:
+        build_village_or_forest(lv, puzzles, npcs)
     camera_bodies(lv, ELL.get_all_level_actors())
     side = lambda half: (half + 100.0) * 2.0 / 200.0  # noqa: E731
     vol = ELL.spawn_actor_from_class(unreal.NavMeshBoundsVolume, unreal.Vector(0, 0, 300))
     vol.set_actor_scale3d(unreal.Vector(side(zone["halfX"]), side(zone["halfY"]), 4.0))
     vol.set_actor_label("NavBounds_" + zone["id"])
-    for tag, (loc, target) in CAMERAS[zone["id"]].items():
+    for tag, (loc, target) in CAMERAS.get(zone["id"], {}).items():
         lv.camera(tag, loc, target)
 
 
@@ -238,24 +251,35 @@ def map_path(zone_id):
 
 
 def check_nav(zone):
-    """Every entry, enemy group and chest must be on the NavMesh and reachable from the default entry (gates and push blocks
-    do not cut the NavMesh)."""
+    """Every entry, enemy group, chest and neighbour (in the wild zones also beacons, shrines, signs and exits) must be on the
+    NavMesh and reachable from the default entry, or in the Cave also from the one beyond the great crack, which is only
+    crossed with the Impulse (gates and push blocks do not cut the NavMesh; water and cracks do)."""
     world = ELL.get_editor_world()
     lv = Level(zone)
     nav = unreal.NavigationSystemV1
-    start = next(e for e in zone["entries"] if e["id"] == DEFAULT_ENTRY[zone["id"]])
-    origin = unreal.Vector(start["X"], start["Y"], lv.ground(start["X"], start["Y"]) + 50)
+    starts = [DEFAULT_ENTRY[zone["id"]]] + (["Medio"] if zone["id"] == "Cueva" else [])
+
+    def project(p):
+        loc = unreal.Vector(p["X"], p["Y"], lv.ground(p["X"], p["Y"]) + 30)
+        return nav.project_point_to_navigation(world, loc, None, None, unreal.Vector(180, 180, 150))
+
+    def walks(origin, hit):
+        path = nav.find_path_to_location_synchronously(world, origin, hit)
+        return path is not None and not path.is_partial()
+
+    origins = [project(e) for e in zone["entries"] if e["id"] in starts]
     bad = []
     points = zone["entries"] + zone["enemies"] + zone["chests"] + zone["npcs"]
+    if zone["id"] in zones_wilds.ZONES:
+        points = points + zone["beacons"] + zone["shrines"] + zone["signs"] + zone["exits"]
     for p in points:
-        loc = unreal.Vector(p["X"], p["Y"], lv.ground(p["X"], p["Y"]) + 30)
-        hit = nav.project_point_to_navigation(world, loc, None, None, unreal.Vector(180, 180, 150))
+        hit = project(p)
         if hit is None:
             bad.append(p["id"] + " (off the NavMesh)")
-            continue
-        path = nav.find_path_to_location_synchronously(world, origin, hit)
-        if path is None or path.is_partial():
+        elif not any(walks(origin, hit) for origin in origins if origin is not None):
             bad.append(p["id"] + " (no full path)")
+    if zone["id"] == "Cueva" and len(origins) == 2 and None not in origins and walks(origins[0], origins[1]):
+        bad.append("the great crack can be walked around")
     unreal.log("ZONES NAV %s: %d of %d points reachable %s" % (zone["id"], len(points) - len(bad), len(points), bad))
     return not bad
 
@@ -330,6 +354,13 @@ def run():
         navmesh_phase(os.environ["CENIZA_ZONE_NAV"])
         return
     zones, puzzles, npcs = load_data()
+    synced = os.environ.get("CENIZA_ZONE_SYNC")
+    if synced:  # only the points of the data: the built map keeps its look
+        ELL.load_level(map_path(synced))
+        zones_wilds_sync.sync_points(zones[synced])
+        ELL.save_current_level()
+        launch_navmesh_phase(synced)
+        return
     eal.make_directory(MAPS)
     build_mist()
     build_crescent()
