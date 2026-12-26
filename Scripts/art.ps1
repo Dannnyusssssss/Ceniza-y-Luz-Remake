@@ -17,14 +17,16 @@
 #                                         FBX whose geometry changed, and so does Nature
 #   ./Scripts/art.ps1 -Only Swamp         Hito 5 D: Swamp (trees, roots, reeds, lily pads, shore, puzzle torch, ability shrine) |
 #                                         Cave (walls, ceiling, cracks, prism, crystals, barrier, shadow gate) (previews\hito5\D\)
+#   ./Scripts/art.ps1 -Only Guardian      Hito 5 G: SK_Guardian and SK_GuardianArmor (painted textures), ground spike, flying
+#                                         shard and the clips A_Guardian_*; always built from scratch, about 5 min (previews\hito5\G\)
 #   ./Scripts/art.ps1 -PreviewsOnly       only renders the previews from the existing .blend files
 #   ./Scripts/art.ps1 -NoPreviews         builds and exports without rendering previews
 #   ./Scripts/art.ps1 -OutRoot <dir>      writes .blend/FBX/textures under <dir>\Art\... instead of the repo (trials)
 # Models listed in $HandEdited were retouched by hand: their .blend is exported as is, never regenerated.
 # Fails with a non-zero exit code if Blender fails or a model breaks its budget or checks.
 param(
-	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'NpcAnims')]
-	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'NpcAnims'),
+	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims')]
+	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims'),
 	[switch]$PreviewsOnly,
 	[switch]$NoPreviews,
 	[string]$PreviewDir = '',
@@ -51,7 +53,7 @@ foreach ($model in $Only)
 {
 	if (-not $customPreviewDir)
 	{
-		$PreviewDir = if ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } elseif ($lumbreModels -contains $model) { Get-OutputDir 'previews\hito4\D' } elseif ($model -eq 'Nature') { Get-OutputDir 'previews\hito45\C' } elseif ($model -eq 'Village') { Get-OutputDir 'previews\hito45\D1' } elseif ($sceneryModels -contains $model) { Get-OutputDir 'previews\hito45\D2' } elseif ($zoneModels -contains $model) { Get-OutputDir 'previews\hito5\D' } else { Get-OutputDir 'previews\hito2\B' }
+		$PreviewDir = if ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } elseif ($lumbreModels -contains $model) { Get-OutputDir 'previews\hito4\D' } elseif ($model -eq 'Nature') { Get-OutputDir 'previews\hito45\C' } elseif ($model -eq 'Village') { Get-OutputDir 'previews\hito45\D1' } elseif ($sceneryModels -contains $model) { Get-OutputDir 'previews\hito45\D2' } elseif ($zoneModels -contains $model) { Get-OutputDir 'previews\hito5\D' } elseif ($model -eq 'Guardian') { Get-OutputDir 'previews\hito5\G' } else { Get-OutputDir 'previews\hito2\B' }
 	}
 	$mode = if ($PreviewsOnly) { 'previews' } elseif ($HandEdited -contains $model) { 'export' } else { 'generate' }
 	$log = Join-Path $logDir "art_$($model.ToLower()).log"
@@ -92,7 +94,7 @@ foreach ($model in $Only)
 		if ($props -contains 'same_skeleton_as_alba') { Write-Host "  mismo esqueleto que Alba (lista y orden): $($r.same_skeleton_as_alba)" }
 		if ($props -contains 'same_skeleton_as_twins') { Write-Host "  mismo esqueleto que los gemelos (lista, orden y pose): $($r.same_skeleton_as_twins), diferencia $($r.rest_pose_max_diff_cm) cm" }
 	}
-	if ($enemyModels -contains $model -and $props -contains 'clips')
+	if (($enemyModels -contains $model -or $model -eq 'Guardian') -and $props -contains 'clips')
 	{
 		foreach ($c in $r.clips.PSObject.Properties)
 		{
@@ -126,6 +128,16 @@ foreach ($model in $Only)
 				$v.triangles, (@($v.materials) -join ', '), ($v.size_cm -join ' x '), $v.normal_error_deg.mean)
 		}
 		if ($props -contains 'written') { Write-Host "  FBX escritos (los demas no cambian): $(@($r.written) -join ', ')" }
+	}
+	if ($model -eq 'Guardian' -and $props -contains 'props')  # Hito 5 G
+	{
+		foreach ($q in $r.props.PSObject.Properties)
+		{
+			Write-Host ("  {0}: triangulos {1}  materiales {2}  de ({3}) a ({4}) cm" -f $q.Name, $q.Value.triangles, (@($q.Value.materials) -join ', '),
+				($q.Value.min_cm -join ', '), ($q.Value.max_cm -join ', '))
+		}
+		foreach ($t in @($r.textures)) { Write-Host "  textura $($t.file): $($t.size -join ' x '), $($t.mb) MB" }
+		Write-Host "  malla y coraza juntas: $($r.total_triangles) triangulos; $($r.bones) huesos"
 	}
 	if ($model -eq 'NpcAnims' -and $props -contains 'clips')
 	{

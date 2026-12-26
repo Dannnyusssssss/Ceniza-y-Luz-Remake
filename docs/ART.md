@@ -15,6 +15,7 @@ Requisitos: Blender (versión fija del proyecto) y la variable de entorno `BLEND
 | `./Scripts/art.ps1 -Only Ciro` | Un modelo (`Alba`, `Ciro`, `Blade`, `Dummy`, `Anims`, `Brumilla`, `Acechador`, `Coloso`, `Tirador`, `Projectile`) |
 | `./Scripts/art.ps1 -Only Sanctuary` | Escenario: `Nature`, `Village`, `Sanctuary`, `Forest`, `Puzzles`, `Trees`, `Houses`; y `NpcAnims`, el reposo de los vecinos |
 | `./Scripts/art.ps1 -Only Swamp` | Entorno por zonas: `Swamp` (Ciénaga de Ecos) y `Cave` (Cueva de Prisma) |
+| `./Scripts/art.ps1 -Only Guardian` | El Guardián de Cristal, con su coraza, la púa, el fragmento, las texturas y los clips |
 | `./Scripts/art.ps1 -NoPreviews` | Sin vistas previas (más rápido) |
 | `./Scripts/art.ps1 -PreviewsOnly` | Solo las vistas previas, desde los `.blend` existentes |
 | `./Scripts/art.ps1 -OutRoot <carpeta>` | Escribe `.blend`, FBX y texturas en `<carpeta>\Art\...` (pruebas) |
@@ -49,6 +50,7 @@ acción `A_*` de `anims.blend`).
 | `Art/scripts/enemies/coloso.py` | `SK_Coloso.fbx`, `A_Coloso_*.fbx` | Coloso de Bruma |
 | `Art/scripts/enemies/tirador.py` | `SK_Tirador.fbx`, `A_Tirador_*.fbx` | Tirador de Ceniza |
 | `Art/scripts/enemies/projectile.py` | `SM_TiradorProjectile.fbx` | Bola de brasa del Tirador |
+| `Art/scripts/enemies/guardian_*.py` | `SK_Guardian*.fbx`, `SM_Guardian*.fbx`, `T_Guardian*_*.png`, `A_Guardian_*.fbx` | Guardián de Cristal (ver su apartado) |
 
 Los `.blend` de los enemigos son `Art/source/<nombre>.blend` (el proyectil, `tirador_projectile.blend`).
 
@@ -273,8 +275,9 @@ Tirador se arquea hacia atrás, sube el cañón y se hincha, y el Coloso levanta
 | `SK_Ciro` | ≤ 280 000 | ≤ 6 | ≤ 90 | ≤ 2048² (la cara, 4096 × 1024) |
 | Objetos (`SM_Blade`, `SM_Dummy`, `SM_TiradorProjectile`) | ≤ 5 000 | ≤ 2 | 0 | — |
 | Enemigos (`SK_Brumilla`, `SK_Acechador`, `SK_Coloso`, `SK_Tirador`) | ≤ 25 000 | ≤ 4 | ≤ 40 | ≤ 2048² |
+| Jefe (`SK_Guardian` con `SK_GuardianArmor`) | ≤ 40 000 | ≤ 4 | ≤ 40 | ≤ 2048² |
 
-Los LOD se generan en Unreal, salvo los de la naturaleza y el pueblo. Los enemigos tienen tres; los que perderían las
+Los LOD se generan en Unreal, salvo los de la naturaleza, el pueblo, las zonas y la púa y el fragmento del Guardián. Los enemigos tienen tres; los que perderían las
 pupilas o los rasgos de la cara conservan más triángulos (tabla `LOD_OVERRIDES` de `Content/Python/import_enemies.py`,
 como parte del LOD 0): Coloso 90 % y 75 % en LOD 1 y 2; Acechador y Tirador 25 % en LOD 2 (por defecto, 25 % y 12,5 %).
 `CENIZA_LODS_ONLY=1` rehace solo los LOD de las mallas ya importadas. `./Scripts/art.ps1` reimporta cada FBX y comprueba: triángulos, materiales,
@@ -651,6 +654,12 @@ LOD 0. El importador invierte el eje Y: aquí las orientaciones son ya las de Un
 | | `SM_AbilityShrine` | 2 424 / 604 | 193 × 194, z −29 a 217 | `Stone`, `Glow`, `Crystal` |
 | `Cave` | `SM_CaveWallA` | 1 823 / 464 | 506 × 185, z −103 a 1490 | `Stone` |
 | | `SM_CaveWallB` | 1 995 / 580 | 507 × 181, z −124 a 1472 | `Stone`, `Crystal` |
+| | `SM_CaveWallC` | 1 537 / 401 | 633 × 224, z −95 a 1541 | `Stone` |
+| | `SM_CaveWallD` | 1 984 / 503 | 563 × 221, z −95 a 1504 | `Stone` |
+| | `SM_CaveBoulder` | 969 / 259 | 320 × 176, z −24 a 93 | `Stone` |
+| | `SM_CaveFloorSlabA` | 734 / 183 | 240 × 191, z −13 a 3,5 | `Stone` |
+| | `SM_CaveFloorSlabB` | 346 / 87 | 157 × 146, z −13 a 3,5 | `Stone` |
+| | `SM_CaveFloorSlabC` | 326 / 81 | 141 × 108, z −13 a 3,5 | `Stone` |
 | | `SM_CaveWallCorner` | 2 307 / 596 | 358 × 361, z −119 a 1518 | `Stone` |
 | | `SM_CaveWallEnd` | 1 594 / 362 | 298 × 278, z −94 a 1515 | `Stone` |
 | | `SM_CaveArch` | 3 621 / 965 | 980 × 435, z −98 a 1524 | `Stone` |
@@ -697,13 +706,18 @@ Las hojas de los dos árboles siguen el contrato de los demás árboles; las de 
 - **Pared de la Cueva:** tramos de 400 cm; la sala queda hacia +Y y la esquina ocupa 200 cm de cada pared (sala hacia +X +Y). `SM_CaveArch`
   sustituye a dos tramos y deja una boca de 640 × 385 con un túnel ciego: es para las salidas del perímetro. `SM_CaveRidge` (400 × 120 × 300) separa salas
   y se ve por las dos caras. `SM_CaveWallEnd` remata una pared suelta.
+- **Variantes de pared:** `SM_CaveWallC` (estratos inclinados que cortan las hiladas) y `SM_CaveWallD` (contrafuerte) sustituyen a A o B en
+  cualquier tramo. El contrafuerte de la D sale hasta 125 cm a la altura del jugador (las demás, 65 como mucho) y pide una caja de colisión propia:
+  230 de ancho, 130 hacia la sala y 270 de alto. No conviene poner dos D seguidas.
+- **Peñasco y losas:** `SM_CaveBoulder` se apoya al pie de la pared, con el origen a unos 55 cm de ella y lo alto hacia la roca. Las tres losas van a
+  z 0 con cualquier giro, sin colisión; sobresalen 3,5 cm y el faldón baja a −13 para tapar el terreno ondulado. No deben montarse unas sobre otras.
 - **Techo:** losetas de 800 × 800 con el origen en z 1 400, giradas de 90 en 90. Lo más bajo queda a 1 290 (losetas) y a 1 213 (estalactitas).
 - **Barrera:** al romperse se cambia `SM_CrystalBarrier` por sus ocho trozos, cada uno con el origen en su centro y sin giro. Posición respecto a la barrera
   (X, Y, Z en Unreal): `P1` (−210, 3, 80); `P2` (−76, −13, 80); `P3` (36, 0, 88); `P4` (206, 0, 79); `P5` (−222, 1, 203); `P6` (−46, −2, 218); `P7` (97, −13, 195); `P8` (221, −1, 204).
 - **Cambio de LOD** (cámara del juego, 100°): árboles 20, 38 y 60 m; juncos altos 22 m; raíces 25 m; orilla, grieta y racimo mediano 35 m;
-  antorcha, altar, prisma, columna, barrera, puerta y racimo grande 40 m; paredes y techo 45 m. Las láminas de vista previa miden la diferencia de cada cambio.
+  antorcha, altar, prisma, columna, barrera, puerta y racimo grande 40 m; paredes y techo 45 m; peñasco 35 m; losas 25 m. Las láminas de vista previa miden la diferencia de cada cambio.
 
-La comprobación añade: encaje de los extremos de la orilla, altura libre bajo el techo, saliente de paredes y losas, boca del arco despejada y
+La comprobación añade: encaje de los extremos de la orilla, altura libre bajo el techo, saliente de paredes y losas (las del suelo, 4 cm como mucho), boca del arco despejada y
 que los trozos rehagan la barrera (3 cm).
 
 ### Ciénaga y Cueva en Unreal
@@ -718,12 +732,80 @@ las piezas reutilizables para montar los mapas.
   translúcidas, no aditivas).
 - **Ciénaga:** sol bajo y pálido con relleno sin sombras, niebla exponencial en dos capas y bancos de bruma quietos (niebla
   local). Sin niebla volumétrica: no mejoraba el aspecto y costaba más.
-- **Cueva:** sin sol visible ni Lumen; dos luces direccionales suaves (una sin sombras), luz de cielo violeta y pocas luces
-  puntuales sin sombra junto a los cristales. El brillo de los cristales es constante. Techo a 14 m.
+- **Cueva:** sin sol visible ni Lumen; dos luces direccionales suaves (una sin sombras), luz de cielo casi neutra y pocas luces
+  puntuales sin sombra junto a los cristales. El brillo de los cristales es constante. Techo a 14 m. Roca gris pizarra con tres matices: los únicos
+  acentos saturados son los cristales azules y magenta. Sombras neutras (`MI_PP_Anime_Cueva`) y una luz de relleno y contorno sobre los personajes
+  (`M_PP_CharLight`). Las paredes mezclan las piezas A a D con distinto matiz, fondo y altura, con peñascos al pie; puentes y caminos llevan losas y empedrado.
+- **Puzzles:** antorchas y prismas en piedra oscura con contorno de tinta. Apagados, símbolos claros mates y sin llama; encendidos, símbolos brillantes, llama
+  o cristal y una luz fija. Los símbolos se distinguen por la forma, no solo por el color.
+- **Altares de habilidad:** gema flotante, aro de piedras y haz de luz quieto (`M_ZoneBeam`), visibles desde lejos; aprendida la habilidad queda una gema
+  apagada. El haz se desvanece con la cámara entre 8 y 3 m, para no velar la pantalla. `SM_ZoneGem`, `SM_ZoneHalo` y `SM_ZoneBeam` se generan en
+  `build_zone_materials.py`.
 - **Instancias:** todo lo repetido va en ISM o HISM; la hierba se reduce en las calidades bajas.
 - **Efectos:** `NS_PulseCast`, `NS_PulseFlight`, `NS_PulseImpact`, `NS_DashTrail`, `NS_DashTrail_Reduced` (para «Reducir
   movimiento») y `NS_BarrierBreak`. Cada acción es un destello suave que solo se apaga; el juego debe pasarlo por el limitador de
   destellos y quitarlo con «Reducir parpadeo».
+- **Pulso de Luz:** cometa cálido (cabeza en estrella y estela continua), aro y estrella al lanzar y al impactar. Núcleo claro y borde oscuro, para leerse
+  sobre fondo claro u oscuro. Cada efecto sube y baja una sola vez.
+- **Importación sin regrabados:** `import_zone_props.py` solo importa las mallas que faltan o cuyo FBX es más nuevo (`CENIZA_MESHES` fuerza las que se
+  indiquen); `build_zone_materials.py` rehace maestros y mallas de marcas solo si cambia su código (`zone_material_signatures.json`;
+  `CENIZA_ZONE_REBUILD=1` lo rehace todo) y las instancias solo si cambia un valor.
+
+## Guardián de Cristal
+
+Jefe de la Cueva: un capullo de cristal que flota, con cinco pétalos de dos tramos, núcleo dorado en el pecho y una sola rendija encendida por
+mirada. `./Scripts/art.ps1 -Only Guardian` lo construye entero (unos cinco minutos): malla, texturas, esqueleto, clips, LOD y comprobaciones.
+No admite el modo de solo exportar.
+
+| Módulo | Qué hace |
+|---|---|
+| `guardian_kit.py` | Piezas talladas: hojas con nervio, muescas y grosor, agujas biseladas, tubos, aros y gemas; reparto de la UV |
+| `guardian_body.py` | Volúmenes del cuerpo, de la coraza, de la púa y del fragmento, con sus pesos |
+| `guardian_paint.py` | Pintura y horneado de las texturas, punto a punto sobre la malla |
+| `guardian_rig.py` | Esqueleto, clips, LOD, exportación y comprobaciones |
+| `guardian_preview.py` | Material de prueba y vistas previas; no exporta nada |
+
+| Malla | Triángulos por LOD (los de las dos `SK_`, por reducción en Unreal: 50 % y 22 %, aproximados) | Ranuras | Texturas (color y normal; máscaras a la mitad) |
+|---|---|---|---|
+| `SK_Guardian` | 33 939 / 16 968 / 7 466 | `Body`, `Petal`, `Glow` | `T_Guardian_*`, 2048² |
+| `SK_GuardianArmor` | 6 017 / 3 007 / 1 444 | `Armor` | `T_GuardianArmor_*`, 1024² |
+| `SM_GuardianSpike` | 3 816 / 1 525 | `Crystal` | `T_GuardianSpike_*`, 1024² |
+| `SM_GuardianShard` | 578 / 230 | `Crystal` | `T_GuardianShard_*`, 256² |
+
+Presupuesto: 40 000 triángulos con la coraza puesta, 4 materiales y 40 huesos (usa 38). Alto: 4 m, del suelo a la cresta; flota a 18 cm. Los pétalos en reposo abarcan
+4,25 m; el radio de combate es de 1,3 m.
+
+- **Color** (sRGB): ya lleva pintados el degradado de cada placa, las facetas, los cantos claros, las vetas, la sombra de las juntas y el
+  rebote cálido del núcleo. No usa regiones ni color de vértice.
+- **Máscaras** (lineal): R emisivo (núcleo, rendija y grietas; el brillo es color × R), G translucidez (filos y cristales finos: ensancha el contraluz),
+  B brillo (cada faceta, el suyo).
+- **Normal** (tangente, verde hacia abajo): facetas pintadas, chaflanes y labios de las grietas.
+- **Material:** sombreado en tres bandas; contraluz = fresnel³ × (0,16 + 0,62 × G); reflejo de un cielo de tres tonos según la dirección reflejada, teñido
+  con el color y multiplicado por B elevado a 1,6; destello duro donde B es alto. Las caras van a una sola cara. Es la receta de
+  la vista previa: en el motor (`build_guardian_materials.py`) va iluminado como los demás enemigos, con las bandas de `M_PP_Anime`, y suma contraluz, reflejo
+  tallado, destello y emisivo. Parámetros: `CoreGlow`, `HitFlash` y `Dissolve` (de arriba abajo).
+- **Esqueleto:** `root`, `body`, `hips`, `chest`, `neck`, `head`, `core`, `tail_01` a `04`, `petal_<front|left|right|backleft|backright>_01` a `03` y
+  `armor_01` a `12`. La coraza usa el mismo esqueleto y sigue la pose del cuerpo. `core` admite escala para el latido.
+- **Coraza:** doce valvas que encajan entre los pétalos y los dejan libres, porque el Guardián ataca con ella puesta. Una valva por hueso: así
+  llegan de una en una en `Shield` y saltan por separado en `Stagger`.
+- **Púa:** origen a ras de suelo; baja a −42 cm para poder brotar. **Fragmento:** apunta a +X, origen en su centro.
+
+| Clip | Fotogramas | Impacto y fin del golpe | Contenido |
+|---|---|---|---|
+| `Idle` | 90, ciclo | | Flota y respira |
+| `Move` | 36, ciclo | | Una brazada de pétalos |
+| `Awaken` | 54 | | De capullo cerrado (su primer fotograma sirve de reposo dormido) a abierto |
+| `Sweep` | 93 | 35 y 48 | Aviso: los pétalos se estiran a un lado. Golpe: gira una vuelta entera |
+| `Spikes` | 89 | 41 y 56 | Aviso: pétalos clavados hacia el suelo |
+| `Shards` | 69 | 30 y 39 | Aviso: abanico completo. Golpe: latigazo hacia delante |
+| `Shield` | 54 | | Llega y se cierra la coraza |
+| `Stagger` | 96 | | La coraza salta y el cuerpo queda colgando, con el núcleo a la vista |
+| `Hurt` | 12 | | Sacudida corta |
+| `Defeat` | 78 | | Los pétalos se sueltan y el núcleo se apaga; la disolución la pone el material |
+
+Los tiempos salen de `Data/Guardian.json`. Todos los clips, salvo el final de `Defeat` y el principio de `Awaken`, empiezan y acaban en la pose de
+reposo. Se comprueban triángulos, ranuras, UV, huesos, pesos (cuatro como mucho), duración, raíz quieta, cierre de los ciclos y que la malla no
+baje del suelo (en `Spikes` los pétalos se clavan 10 cm).
 
 ## Lectura de los FBX en Unreal
 Las mallas con esqueleto se importan con el lector `ufbx` de Interchange (`Content/Python/fbx_reader.py`). El lector por

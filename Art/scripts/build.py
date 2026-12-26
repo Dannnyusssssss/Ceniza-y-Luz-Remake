@@ -100,6 +100,8 @@ MODELS["Houses"] = {"blend": "Art/source/houses.blend", "fbx": "Art/export", "ki
 # --- Hito 5 D: entorno de la Ciénaga y de la Cueva (props/zone_kit.py) ---
 MODELS["Swamp"] = {"blend": "Art/source/swamp.blend", "fbx": "Art/export", "kind": "props", "kit": "swamp"}
 MODELS["Cave"] = {"blend": "Art/source/cave.blend", "fbx": "Art/export", "kind": "props", "kit": "cave"}
+# --- Hito 5 G: el Guardián de Cristal, su coraza, la púa, el fragmento y sus clips (enemies/guardian_rig.py) ---
+MODELS["Guardian"] = {"blend": "Art/source/guardian.blend", "fbx": "Art/export", "kind": "props", "kit": "guardian_rig"}
 MODELS["NpcAnims"] = {"blend": "Art/source/npc_anims.blend", "fbx": "Art/export", "kind": "props", "kit": "npc_anims"}
 
 
