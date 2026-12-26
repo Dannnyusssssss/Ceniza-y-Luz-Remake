@@ -369,7 +369,7 @@ BOSQUE_LOW_FOG = (0.4, 5.0, -100.0)  # density, height falloff, height from the 
 BOSQUE_FOG_SUN = "6f9470"  # warmer tint looking towards the sun
 BOSQUE_SKY = (2.0, 2.6, 2.8)
 LUMBRE_FOG = (0.012, 2500.0, "e9c6ac")
-LUMBRE_SKY_LIGHT = (1.15, (214, 222, 255))
+LUMBRE_SKY_LIGHT = (1.10, (246, 233, 224))  # warm: the earth in shadow is lit only by this and turns grey under a blue one
 # Exposure of the maps (manual, bias 7.5): scene radiance x this = input of the tone curve. Used to paint exact colours.
 EXPOSURE_SCALE = 1.0
 

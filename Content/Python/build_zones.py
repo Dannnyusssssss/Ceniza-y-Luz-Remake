@@ -265,7 +265,8 @@ def navmesh_phase(zone_id):
     zones = load_data()[0]
     ELL.load_level(map_path(zone_id))
     world = ELL.get_editor_world()
-    state = {"t0": time.time(), "asked": False, "quit_at": None, "done": False}
+    state = {"t0": time.time(), "asked": 0.0, "tries": 0, "quit_at": None, "done": False}
+    meshes = {c.static_mesh for a in ELL.get_all_level_actors() for c in a.get_components_by_class(unreal.StaticMeshComponent)}
 
     def tick(delta):
         if state["done"]:
@@ -276,20 +277,26 @@ def navmesh_phase(zone_id):
         now = time.time() - state["t0"]
         navs = [a for a in ELL.get_all_level_actors() if a.get_class().get_name() == "RecastNavMesh"]
         if not state["asked"] and now > 3.0:
-            state["asked"] = True
+            for m in meshes - {None}:  # asking for its render data waits for a mesh that is still compiling (no collision yet)
+                m.get_num_triangles(0)
+            state["asked"], state["tries"] = now, state["tries"] + 1
             unreal.SystemLibrary.execute_console_command(world, "RebuildNavigation")
             return
-        ready = state["asked"] and now > 10.0 and len(navs) >= 2 and not unreal.NavigationSystemV1.is_navigation_being_built(world)
-        if ready or now > 200.0:
-            state["done"] = True
-            state["quit_at"] = time.time() + 2.0
-            if not ready:
-                unreal.log_error("ZONES NAV %s timeout (recast actors: %d)" % (zone_id, len(navs)))
-                return
-            if not check_nav(zones[zone_id]):
-                unreal.log_warning("ZONES NAV %s has unreachable points" % zone_id)
-            ELL.save_current_level()
-            unreal.log("ZONES NAV %s saved, recast actors: %d" % (zone_id, len(navs)))
+        ready = (state["asked"] and now - state["asked"] > 7.0 and len(navs) >= 2
+                 and not unreal.NavigationSystemV1.is_navigation_being_built(world))
+        if not ready and now <= 200.0:
+            return
+        reachable = bool(ready) and check_nav(zones[zone_id])
+        if not reachable and now <= 60.0:  # the ground may have got its collision after the build started: once more
+            state["asked"] = 0.0
+            return
+        state["done"] = True
+        state["quit_at"] = time.time() + 2.0
+        if not reachable:  # never save a map without a complete NavMesh: launch_navmesh_phase stops when "saved" is missing
+            unreal.log_error("ZONES NAV %s incomplete, not saved (recast actors: %d, tries: %d)" % (zone_id, len(navs), state["tries"]))
+            return
+        ELL.save_current_level()
+        unreal.log("ZONES NAV %s saved, recast actors: %d, tries: %d" % (zone_id, len(navs), state["tries"]))
 
     unreal.register_slate_post_tick_callback(tick)
 
