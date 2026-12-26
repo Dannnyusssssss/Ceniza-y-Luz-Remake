@@ -44,7 +44,7 @@ MESHES = {
     "SM_GatePlankS": (FOREST, GATE), "SM_GatePlankL": (FOREST, GATE), "SM_RockA": (FOREST, (2000,)),
     "SM_RockB": (FOREST, ROCK), "SM_RockC": (FOREST, ROCK), "SM_RuinWallA": (FOREST, COLUMN),
     "SM_RuinWallB": (FOREST, COLUMN), "SM_RuinEnd": (FOREST, COLUMN), "SM_RuinPillar": (FOREST, COLUMN),
-    "SM_StandingStone": (FOREST, ROCK), "SM_MushroomsA": (FOREST, (1800,)), "SM_FlowersC": (FOREST, (3200,)),
+    "SM_StandingStone": (FOREST, ROCK), "SM_MushroomsA": (FOREST, (3000,)), "SM_FlowersC": (FOREST, (3200,)),
     "SM_MuralStone": (FOREST, (2500, 5000)), "SM_SwitchStone": (FOREST, (2000, 4000)),
     "SM_PushBlock": (FOREST, (2200, 4500)), "SM_PuzzleSolid": (FOREST, (2500, 5000)),
 }
@@ -134,11 +134,15 @@ def build_materials():
     forest["Petals"] = make_instance(
         "MI_Forest_Petals", foliage, {"Mode": 2.0, "Lift": 0.4, "FarMix": 0.7},
         colours(ColorA="e6ecfa", ColorB="a795e2", ColorC="6b7ed6", Heart="f2d25c", FarColor="969ac6"), folder=ENV)
-    # Three flat tones from stem to cap; they stay apart at a distance (FarFlat 0).
-    forest["Mushroom"] = make_instance(
-        "MI_Forest_Mushroom", surface, {"Kind": 0.0, "WearGain": 0.0, "AOFloor": 0.6, "Lift": 0.32, "FarFlat": 0.0},
-        colours(ColorA="e6dcc4", ColorB="efb080", ColorC="c2485a"), folder=ENV)
+    forest["Mushroom"] = mushroom_instance(village.build_surface("M_VillageSink", sink=True))
     return lumbre, forest
+
+
+def mushroom_instance(master):
+    """Three flat tones from stem to cap; they stay apart at a distance (FarFlat 0)."""
+    return make_instance(
+        "MI_Forest_Mushroom", master, {"Kind": 0.0, "WearGain": 0.0, "AOFloor": 0.6, "Lift": 0.32, "FarFlat": 0.0},
+        colours(ColorA="e6dcc4", ColorB="efb080", ColorC="c2485a"), folder=ENV)
 
 
 # ---------------------------------------------------------------------------
@@ -220,6 +224,18 @@ def import_clip():
 
 
 def run():
+    if os.environ.get("CENIZA_LODS_ONLY"):
+        lod_tool = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
+        for name, (folder, distances) in MESHES.items():
+            nature.set_lod_distances(lod_tool, folder + "/" + name, distances)
+        unreal.log("SCENERY LODs done")
+        return
+    if os.environ.get("CENIZA_SURFACES_ONLY"):  # the two village masters and the mushroom instance, no meshes
+        village.build_surface()
+        mushroom_instance(village.build_surface("M_VillageSink", sink=True))
+        finish_compilation()
+        unreal.log("SCENERY surfaces done")
+        return
     eal.make_directory(ENV)
     env.build_mpc()
     import_meshes(*build_materials())

@@ -55,6 +55,24 @@ def screen_size(radius, distance):
 # Meshes
 # ---------------------------------------------------------------------------
 
+def set_lod_distances(lod_tool, path, distances):
+    """LOD change distances of an imported mesh; it is saved only when a value changes."""
+    mesh = unreal.load_asset(path)
+    if mesh is None:
+        raise RuntimeError("Falta " + path)
+    if not distances:
+        return
+    radius = mesh.get_bounds().sphere_radius
+    screens = [1.0] + [screen_size(radius, d) for d in distances]
+    old = list(lod_tool.get_lod_screen_sizes(mesh))
+    if len(old) == len(screens) and all(abs(a - b) < 0.0005 for a, b in zip(old, screens)):
+        return
+    if not lod_tool.set_lod_screen_sizes(mesh, screens):
+        raise RuntimeError("No se pudieron fijar las distancias de LOD de " + path)
+    unreal.log("LOD %s %s -> %s" % (path, ["%.3f" % v for v in old], ["%.3f" % v for v in screens]))
+    eal.save_loaded_asset(mesh, only_if_is_dirty=False)
+
+
 def import_fbx(name, folder):
     src = project_path("Art", "export", name + ".fbx")
     if not os.path.isfile(src):

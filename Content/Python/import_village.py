@@ -51,7 +51,8 @@ float2 uv = UV;
 float2 gx = ddx(UV), gy = ddy(UV);
 #define TAP(su, sv, off) Texture2DSampleGrad(Noise, NoiseSampler, uv * float2(su, sv) + (off), gx * float2(su, sv), gy * float2(su, sv))
 int k = (int)round(Kind);
-float t = lerp(saturate(VC.r), 0.5, far);
+// Tiles are large: their own tone (per vertex, no mipmaps) stays apart much farther than the edge wear and occlusion.
+float t = lerp(saturate(VC.r), 0.5, k == 4 ? smoothstep(TileNear, TileFar, foot) * FarFlat : far);
 float wear = lerp(VC.g, 0.15, far);
 float occ = lerp(VC.b, 0.84, far * 0.85);
 float3 c = t < 0.5 ? lerp(ColorA, ColorB, t * 2.0) : lerp(ColorB, ColorC, t * 2.0 - 1.0);
@@ -109,8 +110,10 @@ return C * (Lift + rim * 0.5) + spot * Shine * float3(1.0, 0.92, 0.8);
 """
 
 
-def build_surface():
-    m = nature.lit("M_Village")
+def build_surface(name="M_Village", sink=False):
+    """sink: a second master for low pieces that are distance culled (mushrooms): they go into the ground as they fade,
+    like the flowers. Walls and houses keep the master without any vertex offset."""
+    m = nature.lit(name)
     vertex = node(m, unreal.MaterialExpressionVertexColor, -1400, 120)
     inputs = [("UV", node(m, unreal.MaterialExpressionTextureCoordinate, -1400, 0), ""),
               ("VC", vertex, ""), ("Moss", vertex, "A"),
@@ -121,8 +124,9 @@ def build_surface():
               ("WearGain", scalar(m, "WearGain", 0.3, -1400, 380), ""),
               ("Mottle", scalar(m, "Mottle", 1.0, -1700, 440), ""),
               ("AOFloor", scalar(m, "AOFloor", 0.5, -1400, 460), "")]
-    for i, name in enumerate(("ColorA", "ColorB", "ColorC", "ColorD", "ColorE")):
-        inputs.append((name, vector(m, name, hex_to_linear("808080"), -1400, 560 + 180 * i), ""))
+    inputs += [("TileNear", scalar(m, "TileNear", 3.5, -1700, 600), ""), ("TileFar", scalar(m, "TileFar", 9.0, -1700, 680), "")]
+    for i, slot in enumerate(("ColorA", "ColorB", "ColorC", "ColorD", "ColorE")):
+        inputs.append((slot, vector(m, slot, hex_to_linear("808080"), -1400, 560 + 180 * i), ""))
     color = custom(m, nature.FAR + SURFACE_CODE, inputs + nature.far_inputs(m, 1.3, 3.6), F3, -900, 200, "VillageSurface")
     emissive = custom(m, "if (Shine <= 0.0) return C * Lift;" + GLASS_SHINE, [
         ("C", color, ""), ("N", node(m, unreal.MaterialExpressionVertexNormalWS, -900, 500), ""),
@@ -130,6 +134,11 @@ def build_surface():
         ("Lift", scalar(m, "Lift", 0.22, -900, 700), ""), ("Shine", scalar(m, "Shine", 0.0, -900, 800), "")],
         F3, -500, 500, "VillageLight")
     nature.surface_outputs(m, color, emissive)
+    if sink:
+        offset = custom(m, "return float3(0.0, 0.0, -SinkCm * (1.0 - Fade));", [
+            ("SinkCm", scalar(m, "SinkCm", 65.0, -900, 900), ""),
+            ("Fade", node(m, unreal.MaterialExpressionPerInstanceFadeAmount, -900, 980), "")], F3, -500, 900, "Sink")
+        mel.connect_material_property(offset, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     return nature.finish(m)
 
 
@@ -236,11 +245,6 @@ def build_materials():
 # Meshes
 # ---------------------------------------------------------------------------
 
-def screen_size(radius, distance):
-    """Screen size of a sphere at a distance with the game camera (90 degrees across, 16:9)."""
-    return min(1.78 * radius / distance, 0.95)
-
-
 def import_meshes(materials):
     eal.make_directory(DEST)
     lod_tool = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
@@ -259,7 +263,7 @@ def import_meshes(materials):
             eal.delete_asset(TEMP + "/%s_LOD%d" % (name, lod))  # temporary copy made by this script
         nature.merge_slots(mesh, lod_tool)
         radius = mesh.get_bounds().sphere_radius
-        screens = [1.0] + [screen_size(radius, d) for d in distances]
+        screens = [1.0] + [nature.screen_size(radius, d) for d in distances]
         if not lod_tool.set_lod_screen_sizes(mesh, screens):
             raise RuntimeError("No se pudieron fijar las distancias de LOD de " + name)
         # No collision at all, and no lightmaps (all the light is dynamic).
@@ -277,7 +281,18 @@ def import_meshes(materials):
         eal.save_loaded_asset(mesh, only_if_is_dirty=False)
 
 
+def set_lods():
+    """Only the LOD distances of the meshes already imported (CENIZA_LODS_ONLY=1); nothing else of them changes."""
+    lod_tool = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
+    for name, distances in MESHES.items():
+        nature.set_lod_distances(lod_tool, DEST + "/" + name, distances)
+
+
 def run():
+    if os.environ.get("CENIZA_LODS_ONLY"):
+        set_lods()
+        unreal.log("VILLAGE LODs done")
+        return
     eal.make_directory(ENV)
     import_meshes(build_materials())
     hills = unreal.load_asset(ENV + "/M_Hills")
