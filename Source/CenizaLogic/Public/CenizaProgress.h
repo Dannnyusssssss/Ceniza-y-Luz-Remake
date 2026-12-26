@@ -31,6 +31,10 @@ namespace Ceniza
 		TArray<FName> Puzzles;
 		TArray<FName> Gates;
 		TArray<FName> Flags;
+		/** Abilities learnt (AbilityIds). */
+		TArray<FName> Abilities;
+		/** Bosses beaten (BossIds). */
+		TArray<FName> Bosses;
 		/** Times each limited shop row was bought. */
 		TMap<FName, int32> Purchases;
 
@@ -40,7 +44,12 @@ namespace Ceniza
 
 		bool IsPuzzleSolved(FName Puzzle) const { return Puzzles.Contains(Puzzle); }
 
+		/** A gate opened, or a crystal barrier broken. */
 		bool IsGateOpen(FName Gate) const { return Gates.Contains(Gate); }
+
+		bool HasAbility(FName Ability) const { return Abilities.Contains(Ability); }
+
+		bool IsBossDefeated(FName Boss) const { return Bosses.Contains(Boss); }
 
 		bool operator==(const FProgress& Other) const;
 	};

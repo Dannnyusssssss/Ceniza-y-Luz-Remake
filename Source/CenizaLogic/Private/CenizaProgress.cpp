@@ -6,7 +6,8 @@ namespace Ceniza
 	{
 		return Character == Other.Character && Place == Other.Place && Beacon == Other.Beacon && Quarters == Other.Quarters &&
 			   Inventory == Other.Inventory && Chests == Other.Chests && Puzzles == Other.Puzzles && Gates == Other.Gates &&
-			   Flags == Other.Flags && Purchases.OrderIndependentCompareEqual(Other.Purchases);
+			   Flags == Other.Flags && Abilities == Other.Abilities && Bosses == Other.Bosses &&
+			   Purchases.OrderIndependentCompareEqual(Other.Purchases);
 	}
 
 	FProgress NewProgress(const FGameCatalog& Catalog, FName Character)

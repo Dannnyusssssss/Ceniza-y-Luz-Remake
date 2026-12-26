@@ -1,9 +1,10 @@
 #include "CenizaEconomy.h"
-#include "CenizaSave.h"
+#include "CenizaPlaythroughTestSupport.h"
 #include "CenizaWorld.h"
 #include "CenizaWorldData.h"
 #include "CenizaWorldRows.h"
 #include "CenizaZone.h"
+#include "CenizaZoneRows.h"
 #include "Engine/DataTable.h"
 #include "Internationalization/StringTable.h"
 #include "Internationalization/StringTableCore.h"
@@ -84,6 +85,14 @@ bool FWorldRowColumnsTest::RunTest(const FString& Parameters)
 	CheckWorldColumns(*this, FCenizaExitRow::StaticStruct(), {{TEXT("Zone"), Name}, {TEXT("ToZone"), Name}, {TEXT("ToEntry"), Name}});
 	CheckWorldColumns(*this, FCenizaSignRow::StaticStruct(), {{TEXT("Zone"), Name}, {TEXT("TextKey"), Name}});
 	CheckWorldColumns(*this, FCenizaEnemyGroupRow::StaticStruct(), {{TEXT("Zone"), Name}, {TEXT("Spread"), Float}, {TEXT("Kinds"), Str}});
+	CheckWorldColumns(*this, FCenizaZoneShapeRow::StaticStruct(),
+		{{TEXT("Zone"), Name}, {TEXT("Kind"), Name}, {TEXT("Ref"), Name}, {TEXT("X"), Float}, {TEXT("Y"), Float}, {TEXT("HalfX"), Float},
+			{TEXT("HalfY"), Float}, {TEXT("Height"), Float}});
+	CheckWorldColumns(
+		*this, FCenizaShrineRow::StaticStruct(), {{TEXT("Zone"), Name}, {TEXT("Ability"), Name}, {TEXT("X"), Float}, {TEXT("Y"), Float}});
+	CheckWorldColumns(*this, FCenizaBossRoomRow::StaticStruct(),
+		{{TEXT("Zone"), Name}, {TEXT("X"), Float}, {TEXT("Y"), Float}, {TEXT("YawDegrees"), Float}, {TEXT("MinX"), Float},
+			{TEXT("MaxX"), Float}, {TEXT("MinY"), Float}, {TEXT("MaxY"), Float}});
 	return true;
 }
 
@@ -98,15 +107,17 @@ bool FWorldCatalogContentTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Two twins"), Catalog.Characters.Num(), 2);
 	TestEqual(TEXT("Seven items"), Catalog.Items.Num(), 7);
 	TestEqual(TEXT("Six shop rows"), Catalog.Shop.Num(), 6);
-	TestEqual(TEXT("Eight chests"), Catalog.Chests.Num(), 8);
 	TestEqual(TEXT("Four villagers"), Catalog.Npcs.Num(), 4);
-	TestEqual(TEXT("Two zones so far"), Catalog.Zones.Num(), 2);
-	TestEqual(TEXT("Three beacons"), Catalog.Beacons.Num(), 3);
-	TestEqual(TEXT("Five gates"), Catalog.Gates.Num(), 5);
-	TestEqual(TEXT("Two puzzles"), Catalog.Puzzles.Num(), 2);
-	TestEqual(TEXT("Two exits"), Catalog.Exits.Num(), 2);
-	TestEqual(TEXT("Seven signs"), Catalog.Signs.Num(), 7);
-	TestEqual(TEXT("Five groups of enemies"), Catalog.EnemyGroups.Num(), 5);
+	TestEqual(TEXT("Chests"), Catalog.Chests.Num(), 15);
+	TestEqual(TEXT("Zones"), Catalog.Zones.Num(), 4);
+	TestEqual(TEXT("Beacons"), Catalog.Beacons.Num(), 7);
+	TestEqual(TEXT("Gates"), Catalog.Gates.Num(), 12);
+	TestEqual(TEXT("Puzzles"), Catalog.Puzzles.Num(), 5);
+	TestEqual(TEXT("Exits"), Catalog.Exits.Num(), 6);
+	TestEqual(TEXT("Signs"), Catalog.Signs.Num(), 16);
+	TestEqual(TEXT("Groups of enemies"), Catalog.EnemyGroups.Num(), 15);
+	TestEqual(TEXT("Altars"), Catalog.Shrines.Num(), 2);
+	TestEqual(TEXT("Boss rooms"), Catalog.BossRooms.Num(), 1);
 	TestNotNull(TEXT("The talisman is where the rules look for it"), Catalog.FindItem(Ceniza::ItemIds::Talisman));
 	TestTrue(TEXT("The game starts in the village"), Catalog.StartZone == FName(TEXT("Lumbre")));
 	return true;
@@ -194,6 +205,17 @@ bool FWorldZoneThingsContentTest::RunTest(const FString& Parameters)
 	{
 		Expect(FName(Key));
 	}
+	// And the ones of the abilities, the boss and the goals.
+	for (const TCHAR* Key : {TEXT("Objective.Blade"), TEXT("Objective.Forest"), TEXT("Objective.Blocks"), TEXT("Objective.Key"),
+			 TEXT("Objective.Clearing"), TEXT("Objective.Seal"), TEXT("Objective.Mist"), TEXT("Objective.MarshBlocks"),
+			 TEXT("Objective.Pulse"), TEXT("Objective.Torches"), TEXT("Objective.Cave"), TEXT("Objective.Prisms"),
+			 TEXT("Objective.Impulse"), TEXT("Objective.Crack"), TEXT("Objective.Guardian"), TEXT("Objective.FortressSealed"),
+			 TEXT("Prompt.Shrine.Pulse"), TEXT("Prompt.Shrine.Dash"), TEXT("World.AbilityLearned.Pulse"), TEXT("World.AbilityLearned.Dash"),
+			 TEXT("World.GateLocked.Boss"), TEXT("World.GateLocked.Shatter"), TEXT("World.GateLocked.Sealed"), TEXT("World.GateShattered"),
+			 TEXT("World.CrackReturn"), TEXT("Hud.BossPhase"), TEXT("Boss.Guardian.Name")})
+	{
+		Expect(FName(Key));
+	}
 	return true;
 }
 
@@ -226,39 +248,13 @@ bool FWorldPuzzlesContentTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWorldPlaythroughTest, "CenizaYLuz.Data.World.ForestCanBeCrossedAndSaved", WorldDataFlags)
 bool FWorldPlaythroughTest::RunTest(const FString& Parameters)
 {
-	using namespace Ceniza;
-	FGameCatalog Catalog;
+	Ceniza::FGameCatalog Catalog;
 	if (!LoadWorld(*this, Catalog))
 	{
 		return false;
 	}
-	FProgress Progress = NewProgress(Catalog, TEXT("Alba"));
-	TArray<FName> Opened;
-	SetStoryFlag(Progress, Catalog, StoryFlags::BladeTaken, Opened);
-	for (const FPuzzleDef& Puzzle : Catalog.Puzzles)
-	{
-		SolvePuzzle(Progress, Catalog, Puzzle.Id, Opened);
-	}
-	for (const FChestDef& Chest : Catalog.Chests)
-	{
-		TestTrue(*Chest.Id.ToString(), OpenChest(Progress, Catalog, Chest.Id).Status == EChestStatus::Opened);
-	}
-	// Both keys of the forest are in its chests.
-	for (const FGateDef& Gate : Catalog.Gates)
-	{
-		if (Gate.Kind == EGateKind::Key)
-		{
-			TestTrue(*Gate.Id.ToString(), UseGate(Progress, Catalog, Gate.Id) == EGateUse::Opened);
-		}
-	}
-	TestEqual(TEXT("Every gate open"), Progress.Gates.Num(), Catalog.Gates.Num());
-	for (const FBeaconDef& Beacon : Catalog.Beacons)
-	{
-		TestTrue(*Beacon.Id.ToString(), RestAtBeacon(Progress, Catalog, Beacon.Id, 1).bRested);
-	}
-	const FSaveParseResult Loaded = ParseProgress(SerializeProgress(Progress, Catalog), Catalog);
-	TestTrue(
-		TEXT("The save round trips with the real data"), !Loaded.bWasCorrupt && Loaded.RepairedFields == 0 && Loaded.Progress == Progress);
+	const Ceniza::FProgress Done = CenizaPlaythroughTest::PlayAll(*this, Catalog);
+	TestEqual(TEXT("The goal after everything"), Ceniza::CurrentObjective(Done), FName(TEXT("Objective.FortressSealed")));
 	return true;
 }
 
@@ -272,7 +268,7 @@ bool FWorldBalanceContentTest::RunTest(const FString& Parameters)
 	}
 	TArray<FName> Rows;
 	CenizaWorldData::GetRequiredRows(Rows);
-	TestEqual(TEXT("Twenty two numbers"), Rows.Num(), 22);
+	TestEqual(TEXT("Thirty two numbers"), Rows.Num(), 32);
 	for (const FName Row : Rows)
 	{
 		TestTrue(FString::Printf(TEXT("%s exists"), *Row.ToString()), Tables.Balance->GetRowMap().Contains(Row));

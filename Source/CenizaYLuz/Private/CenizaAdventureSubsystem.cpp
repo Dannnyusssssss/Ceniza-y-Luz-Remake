@@ -1,6 +1,7 @@
 #include "CenizaAdventureSubsystem.h"
 
 #include "CenizaSessionSubsystem.h"
+#include "CenizaWorld.h"
 #include "CenizaWorldData.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -116,6 +117,11 @@ bool UCenizaAdventureSubsystem::ContinueGame()
 		return false;
 	}
 	Progress = Result.Parse.Progress;
+	const FGameCatalog* Rules = GetCatalog();
+	if (Rules && LeaveMissingZone(Progress, *Rules, [](FName Zone) { return FPackageName::DoesPackageExist(MapPathForZone(Zone)); }))
+	{
+		UE_LOG(LogCenizaAdventure, Warning, TEXT("The saved zone has no level: back to a place that has one."));
+	}
 	bActive = true;
 	PendingNotice = Result.NeedsWarning() ? FName(TEXT("Save.Repaired")) : FName();
 	UseCharacterOfProgress();

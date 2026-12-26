@@ -23,11 +23,16 @@ struct CENIZAYLUZ_API FCenizaWorldTables
 	const UDataTable* Exits = nullptr;
 	const UDataTable* Signs = nullptr;
 	const UDataTable* EnemyGroups = nullptr;
+	/** Optional: the data may have no ground, altars nor boss yet. */
+	const UDataTable* ZoneShapes = nullptr;
+	const UDataTable* Shrines = nullptr;
+	const UDataTable* BossRooms = nullptr;
+	const UDataTable* Guardian = nullptr;
 };
 
 namespace CenizaWorldData
 {
-	/** Loads the tables from /Game/Data (synchronously). False if any is missing. */
+	/** Loads the tables from /Game/Data (synchronously). False if any that is not optional is missing. */
 	CENIZAYLUZ_API bool LoadTables(FCenizaWorldTables& Out, TArray<FString>* OutErrors = nullptr);
 
 	/**
@@ -42,6 +47,6 @@ namespace CenizaWorldData
 	/** "col:row;col:row" to cells. False if the text is not that. An empty text is an empty list. */
 	CENIZAYLUZ_API bool ParseCells(const FString& Text, TArray<FIntPoint>& Out);
 
-	/** Names of the DT_Balance rows of the economy, the interaction and the sparks (for the data tests). */
+	/** Names of the DT_Balance rows of the economy, the interaction, the sparks and the abilities (for the data tests). */
 	CENIZAYLUZ_API void GetRequiredRows(TArray<FName>& Out);
 } // namespace CenizaWorldData

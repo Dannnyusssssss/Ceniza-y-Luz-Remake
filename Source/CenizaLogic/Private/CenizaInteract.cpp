@@ -13,6 +13,7 @@ namespace Ceniza
 			case EInteractKind::Block:
 				return Item.HalfSize + Rules.Reach * Rules.BlockReachFactor;
 			case EInteractKind::Altar:
+			case EInteractKind::Shrine:
 				return Rules.Reach + Rules.AltarExtraReach;
 			default:
 				return Rules.Reach + Rules.ExtraReach;
@@ -29,6 +30,8 @@ namespace Ceniza
 				return !Progress.HasFlag(StoryFlags::BladeTaken);
 			case EInteractKind::Gate:
 				return !Progress.IsGateOpen(Item.Id);
+			case EInteractKind::Shrine:
+				return !Progress.HasAbility(Item.Ability);
 			case EInteractKind::Switch:
 			case EInteractKind::Block:
 			case EInteractKind::Reset:

@@ -48,6 +48,8 @@ namespace Ceniza
 		AppendList(Text, K::Puzzles, Progress.Puzzles);
 		AppendList(Text, K::Gates, Progress.Gates);
 		AppendList(Text, K::Flags, Progress.Flags);
+		AppendList(Text, K::Abilities, Progress.Abilities);
+		AppendList(Text, K::Bosses, Progress.Bosses);
 		for (const FShopEntry& Entry : Catalog.Shop)
 		{
 			if (const int32* Times = Progress.Purchases.Find(Entry.Id))

@@ -8,6 +8,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCenizaTravel, Log, All);
 
@@ -42,9 +43,12 @@ void UCenizaZoneSubsystem::Travel(FName ToZone, FName ToEntry)
 {
 	FProgress& Progress = Adventure->GetProgress();
 	SyncHealth(Progress, Hero->GetHealth());
-	if (!EnterZone(Progress, *Catalog, {ToZone, ToEntry}))
+	// The data may name a zone whose level is not built yet: the player stays where it is.
+	const bool bHasMap = FPackageName::DoesPackageExist(UCenizaAdventureSubsystem::MapPathForZone(ToZone));
+	if (!TravelTo(Progress, *Catalog, {ToZone, ToEntry}, bHasMap))
 	{
-		UE_LOG(LogCenizaTravel, Warning, TEXT("The zone %s has no arrival point %s."), *ToZone.ToString(), *ToEntry.ToString());
+		UE_LOG(LogCenizaTravel, Warning, TEXT("No way to %s (%s): no such arrival point or no level."), *ToZone.ToString(),
+			*ToEntry.ToString());
 		return;
 	}
 	// The game is saved on arriving somewhere new.

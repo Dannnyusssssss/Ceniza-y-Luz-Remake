@@ -28,6 +28,48 @@
       ],
       "order": ["Bosque.Simbolos.Sol", "Bosque.Simbolos.Estrella", "Bosque.Simbolos.Luna"],
       "mural": {"X": -960, "Y": -2150, "YawDegrees": 90}
+    },
+    {
+      "id": "Cienaga.Bloques",
+      "zone": "Cienaga",
+      "kind": "blocks",
+      "hintSign": "Cienaga.CartelBloques",
+      "origin": {"X": -3000, "Y": -2800},
+      "cellSize": 200,
+      "cols": 6,
+      "rows": 6,
+      "solids": [{"col": 3, "row": 3}, {"col": 0, "row": 3}],
+      "blocks": [{"col": 1, "row": 1}, {"col": 4, "row": 2}],
+      "plates": [{"col": 2, "row": 4}, {"col": 4, "row": 4}],
+      "reset": {"id": "Cienaga.Bloques.Reset", "X": -2750, "Y": -1500}
+    },
+    {
+      "id": "Cienaga.Antorchas",
+      "zone": "Cienaga",
+      "kind": "sequence",
+      "piece": "torch",
+      "hintSign": "Cienaga.CartelAntorchas",
+      "switches": [
+        {"id": "Cienaga.Antorchas.Luna", "symbol": "Luna", "X": -700, "Y": -900},
+        {"id": "Cienaga.Antorchas.Sol", "symbol": "Sol", "X": -300, "Y": -1600},
+        {"id": "Cienaga.Antorchas.Estrella", "symbol": "Estrella", "X": -500, "Y": 1300}
+      ],
+      "order": ["Cienaga.Antorchas.Estrella", "Cienaga.Antorchas.Sol", "Cienaga.Antorchas.Luna"],
+      "mural": {"X": -1300, "Y": -450, "YawDegrees": 90}
+    },
+    {
+      "id": "Cueva.Prismas",
+      "zone": "Cueva",
+      "kind": "sequence",
+      "piece": "prism",
+      "hintSign": "Cueva.CartelPrismas",
+      "switches": [
+        {"id": "Cueva.Prismas.Luna", "symbol": "Luna", "X": -1200, "Y": -1400},
+        {"id": "Cueva.Prismas.Sol", "symbol": "Sol", "X": -1200, "Y": 1400},
+        {"id": "Cueva.Prismas.Estrella", "symbol": "Estrella", "X": -500, "Y": 0}
+      ],
+      "order": ["Cueva.Prismas.Luna", "Cueva.Prismas.Sol", "Cueva.Prismas.Estrella"],
+      "mural": {"X": -2200, "Y": -450, "YawDegrees": 90}
     }
   ]
 }

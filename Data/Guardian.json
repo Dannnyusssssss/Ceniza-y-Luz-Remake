@@ -1,0 +1,50 @@
+{
+  "_units": "Centimetros, segundos y radianes; dano en cuartos de corazon. Los patrones se repiten en orden. Sala y posicion inicial: Zones.json (bossRoom).",
+  "id": "Guardian",
+  "nameKey": "Boss.Guardian.Name",
+  "maxHealth": 420,
+  "radius": 130,
+  "speed": 210,
+  "awaken": 1.8,
+  "stalk": 1.3,
+  "stalkMaxFactor": 3,
+  "stalkTurnRate": 2.4,
+  "windupTurnRate": 2.0,
+  "windupTrackShare": 0.6,
+  "sweepApproach": 360,
+  "rangedApproach": 700,
+  "secondStageAt": 0.5,
+  "shielding": 1.8,
+  "stagger": 3.2,
+  "staggerDamageFactor": 1.5,
+  "armorDownTime": 10,
+  "dissolve": 2.6,
+  "dashHitMargin": 90,
+  "sparksMin": 40,
+  "sparksMax": 60,
+  "patterns": {"stage1": ["sweep", "sweep", "spikes"], "stage2": ["shards", "sweep", "spikes", "shards", "spikes"]},
+  "attacks": {
+    "sweep": {"windup": 1.15, "active": 0.45, "recover": 1.5, "damage": 4, "reach": 440, "halfArc": 1.35},
+    "spikes": {
+      "windup": 1.35,
+      "active": 0.5,
+      "recover": 1.1,
+      "damage": 3,
+      "radius": 170,
+      "count": 4,
+      "spread": 260,
+      "edgeMargin": 100
+    },
+    "shards": {
+      "windup": 1.0,
+      "active": 0.3,
+      "recover": 1.0,
+      "damage": 2,
+      "count": 5,
+      "arc": 0.95,
+      "speed": 900,
+      "radius": 34,
+      "lifetime": 2.6
+    }
+  }
+}

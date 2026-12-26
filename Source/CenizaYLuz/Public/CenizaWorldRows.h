@@ -192,11 +192,11 @@ struct CENIZAYLUZ_API FCenizaGateRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FName Zone;
 
-	/** flag, puzzle or key. */
+	/** flag, puzzle, key, shatter, boss or sealed. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FName Kind;
 
-	/** The flag, puzzle or key item. */
+	/** The flag, puzzle, key item or boss; the text of a sealed one; nothing for crystal. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FName Target;
 };

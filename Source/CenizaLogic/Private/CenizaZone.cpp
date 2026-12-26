@@ -88,6 +88,8 @@ namespace Ceniza
 				return TEXT("Prompt.Block");
 			case EInteractKind::Reset:
 				return TEXT("Prompt.Reset");
+			case EInteractKind::Shrine:
+				return Item.Ability == AbilityIds::Dash ? TEXT("Prompt.Shrine.Dash") : TEXT("Prompt.Shrine.Pulse");
 			case EInteractKind::Gate:
 			{
 				const FGateDef* Gate = Catalog.FindGate(Item.Id);
@@ -111,12 +113,23 @@ namespace Ceniza
 				return TEXT("World.GateLocked.Puzzle");
 			case EGateKind::Key:
 				return TEXT("World.GateLocked.Key");
+			case EGateKind::Shatter:
+				return TEXT("World.GateLocked.Shatter");
+			case EGateKind::Boss:
+				return TEXT("World.GateLocked.Boss");
+			case EGateKind::Sealed:
+				// The data says what this way tells.
+				return Gate.Target;
 		}
 		return NAME_None;
 	}
 
 	FName GateOpenText(const FGateDef& Gate)
 	{
+		if (Gate.Kind == EGateKind::Shatter)
+		{
+			return TEXT("World.GateShattered");
+		}
 		return Gate.Kind == EGateKind::Key && Gate.Target == SealItem ? TEXT("World.MistOpen") : TEXT("World.GateOpen");
 	}
 

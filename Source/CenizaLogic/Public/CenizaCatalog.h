@@ -2,7 +2,9 @@
 
 #include "CoreMinimal.h"
 
+#include "CenizaAbility.h"
 #include "CenizaDialogue.h"
+#include "CenizaGuardianParams.h"
 #include "CenizaInteract.h"
 #include "CenizaItems.h"
 #include "CenizaPlayerHealth.h"
@@ -48,6 +50,9 @@ namespace Ceniza
 		FName Zone;
 		FName Item;
 		int32 Amount = 0;
+		/** Where it stands in its zone, if bPlaced. */
+		FVector2D Position = FVector2D::ZeroVector;
+		bool bPlaced = false;
 	};
 
 	/** A zone of Data/Zones.json: only what the rules need (the map has the rest). */
@@ -55,8 +60,22 @@ namespace Ceniza
 	{
 		FName Id;
 		FName NameKey;
-		/** Arrival points. */
+		/** Arrival points; the first one is where the adventure comes in from the zone before. */
 		TArray<FName> Entries;
+		/*
+		 * The shape of the zone on the ground, for the rules of the abilities. Empty (Bounds not valid) if the data has none.
+		 */
+		FBox2D Bounds{ForceInit};
+		/** Where each arrival point is, in the order of Entries. */
+		TArray<FVector2D> EntryPositions;
+		/** Solid blocks (the gates are apart). */
+		TArray<FBox2D> Walls;
+		/** Ground that cannot be walked on: a crack, deep water. */
+		TArray<FBox2D> Cracks;
+		/** Height of the roof of a closed zone, in cm; 0 under the sky. */
+		double CeilingHeight = 0.0;
+
+		bool HasShape() const { return Bounds.bIsValid; }
 	};
 
 	/** A beacon: resting there makes its arrival point the place to come back to. */
@@ -75,6 +94,12 @@ namespace Ceniza
 		Puzzle,
 		/** Opened by hand with a key, which is used up. */
 		Key,
+		/** Crystal: broken by the Dash. */
+		Shatter,
+		/** Opens by itself when the boss is beaten. */
+		Boss,
+		/** Never opens (for now): examining it tells why. */
+		Sealed,
 	};
 
 	struct FGateDef
@@ -82,8 +107,10 @@ namespace Ceniza
 		FName Id;
 		FName Zone;
 		EGateKind Kind = EGateKind::Flag;
-		/** Flag, puzzle or key item. */
+		/** Flag, puzzle, key item or boss; the text key of a sealed way; none for crystal. */
 		FName Target;
+		/** What it covers on the ground; not valid if unknown. */
+		FBox2D Area{ForceInit};
 	};
 
 	/** A way out of a zone: where it leads. */
@@ -93,6 +120,29 @@ namespace Ceniza
 		FName Zone;
 		FName ToZone;
 		FName ToEntry;
+		/** What it covers on the ground; not valid if unknown. */
+		FBox2D Area{ForceInit};
+	};
+
+	/** A shrine that teaches an ability. */
+	struct FShrineDef
+	{
+		FName Id;
+		FName Zone;
+		FName Ability;
+		FVector2D Position = FVector2D::ZeroVector;
+	};
+
+	/** The room of a boss: it wakes when the player comes in and never leaves it. */
+	struct FBossRoomDef
+	{
+		/** Id of the boss. */
+		FName Id;
+		FName Zone;
+		FVector2D Position = FVector2D::ZeroVector;
+		/** Where it looks, in radians. */
+		double Yaw = 0.0;
+		FBox2D Area{ForceInit};
 	};
 
 	/** A sign that can be read. */
@@ -141,7 +191,16 @@ namespace Ceniza
 		TArray<FExitDef> Exits;
 		TArray<FSignDef> Signs;
 		TArray<FEnemyGroupDef> EnemyGroups;
+		TArray<FShrineDef> Shrines;
+		TArray<FBossRoomDef> BossRooms;
+		FPulseParams Pulse;
+		FDashParams Dash;
+		/** Valid only with bHasGuardian. */
+		FGuardianParams Guardian;
+		bool bHasGuardian = false;
 		FSparkParams Sparks;
+		/** Radius of the player's body (Player.Radius), in cm. */
+		double PlayerRadius = 40.0;
 		/** Where a new game begins. */
 		FName StartZone;
 		FName StartEntry;
@@ -161,6 +220,9 @@ namespace Ceniza
 		const FExitDef* FindExit(FName Id) const;
 		const FSignDef* FindSign(FName Id) const;
 		const FEnemyGroupDef* FindEnemyGroup(FName Id) const;
+		const FShrineDef* FindShrine(FName Id) const;
+		/** The room of a boss, by its id. */
+		const FBossRoomDef* FindBossRoom(FName Boss) const;
 	};
 
 	/** Cross references and ranges of the whole catalog. True if nothing is wrong; otherwise one message per problem. */

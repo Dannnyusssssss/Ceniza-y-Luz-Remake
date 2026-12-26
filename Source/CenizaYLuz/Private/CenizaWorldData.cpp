@@ -2,26 +2,40 @@
 
 #include "CenizaBalance.h"
 #include "CenizaDataRows.h"
+#include "CenizaWorldDataReader.h"
 #include "CenizaWorldRows.h"
 #include "Engine/DataTable.h"
+#include "Misc/PackageName.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCenizaWorldData, Log, All);
 
 namespace CenizaWorldData
 {
+	void ReportWorldError(const FString& Message, TArray<FString>* OutErrors)
+	{
+		UE_LOG(LogCenizaWorldData, Error, TEXT("%s"), *Message);
+		if (OutErrors)
+		{
+			OutErrors->Add(Message);
+		}
+	}
+
+	TArray<FName> ParseIds(const FString& Text)
+	{
+		TArray<FString> Parts;
+		Text.ParseIntoArray(Parts, TEXT(";"), true);
+		TArray<FName> Ids;
+		for (const FString& Part : Parts)
+		{
+			Ids.Add(FName(*Part));
+		}
+		return Ids;
+	}
+
 	namespace
 	{
 		/** Temple levels with a damage factor row in DT_Balance (Temple.DamageFactor1..N). */
 		constexpr int32 TempleLevelRows = 5;
-
-		void ReportWorldError(const FString& Message, TArray<FString>* OutErrors)
-		{
-			UE_LOG(LogCenizaWorldData, Error, TEXT("%s"), *Message);
-			if (OutErrors)
-			{
-				OutErrors->Add(Message);
-			}
-		}
 
 		/** The value of a balance row within its range; else an error, false and the fallback stays. */
 		bool ReadWorldNumber(const UDataTable& Table, const FString& Name, double& Out, TArray<FString>* OutErrors)
@@ -64,6 +78,20 @@ namespace CenizaWorldData
 			Interact.BlockReachFactor = Read(TEXT("Interact.BlockReachFactor"), 0.0);
 			Interact.AltarExtraReach = Read(TEXT("Interact.AltarExtraReach"), 0.0);
 
+			Ceniza::FPulseParams& Pulse = Out.Pulse;
+			Pulse.Cooldown = Read(TEXT("Pulse.Cooldown"), 0.0);
+			Pulse.Speed = Read(TEXT("Pulse.Speed"), 0.0);
+			Pulse.Range = Read(TEXT("Pulse.Range"), 0.0);
+			Pulse.Radius = Read(TEXT("Pulse.Radius"), 0.0);
+			Pulse.Damage = Read(TEXT("Pulse.Damage"), 0.0);
+			Pulse.AimHalfAngle = Read(TEXT("Pulse.AimHalfAngle"), 0.0);
+			Ceniza::FDashParams& Dash = Out.Dash;
+			Dash.Cooldown = Read(TEXT("Dash.Cooldown"), 0.0);
+			Dash.Distance = Read(TEXT("Dash.Distance"), 0.0);
+			Dash.Duration = Read(TEXT("Dash.Duration"), 0.0);
+			Dash.MinDistance = Read(TEXT("Dash.MinDistance"), 0.0);
+			Out.PlayerRadius = Read(TEXT("Player.Radius"), Out.PlayerRadius);
+
 			Ceniza::FSparkParams& Sparks = Out.Sparks;
 			Sparks.MagnetRadius = Read(TEXT("Spark.MagnetRadius"), 0.0);
 			Sparks.MagnetSpeed = Read(TEXT("Spark.MagnetSpeed"), 0.0);
@@ -71,37 +99,6 @@ namespace CenizaWorldData
 			Sparks.SettleTime = Read(TEXT("Spark.SettleTime"), 0.0);
 			Sparks.Lifetime = Read(TEXT("Spark.Lifetime"), 0.0);
 			Sparks.BurstSpeed = Read(TEXT("Spark.BurstSpeed"), 0.0);
-		}
-
-		/** Calls Convert for every row; a row it refuses is reported. */
-		template<typename TRow, typename TConvert>
-		void ForEachWorldRow(const UDataTable& Table, TArray<FString>* OutErrors, TConvert Convert)
-		{
-			if (Table.GetRowStruct() != TRow::StaticStruct())
-			{
-				ReportWorldError(FString::Printf(TEXT("%s has the wrong row struct."), *Table.GetName()), OutErrors);
-				return;
-			}
-			for (const TPair<FName, uint8*>& Pair : Table.GetRowMap())
-			{
-				if (!Convert(Pair.Key, *reinterpret_cast<const TRow*>(Pair.Value)))
-				{
-					ReportWorldError(
-						FString::Printf(TEXT("%s: row %s cannot be read."), *Table.GetName(), *Pair.Key.ToString()), OutErrors);
-				}
-			}
-		}
-
-		TArray<FName> ParseIds(const FString& Text)
-		{
-			TArray<FString> Parts;
-			Text.ParseIntoArray(Parts, TEXT(";"), true);
-			TArray<FName> Ids;
-			for (const FString& Part : Parts)
-			{
-				Ids.Add(FName(*Part));
-			}
-			return Ids;
 		}
 
 		bool ConvertPuzzle(FName Id, const FCenizaPuzzleRow& Row, Ceniza::FPuzzleDef& Out)
@@ -139,6 +136,18 @@ namespace CenizaWorldData
 			else if (Text == TEXT("key"))
 			{
 				Out = Ceniza::EGateKind::Key;
+			}
+			else if (Text == TEXT("shatter"))
+			{
+				Out = Ceniza::EGateKind::Shatter;
+			}
+			else if (Text == TEXT("boss"))
+			{
+				Out = Ceniza::EGateKind::Boss;
+			}
+			else if (Text == TEXT("sealed"))
+			{
+				Out = Ceniza::EGateKind::Sealed;
 			}
 			else
 			{
@@ -288,7 +297,9 @@ namespace CenizaWorldData
 				 TEXT("Temple.OverflowSparks"), TEXT("Talisman.DodgeCooldownFactor"), TEXT("Heart.FragmentsPerHeart"),
 				 TEXT("Interact.Reach"), TEXT("Interact.ExtraReach"), TEXT("Interact.GateReachFactor"), TEXT("Interact.BlockReachFactor"),
 				 TEXT("Interact.AltarExtraReach"), TEXT("Spark.MagnetRadius"), TEXT("Spark.MagnetSpeed"), TEXT("Spark.PickupRadius"),
-				 TEXT("Spark.SettleTime"), TEXT("Spark.Lifetime"), TEXT("Spark.BurstSpeed")})
+				 TEXT("Spark.SettleTime"), TEXT("Spark.Lifetime"), TEXT("Spark.BurstSpeed"), TEXT("Pulse.Cooldown"), TEXT("Pulse.Speed"),
+				 TEXT("Pulse.Range"), TEXT("Pulse.Radius"), TEXT("Pulse.Damage"), TEXT("Pulse.AimHalfAngle"), TEXT("Dash.Cooldown"),
+				 TEXT("Dash.Distance"), TEXT("Dash.Duration"), TEXT("Dash.MinDistance")})
 		{
 			Out.Add(Name);
 		}
@@ -326,6 +337,13 @@ namespace CenizaWorldData
 		Out.Exits = Load(TEXT("DT_Exits"));
 		Out.Signs = Load(TEXT("DT_Signs"));
 		Out.EnemyGroups = Load(TEXT("DT_EnemyGroups"));
+		// Data without ground, altars nor boss has none of these tables: asking first keeps the log clean.
+		const auto LoadIfThere = [&Load](const TCHAR* Name) -> const UDataTable*
+		{ return FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/Data/%s"), Name)) ? Load(Name) : nullptr; };
+		Out.ZoneShapes = LoadIfThere(TEXT("DT_ZoneShapes"));
+		Out.Shrines = LoadIfThere(TEXT("DT_Shrines"));
+		Out.BossRooms = LoadIfThere(TEXT("DT_BossRooms"));
+		Out.Guardian = LoadIfThere(TEXT("DT_Guardian"));
 		return bAll;
 	}
 
@@ -354,6 +372,7 @@ namespace CenizaWorldData
 		ReadEconomyTables(Tables, Out, &Errors);
 		ReadStoryTables(Tables, Out, &Errors);
 		ReadPlaceTables(Tables, Out, &Errors);
+		ReadZoneTables(Tables, Out, &Errors);
 
 		TArray<FString> CatalogErrors;
 		Ceniza::ValidateCatalog(Out, CatalogErrors);

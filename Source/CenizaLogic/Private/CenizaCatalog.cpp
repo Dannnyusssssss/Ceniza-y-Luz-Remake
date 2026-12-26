@@ -8,6 +8,17 @@ namespace Ceniza
 		const FName GameCompleted(TEXT("GameCompleted"));
 	} // namespace StoryFlags
 
+	namespace AbilityIds
+	{
+		const FName Pulse(TEXT("Pulse"));
+		const FName Dash(TEXT("Dash"));
+	} // namespace AbilityIds
+
+	namespace BossIds
+	{
+		const FName Guardian(TEXT("Guardian"));
+	} // namespace BossIds
+
 	namespace
 	{
 		template<typename TDef>
@@ -20,6 +31,26 @@ namespace Ceniza
 	bool IsStoryFlag(FName Flag)
 	{
 		return Flag == StoryFlags::BladeTaken || Flag == StoryFlags::GameCompleted;
+	}
+
+	bool IsAbility(FName Id)
+	{
+		return Id == AbilityIds::Pulse || Id == AbilityIds::Dash;
+	}
+
+	bool IsBoss(FName Id)
+	{
+		return Id == BossIds::Guardian;
+	}
+
+	const FShrineDef* FGameCatalog::FindShrine(FName Id) const
+	{
+		return FindById(Shrines, Id);
+	}
+
+	const FBossRoomDef* FGameCatalog::FindBossRoom(FName Boss) const
+	{
+		return FindById(BossRooms, Boss);
 	}
 
 	const FItemDef* FGameCatalog::FindItem(FName Id) const

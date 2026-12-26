@@ -7,7 +7,7 @@
 namespace Ceniza
 {
 	/** Current version of the save format. Changing the format means raising this and adding a migration step. */
-	inline constexpr int32 SaveVersion = 1;
+	inline constexpr int32 SaveVersion = 2;
 
 	/** Largest save text accepted, in characters. Anything longer is treated as corrupt. */
 	inline constexpr int32 SaveMaxRawLength = 65536;
@@ -22,7 +22,7 @@ namespace Ceniza
 		void (*Apply)(FSaveValues& Values) = nullptr;
 	};
 
-	/** The migrations of the game. Empty while version 1 is the only one there has been. */
+	/** The migrations of the game: from 1, which had no abilities nor bosses. */
 	CENIZALOGIC_API TConstArrayView<FSaveMigrationStep> GetSaveMigrations();
 
 	struct FSaveParseResult

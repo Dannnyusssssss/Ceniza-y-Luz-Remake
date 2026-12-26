@@ -1,0 +1,388 @@
+#include "CenizaGuardian.h"
+
+#include "CenizaAbility.h"
+#include "CenizaCatalog.h"
+#include "CenizaGeometry.h"
+#include "CenizaMovement.h"
+
+namespace Ceniza
+{
+	namespace
+	{
+		/** True once a span of time is over: the rounding of the steps must not keep it waiting one more. */
+		bool IsOver(double Time, double Length)
+		{
+			return Time >= Length - UE_DOUBLE_KINDA_SMALL_NUMBER;
+		}
+
+		/** Closest point of the room a body of Radius fits in (the middle of a side narrower than the body). */
+		FVector2D InsideRoom(const FBox2D& Room, const FVector2D& Point, double Radius)
+		{
+			if (!IsUsableBox(Room))
+			{
+				return Point;
+			}
+			FVector2D Out = Point;
+			for (int32 Axis = 0; Axis < 2; ++Axis)
+			{
+				const double Min = Room.Min[Axis] + Radius;
+				const double Max = Room.Max[Axis] - Radius;
+				Out[Axis] = Min <= Max ? FMath::Clamp(Out[Axis], Min, Max) : (Room.Min[Axis] + Room.Max[Axis]) * 0.5;
+			}
+			return Out;
+		}
+	} // namespace
+
+	void FGuardian::Setup(const FGuardianParams& InParams, const FBossRoomDef& InRoom, bool bInDefeated, int32 InId)
+	{
+		Params = InParams;
+		Room = InRoom.Area;
+		Home = InRoom.Position;
+		HomeYaw = InRoom.Yaw;
+		Id = InId;
+		Phase = EGuardianPhase::Dormant;
+		Reset();
+		if (bInDefeated)
+		{
+			Phase = EGuardianPhase::Defeated;
+			Health = 0.0;
+		}
+	}
+
+	void FGuardian::Reset()
+	{
+		if (Phase == EGuardianPhase::Dying || Phase == EGuardianPhase::Defeated)
+		{
+			return;
+		}
+		Position = Home;
+		Yaw = HomeYaw;
+		PreviousYaw = HomeYaw;
+		Health = Params.MaxHealth;
+		Stage = 1;
+		PatternIndex = 0;
+		LastHit = 0;
+		ArmorDown = 0.0;
+		bArmored = false;
+		bStruck = false;
+		Attack = EGuardianAttack::Sweep;
+		Spikes.Reset();
+		Enter(EGuardianPhase::Dormant);
+	}
+
+	void FGuardian::Enter(EGuardianPhase NewPhase)
+	{
+		Phase = NewPhase;
+		Time = 0.0;
+	}
+
+	void FGuardian::Emit(ELogicEventType Type, int64 StepIndex, TArray<FLogicEvent>& Events, float Value) const
+	{
+		Events.Add({Type, StepIndex, Id, Id, Value});
+	}
+
+	bool FGuardian::IsHittable() const
+	{
+		return Phase == EGuardianPhase::Stalk || Phase == EGuardianPhase::Windup || Phase == EGuardianPhase::Strike ||
+			   Phase == EGuardianPhase::Recover || Phase == EGuardianPhase::Stagger;
+	}
+
+	double FGuardian::GetWindupProgress() const
+	{
+		if (Phase != EGuardianPhase::Windup)
+		{
+			return 0.0;
+		}
+		const double Windup = Params.TimingOf(Attack).Windup;
+		return Windup > 0.0 ? FMath::Clamp(Time / Windup, 0.0, 1.0) : 1.0;
+	}
+
+	double FGuardian::GetDissolveProgress() const
+	{
+		if (Phase == EGuardianPhase::Defeated)
+		{
+			return 1.0;
+		}
+		if (Phase != EGuardianPhase::Dying)
+		{
+			return 0.0;
+		}
+		return Params.Dissolve > 0.0 ? FMath::Clamp(Time / Params.Dissolve, 0.0, 1.0) : 1.0;
+	}
+
+	void FGuardian::FaceToward(const FVector2D& Target, double Dt, double Rate)
+	{
+		const FVector2D Delta = Target - Position;
+		if (Delta.IsNearlyZero())
+		{
+			return;
+		}
+		const double Turn = WrapAngle(FMath::Atan2(Delta.Y, Delta.X) - Yaw);
+		Yaw = WrapAngle(Yaw + FMath::Clamp(Turn, -Rate * Dt, Rate * Dt));
+	}
+
+	void FGuardian::Step(
+		double Dt, const FVector2D& PlayerPos, bool bPlayerAlive, int64 StepIndex, TArray<FLogicEvent>& Events, FGuardianOutput& Out)
+	{
+		Out.Reset();
+		if (!(Dt > 0.0) || !FMath::IsFinite(Dt) || !IsFinitePoint(PlayerPos) || Phase == EGuardianPhase::Defeated)
+		{
+			return;
+		}
+		PreviousYaw = Yaw;
+		Time += Dt;
+		const bool bInside = !IsUsableBox(Room) || Room.IsInsideOrOn(PlayerPos);
+
+		if (Phase == EGuardianPhase::Dormant)
+		{
+			if (bInside && bPlayerAlive)
+			{
+				Enter(EGuardianPhase::Awakening);
+				Emit(ELogicEventType::BossAwake, StepIndex, Events);
+			}
+			return;
+		}
+		if (Phase == EGuardianPhase::Dying)
+		{
+			if (IsOver(Time, Params.Dissolve))
+			{
+				Enter(EGuardianPhase::Defeated);
+				Emit(ELogicEventType::BossDefeated, StepIndex, Events);
+			}
+			return;
+		}
+		// Leaving the room sends it back: it cannot be worn down from outside or by going in and out.
+		if (!bInside && bPlayerAlive)
+		{
+			Reset();
+			Emit(ELogicEventType::BossReset, StepIndex, Events);
+			return;
+		}
+
+		// The armour comes back with time, though not in the middle of a stagger.
+		if (Stage == 2 && !bArmored && Phase != EGuardianPhase::Stagger)
+		{
+			ArmorDown = FMath::Max(ArmorDown - Dt, 0.0);
+			if (ArmorDown <= UE_DOUBLE_KINDA_SMALL_NUMBER)
+			{
+				bArmored = true;
+				Emit(ELogicEventType::BossArmorBack, StepIndex, Events);
+			}
+		}
+
+		switch (Phase)
+		{
+			case EGuardianPhase::Awakening:
+				if (IsOver(Time, Params.Awaken))
+				{
+					Enter(EGuardianPhase::Stalk);
+				}
+				break;
+			case EGuardianPhase::Shielding:
+				if (IsOver(Time, Params.Shielding))
+				{
+					Enter(EGuardianPhase::Stalk);
+				}
+				break;
+			case EGuardianPhase::Stagger:
+				if (IsOver(Time, Params.Stagger))
+				{
+					Enter(EGuardianPhase::Stalk);
+				}
+				break;
+			case EGuardianPhase::Stalk:
+				if (bPlayerAlive)
+				{
+					StepStalk(Dt, PlayerPos, StepIndex, Events);
+				}
+				break;
+			case EGuardianPhase::Windup:
+			{
+				const double Windup = Params.TimingOf(Attack).Windup;
+				// It stops turning near the end: that last moment is the window to dodge.
+				if (Time < Windup * Params.WindupTrackShare)
+				{
+					FaceToward(PlayerPos, Dt, Params.WindupTurnRate);
+				}
+				if (IsOver(Time, Windup))
+				{
+					Enter(EGuardianPhase::Strike);
+					Emit(ELogicEventType::BossAttack, StepIndex, Events, static_cast<float>(Attack));
+					Emit(ELogicEventType::FlashRequested, StepIndex, Events, static_cast<float>(EFlashSource::BossStrike));
+				}
+				break;
+			}
+			case EGuardianPhase::Strike:
+				StepStrike(PlayerPos, bPlayerAlive, StepIndex, Events, Out);
+				break;
+			case EGuardianPhase::Recover:
+				if (IsOver(Time, Params.TimingOf(Attack).Recover))
+				{
+					Spikes.Reset();
+					Enter(EGuardianPhase::Stalk);
+				}
+				break;
+			default:
+				break;
+		}
+	}
+
+	EGuardianAttack FGuardian::NextAttack() const
+	{
+		const TArray<EGuardianAttack>& List = Pattern();
+		return List.IsEmpty() ? EGuardianAttack::Sweep : List[PatternIndex % List.Num()];
+	}
+
+	void FGuardian::StepStalk(double Dt, const FVector2D& PlayerPos, int64 StepIndex, TArray<FLogicEvent>& Events)
+	{
+		FaceToward(PlayerPos, Dt, Params.StalkTurnRate);
+		const double Wanted = NextAttack() == EGuardianAttack::Sweep ? Params.SweepApproach : Params.RangedApproach;
+		double Distance = FVector2D::Distance(PlayerPos, Position);
+		if (Distance > Wanted)
+		{
+			Position = InsideRoom(Room, Position + (PlayerPos - Position) / Distance * (Params.Speed * Dt), Params.Radius);
+			Distance = FVector2D::Distance(PlayerPos, Position);
+		}
+		if (IsOver(Time, Params.Stalk) && (Distance <= Wanted || IsOver(Time, Params.Stalk * Params.StalkMaxFactor)))
+		{
+			StartAttack(PlayerPos, StepIndex, Events);
+		}
+	}
+
+	void FGuardian::StartAttack(const FVector2D& PlayerPos, int64 StepIndex, TArray<FLogicEvent>& Events)
+	{
+		Attack = NextAttack();
+		++PatternIndex;
+		bStruck = false;
+		Spikes.Reset();
+		if (Attack == EGuardianAttack::Spikes)
+		{
+			// One where the player is and the rest around, all inside the room.
+			const int32 Count = FMath::Clamp(Params.Spikes.Count, 1, MaxGuardianCount);
+			Spikes.Add(PlayerPos);
+			for (int32 Index = 1; Index < Count; ++Index)
+			{
+				const double Angle = static_cast<double>(Index) / (Count - 1) * UE_DOUBLE_TWO_PI + 0.6;
+				const FVector2D Around = PlayerPos + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Params.Spikes.Spread;
+				Spikes.Add(InsideRoom(Room, Around, Params.Spikes.EdgeMargin));
+			}
+		}
+		Enter(EGuardianPhase::Windup);
+		Emit(ELogicEventType::BossWindup, StepIndex, Events, static_cast<float>(Attack));
+	}
+
+	void FGuardian::StepStrike(
+		const FVector2D& PlayerPos, bool bPlayerAlive, int64 StepIndex, TArray<FLogicEvent>& Events, FGuardianOutput& Out)
+	{
+		if (!bStruck && Attack == EGuardianAttack::Shards)
+		{
+			bStruck = true;
+			ThrowShards(Out);
+			Emit(ELogicEventType::ProjectileFired, StepIndex, Events);
+		}
+		else if (!bStruck && bPlayerAlive && ResolveStrike(PlayerPos, Out.Strike))
+		{
+			bStruck = true;
+			Out.bStrike = true;
+		}
+		if (IsOver(Time, Params.TimingOf(Attack).Active))
+		{
+			Enter(EGuardianPhase::Recover);
+		}
+	}
+
+	bool FGuardian::ResolveStrike(const FVector2D& PlayerPos, FEnemyStrike& Out) const
+	{
+		if (Attack == EGuardianAttack::Sweep)
+		{
+			const FVector2D Delta = PlayerPos - Position;
+			if (Delta.Size() > Params.Sweep.Reach || FMath::Abs(WrapAngle(FMath::Atan2(Delta.Y, Delta.X) - Yaw)) > Params.Sweep.HalfArc)
+			{
+				return false;
+			}
+			Out = {Params.Sweep.Damage, Position};
+			return true;
+		}
+		for (const FVector2D& Spike : Spikes)
+		{
+			if (FVector2D::Distance(PlayerPos, Spike) <= Params.Spikes.Radius)
+			{
+				Out = {Params.Spikes.Damage, Spike};
+				return true;
+			}
+		}
+		return false;
+	}
+
+	void FGuardian::ThrowShards(FGuardianOutput& Out) const
+	{
+		const FGuardianShards& Shards = Params.Shards;
+		const int32 Count = FMath::Clamp(Shards.Count, 1, MaxGuardianCount);
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			const double Angle = Count > 1 ? Yaw + (static_cast<double>(Index) / (Count - 1) - 0.5) * Shards.Arc : Yaw;
+			FProjectileSpawn Spawn;
+			Spawn.Direction = FVector2D(FMath::Cos(Angle), FMath::Sin(Angle));
+			Spawn.Position = Position + Spawn.Direction * Params.Radius;
+			Spawn.Speed = Shards.Speed;
+			Spawn.Radius = Shards.Radius;
+			Spawn.Lifetime = Shards.Lifetime;
+			Spawn.Damage = Shards.Damage;
+			Spawn.SourceId = Id;
+			Out.Projectiles.Add(Spawn);
+		}
+	}
+
+	double FGuardian::ReceiveHit(int32 HitId, double Damage, FRng& Rng, int64 StepIndex, TArray<FLogicEvent>& Events)
+	{
+		if (!IsHittable() || HitId == LastHit || !(Damage > 0.0) || !FMath::IsFinite(Damage))
+		{
+			return 0.0;
+		}
+		LastHit = HitId;
+		if (bArmored)
+		{
+			Emit(ELogicEventType::BossBlocked, StepIndex, Events);
+			return 0.0;
+		}
+		const double Factor = Phase == EGuardianPhase::Stagger ? Params.StaggerDamageFactor : 1.0;
+		const double Dealt = FMath::Min(FMath::RoundToDouble(Damage * Factor), Health);
+		Health -= Dealt;
+		Emit(ELogicEventType::HitLanded, StepIndex, Events, static_cast<float>(Dealt));
+		if (Health <= 0.0)
+		{
+			Enter(EGuardianPhase::Dying);
+			Spikes.Reset();
+			Emit(ELogicEventType::EntityDefeated, StepIndex, Events);
+			Emit(ELogicEventType::SparksDropped, StepIndex, Events, static_cast<float>(Rng.NextInt(Params.SparksMin, Params.SparksMax)));
+			Emit(ELogicEventType::FlashRequested, StepIndex, Events, static_cast<float>(EFlashSource::BossDefeated));
+		}
+		else if (Stage == 1 && Health <= Params.MaxHealth * Params.SecondStageAt)
+		{
+			Stage = 2;
+			bArmored = true;
+			PatternIndex = 0;
+			Spikes.Reset();
+			Enter(EGuardianPhase::Shielding);
+			Emit(ELogicEventType::BossStage, StepIndex, Events, 2.0f);
+			Emit(ELogicEventType::FlashRequested, StepIndex, Events, static_cast<float>(EFlashSource::BossStage));
+		}
+		return Dealt;
+	}
+
+	bool FGuardian::NotifyDash(const FVector2D& From, const FVector2D& To, int64 StepIndex, TArray<FLogicEvent>& Events)
+	{
+		if (!bArmored || !IsHittable() || !IsFinitePoint(From) || !IsFinitePoint(To) ||
+			DistanceToSegment(Position, From, To) > Params.Radius + Params.DashHitMargin)
+		{
+			return false;
+		}
+		bArmored = false;
+		ArmorDown = Params.ArmorDownTime;
+		Spikes.Reset();
+		Enter(EGuardianPhase::Stagger);
+		Emit(ELogicEventType::BossArmorBroken, StepIndex, Events);
+		Emit(ELogicEventType::FlashRequested, StepIndex, Events, static_cast<float>(EFlashSource::BossArmorBroken));
+		return true;
+	}
+} // namespace Ceniza

@@ -1,6 +1,7 @@
 #include "CenizaSave.h"
 
 #include "CenizaSaveKeys.h"
+#include "CenizaSaveRepair.h"
 #include "CenizaSettingsText.h"
 #include "CenizaWorld.h"
 
@@ -55,6 +56,8 @@ namespace Ceniza
 				ReadList(K::Puzzles, Progress.Puzzles, [this](FName Id) { return Catalog.FindPuzzle(Id) != nullptr; });
 				ReadList(K::Gates, Progress.Gates, [this](FName Id) { return Catalog.FindGate(Id) != nullptr; });
 				ReadList(K::Flags, Progress.Flags, [](FName Id) { return IsStoryFlag(Id); });
+				ReadList(K::Abilities, Progress.Abilities, [](FName Id) { return IsAbility(Id); });
+				ReadList(K::Bosses, Progress.Bosses, [](FName Id) { return IsBoss(Id); });
 				ReadPurchases();
 				// What is left is not part of the format.
 				Result.RepairedFields += Values.Num();
@@ -201,12 +204,19 @@ namespace Ceniza
 			}
 			return true;
 		}
+		/** Version 1 (before the marsh and the cave) had no abilities nor bosses: a game from it starts with none. */
+		void AddAbilitiesAndBosses(FSaveValues& Values)
+		{
+			Values.Add(SaveKeys::Abilities, FString());
+			Values.Add(SaveKeys::Bosses, FString());
+		}
 	} // namespace
 
 	TConstArrayView<FSaveMigrationStep> GetSaveMigrations()
 	{
-		// Version 1 is the first one: add {From, Apply} steps here when the format changes.
-		return TConstArrayView<FSaveMigrationStep>();
+		// One step per change of format: add {From, Apply} here.
+		static const FSaveMigrationStep Steps[] = {{1, &AddAbilitiesAndBosses}};
+		return Steps;
 	}
 
 	FSaveParseResult ParseProgress(const FString& Text, const FGameCatalog& Catalog, TConstArrayView<FSaveMigrationStep> Migrations)
@@ -252,8 +262,11 @@ namespace Ceniza
 
 		FSaveReader(Values, Catalog, Result).Read();
 
-		// A solved puzzle or a set flag always has its gate open.
+		// A solved puzzle or a set flag always has its gate open...
 		TArray<FName> Opened;
+		RefreshGates(Result.Progress, Catalog, Opened);
+		// ...and nothing impossible is kept: the player is never left where it cannot be.
+		Result.RepairedFields += RepairProgress(Result.Progress, Catalog);
 		RefreshGates(Result.Progress, Catalog, Opened);
 		return Result;
 	}

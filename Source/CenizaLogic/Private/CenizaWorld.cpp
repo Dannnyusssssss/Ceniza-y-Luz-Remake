@@ -21,6 +21,12 @@ namespace Ceniza
 				return Progress.IsPuzzleSolved(Gate.Target);
 			case EGateKind::Key:
 				return Progress.Inventory.Count(Gate.Target) > 0;
+			case EGateKind::Boss:
+				return Progress.IsBossDefeated(Gate.Target);
+			case EGateKind::Shatter:
+			case EGateKind::Sealed:
+				// Crystal only gives way to the Dash (ShatterGates); a sealed way never opens.
+				return false;
 		}
 		return false;
 	}
@@ -75,6 +81,58 @@ namespace Ceniza
 		}
 		Progress.Puzzles.Add(Puzzle);
 		RefreshGates(Progress, Catalog, OutOpened);
+		return true;
+	}
+
+	bool LearnAbility(FProgress& Progress, const FGameCatalog& Catalog, FName Ability, TArray<FName>& OutOpened)
+	{
+		if (!IsAbility(Ability) || Progress.HasAbility(Ability))
+		{
+			return false;
+		}
+		Progress.Abilities.Add(Ability);
+		RefreshGates(Progress, Catalog, OutOpened);
+		return true;
+	}
+
+	void ShatterGates(FProgress& Progress, const FGameCatalog& Catalog, TConstArrayView<FName> Broken, TArray<FName>& OutOpened)
+	{
+		for (const FName Id : Broken)
+		{
+			const FGateDef* Gate = Catalog.FindGate(Id);
+			if (Gate && Gate->Kind == EGateKind::Shatter && !Progress.IsGateOpen(Id))
+			{
+				Progress.Gates.Add(Id);
+				OutOpened.Add(Id);
+			}
+		}
+	}
+
+	bool DefeatBoss(FProgress& Progress, const FGameCatalog& Catalog, FName Boss, TArray<FName>& OutOpened)
+	{
+		if (!IsBoss(Boss) || Progress.IsBossDefeated(Boss))
+		{
+			return false;
+		}
+		Progress.Bosses.Add(Boss);
+		RefreshGates(Progress, Catalog, OutOpened);
+		return true;
+	}
+
+	bool TravelTo(FProgress& Progress, const FGameCatalog& Catalog, const FPlace& Place, bool bHasMap)
+	{
+		return bHasMap && EnterZone(Progress, Catalog, Place);
+	}
+
+	bool LeaveMissingZone(FProgress& Progress, const FGameCatalog& Catalog, TFunctionRef<bool(FName)> HasMap)
+	{
+		if (HasMap(Progress.Place.Zone))
+		{
+			return false;
+		}
+		const FBeaconDef* Beacon = Catalog.FindBeacon(Progress.Beacon);
+		Progress.Place =
+			Beacon && HasMap(Beacon->Zone) ? FPlace{Beacon->Zone, Beacon->Entry} : FPlace{Catalog.StartZone, Catalog.StartEntry};
 		return true;
 	}
 

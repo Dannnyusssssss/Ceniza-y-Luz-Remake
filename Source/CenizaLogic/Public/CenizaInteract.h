@@ -20,6 +20,8 @@ namespace Ceniza
 		Block,
 		/** The button that puts the blocks back. */
 		Reset,
+		/** A shrine that teaches an ability. */
+		Shrine,
 	};
 
 	/** Reach of the interaction key (Data/Balance.csv, group Interact), in cm. */
@@ -47,6 +49,8 @@ namespace Ceniza
 		FVector2D Pos = FVector2D::ZeroVector;
 		/** Half the width of a gate or half a cell of a block. */
 		double HalfSize = 0.0;
+		/** Ability a shrine teaches. */
+		FName Ability;
 	};
 
 	/** How close the player must be. */

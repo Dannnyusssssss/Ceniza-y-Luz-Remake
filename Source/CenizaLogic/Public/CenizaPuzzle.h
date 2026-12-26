@@ -13,6 +13,14 @@ namespace Ceniza
 		Sequence,
 	};
 
+	/** What the switches of a sequence are: a stone is used by hand, a torch or a prism only lights with the Pulse. */
+	enum class EPuzzlePiece : uint8
+	{
+		Stone,
+		Torch,
+		Prism,
+	};
+
 	/** One puzzle. A cell is (X = column, Y = row) of the grid. */
 	struct FPuzzleDef
 	{
@@ -36,6 +44,11 @@ namespace Ceniza
 		TArray<FName> Order;
 		/** Symbol drawn on each switch, in the order of Switches (Sol, Luna, Estrella). */
 		TArray<FName> Symbols;
+		EPuzzlePiece Piece = EPuzzlePiece::Stone;
+		/** Where each switch stands, in the order of Switches; empty if unknown. */
+		TArray<FVector2D> SwitchPositions;
+
+		bool NeedsPulse() const { return Kind == EPuzzleKind::Sequence && Piece != EPuzzlePiece::Stone; }
 	};
 
 	enum class ESwitchResult : uint8

@@ -145,3 +145,13 @@ Interact.ExtraReach,Interact,50,0,200,cm
 Interact.GateReachFactor,Interact,0.8,0,2,factor
 Interact.BlockReachFactor,Interact,0.6,0,2,factor
 Interact.AltarExtraReach,Interact,100,0,300,cm
+Pulse.Cooldown,Pulse,1.1,0.2,10,s
+Pulse.Speed,Pulse,2200,500,6000,cm_s
+Pulse.Range,Pulse,2000,500,4000,cm
+Pulse.Radius,Pulse,32,5,100,cm
+Pulse.Damage,Pulse,14,1,200,count
+Pulse.AimHalfAngle,Pulse,0.3,0,0.8,rad
+Dash.Cooldown,Dash,1.8,0.2,10,s
+Dash.Distance,Dash,650,500,1000,cm
+Dash.Duration,Dash,0.24,0.05,1,s
+Dash.MinDistance,Dash,60,0,200,cm

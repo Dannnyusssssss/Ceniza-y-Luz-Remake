@@ -54,8 +54,45 @@ namespace
 		return Out;
 	}
 
+	bool HasMap(const FString& Zone)
+	{
+		return FPackageName::DoesPackageExist(UCenizaAdventureSubsystem::MapPathForZone(FName(*Zone)));
+	}
+
+	/**
+	 * The ways to and from a zone whose level is not built yet may or may not be in the map: the exit toward it and the arrival
+	 * point only its exits lead to. Once the level exists they are asked for like the rest.
+	 */
+	void PendingWays(const FJsonObject& Zones, const FString& ZoneId, TSet<FString>& Out)
+	{
+		TSet<FString> Built;
+		TSet<FString> Pending;
+		for (const TSharedPtr<FJsonValue>& ZoneValue : Zones.GetArrayField(TEXT("zones")))
+		{
+			const FJsonObject& Zone = *ZoneValue->AsObject();
+			const FString From = Zone.GetStringField(TEXT("id"));
+			for (const TSharedPtr<FJsonValue>& Value : Zone.GetArrayField(TEXT("exits")))
+			{
+				const FJsonObject& Exit = *Value->AsObject();
+				const FString To = Exit.GetStringField(TEXT("to"));
+				if (From == ZoneId && !HasMap(To))
+				{
+					Out.Add(TagKey(Exit.GetStringField(TEXT("id")), TEXT("Exit")));
+				}
+				if (To == ZoneId)
+				{
+					(HasMap(From) ? Built : Pending).Add(Exit.GetStringField(TEXT("entry")));
+				}
+			}
+		}
+		for (const FString& Entry : Pending.Difference(Built))
+		{
+			Out.Add(TagKey(Entry, TEXT("Entry")));
+		}
+	}
+
 	/** Every actor the map of a zone must have, from Data/Zones.json and Data/Puzzles.json. */
-	bool ExpectedActors(const FString& ZoneId, TSet<FString>& Out)
+	bool ExpectedActors(const FString& ZoneId, TSet<FString>& Out, TSet<FString>& Optional)
 	{
 		const TSharedPtr<FJsonObject> Zones = ReadDataJson(TEXT("Zones.json"));
 		const TSharedPtr<FJsonObject> Puzzles = ReadDataJson(TEXT("Puzzles.json"));
@@ -75,6 +112,7 @@ namespace
 		{
 			return false;
 		}
+		PendingWays(*Zones, ZoneId, Optional);
 		struct FField
 		{
 			const TCHAR* Field;
@@ -160,7 +198,8 @@ namespace
 	bool CheckZoneMap(FAutomationTestBase& Test, const FString& ZoneId)
 	{
 		TSet<FString> Expected;
-		if (!Test.TestTrue(TEXT("The data of the zone can be read"), ExpectedActors(ZoneId, Expected)))
+		TSet<FString> Optional;
+		if (!Test.TestTrue(TEXT("The data of the zone can be read"), ExpectedActors(ZoneId, Expected, Optional)))
 		{
 			return false;
 		}
@@ -200,7 +239,7 @@ namespace
 		}
 		for (const FString& Key : Expected)
 		{
-			Test.TestTrue(FString::Printf(TEXT("The map has %s"), *Key), Found.Contains(Key));
+			Test.TestTrue(FString::Printf(TEXT("The map has %s"), *Key), Found.Contains(Key) || Optional.Contains(Key));
 		}
 		for (const FString& Key : Found)
 		{

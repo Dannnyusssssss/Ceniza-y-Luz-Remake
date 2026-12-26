@@ -48,6 +48,32 @@ namespace Ceniza
 		TargetLocked,
 		/** The target lock was released or lost (TargetId = who it held). */
 		TargetLost,
+		/** A Pulse was fired (SourceId = the shot). */
+		PulseFired,
+		/** A Pulse is gone: it hit a solid or a target (TargetId) or ran out of range. */
+		PulseEnded,
+		/** A Dash started. Value = how far it goes, in cm. */
+		DashStarted,
+		DashEnded,
+		/** Crystal broke. Value = how many barriers. */
+		BarrierShattered,
+		/** The boss (SourceId) woke up. */
+		BossAwake,
+		/** The warning of an attack began. Value = EGuardianAttack. */
+		BossWindup,
+		/** The attack began. Value = EGuardianAttack. */
+		BossAttack,
+		/** Change of stage. Value = the new stage. */
+		BossStage,
+		/** A blow stopped by its armour. */
+		BossBlocked,
+		BossArmorBroken,
+		/** It covered itself again. */
+		BossArmorBack,
+		/** It faded away: the progress takes note and its gates open. */
+		BossDefeated,
+		/** It went back to sleep because the player left the room. */
+		BossReset,
 	};
 
 	/** Lightweight event record: plain data, no UObject, no allocation. */

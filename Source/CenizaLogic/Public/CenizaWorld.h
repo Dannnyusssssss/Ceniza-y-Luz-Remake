@@ -47,8 +47,27 @@ namespace Ceniza
 	/** Marks a puzzle solved and opens its gates. False if it was solved already or is unknown. */
 	CENIZALOGIC_API bool SolvePuzzle(FProgress& Progress, const FGameCatalog& Catalog, FName Puzzle, TArray<FName>& OutOpened);
 
+	/** Learns an ability at a shrine. False if it is known already or there is no such ability. */
+	CENIZALOGIC_API bool LearnAbility(FProgress& Progress, const FGameCatalog& Catalog, FName Ability, TArray<FName>& OutOpened);
+
+	/** Notes the crystal barriers a Dash broke (ids that are not crystal, or already broken, are ignored). */
+	CENIZALOGIC_API void ShatterGates(
+		FProgress& Progress, const FGameCatalog& Catalog, TConstArrayView<FName> Broken, TArray<FName>& OutOpened);
+
+	/** Notes a beaten boss and opens what it guarded. False if it was noted already or is unknown. */
+	CENIZALOGIC_API bool DefeatBoss(FProgress& Progress, const FGameCatalog& Catalog, FName Boss, TArray<FName>& OutOpened);
+
 	/** Goes through an exit. False (nothing changes) if the zone has no such arrival point. */
 	CENIZALOGIC_API bool EnterZone(FProgress& Progress, const FGameCatalog& Catalog, const FPlace& Place);
+
+	/** Goes through an exit only if the level of that zone can be opened (bHasMap). Nothing changes otherwise. */
+	CENIZALOGIC_API bool TravelTo(FProgress& Progress, const FGameCatalog& Catalog, const FPlace& Place, bool bHasMap);
+
+	/**
+	 * For a saved game whose zone has no level: moves it to the beacon, or to the start, whose zone has one. False if nothing
+	 * changed.
+	 */
+	CENIZALOGIC_API bool LeaveMissingZone(FProgress& Progress, const FGameCatalog& Catalog, TFunctionRef<bool(FName)> HasMap);
 
 	/** Rests at a beacon: heals from CurrentQuarters, remembers it as the place to come back to and asks to save. */
 	CENIZALOGIC_API FRestResult RestAtBeacon(FProgress& Progress, const FGameCatalog& Catalog, FName Beacon, int32 CurrentQuarters);

@@ -1,9 +1,9 @@
 """World data of import_data.py: items, shop, chests, villagers, dialogues, zones and puzzles.
 
-validate() checks Items, Shop, Chests, Npcs and Dialogues (CSV) and Zones.json and Puzzles.json, and returns the
-tables to create as (asset, source, row struct). The CSV tables are imported from their file; zones, beacons,
-gates, puzzles, exits, signs and enemy groups are the part of the JSON that the game needs, flattened here into CSV
-text. No engine calls.
+validate() checks Items, Shop, Chests, Npcs and Dialogues (CSV) and Zones.json, Puzzles.json and Guardian.json, and
+returns the tables to create as (asset, source, row struct). The CSV tables are imported from their file; zones,
+beacons, gates, puzzles, exits, signs, enemy groups, the ground of the zones, altars, boss rooms and the Guardian are
+the part of the JSON that the game needs, flattened here into CSV text. No engine calls.
 """
 import csv
 import io
@@ -32,8 +32,34 @@ PLAYER = "Player"
 RELIEF_RANGES = {"amplitude": (0, 25), "wavelength": (1200, 6000), "outerAmplitude": (0, 150), "seed": (0, 2 ** 31 - 1)}
 
 
+ABILITIES = ("Pulse", "Dash")
+BOSSES = ("Guardian",)
+CEILING_RANGE = (1200, 3000)
+PIECES = ("stone", "torch", "prism")
+ATTACKS = ("sweep", "spikes", "shards")
+MAX_PATTERN = 16
+SHAPE_COLS = ["Name", "Zone", "Kind", "Ref", "X", "Y", "HalfX", "HalfY", "Height"]
+# Guardian.json: its numbers and, per attack, the ones of each. The game checks their ranges when it loads them.
+GUARDIAN_NUMBERS = ("maxHealth", "radius", "speed", "awaken", "stalk", "stalkMaxFactor", "stalkTurnRate",
+                    "windupTurnRate", "windupTrackShare", "sweepApproach", "rangedApproach", "secondStageAt",
+                    "shielding", "stagger", "staggerDamageFactor", "armorDownTime", "dissolve", "dashHitMargin")
+GUARDIAN_WHOLE = ("sparksMin", "sparksMax")
+ATTACK_TIMES = ("windup", "active", "recover", "damage")
+ATTACK_NUMBERS = {"sweep": ("reach", "halfArc"), "spikes": ("radius", "count", "spread", "edgeMargin"),
+                  "shards": ("count", "arc", "speed", "radius", "lifetime")}
+
+
 def is_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v - v == 0
+
+
+def column(name):
+    """maxHealth -> MaxHealth."""
+    return name[:1].upper() + name[1:]
+
+
+def shape(zone, kind, ref, x, y, half_x=0, half_y=0, height=0):
+    return [zone, kind, ref, x, y, half_x, half_y, height]
 
 
 class _Checker:
@@ -204,7 +230,7 @@ class _Checker:
         f = "Zones.json"
         data = self.load_json(f)
         world = {"zones": [], "beacons": [], "gates": [], "signs": {}, "puzzles": {}, "exits": [], "signRows": [],
-                 "groups": []}
+                 "groups": [], "shapes": [], "shrines": [], "bossRooms": []}
         if data is None:
             return world
         zones = self.objects(f, "zones", data.get("zones"))
@@ -213,16 +239,22 @@ class _Checker:
         start, entry = data.get("startZone"), data.get("startEntry")
         if entry not in entries.get(start, []):
             self.rep.add(f, None, "startZone", "startZone/startEntry no existen")
-        placed, seen_beacons, seen_gates = [], set(), set()
+        placed, seen_beacons, seen_gates, seen_shrines, seen_bosses = [], set(), set(), set(), set()
         for z in zones:
             zid = z["id"]
             self.text(f, None, f"{zid}.nameKey", z.get("nameKey"))
             self.relief(f, zid, z.get("relief"))
             world["zones"].append((zid, z.get("nameKey"), entries[zid], entry if zid == start else ""))
+            self.ground(f, z, world)
+            for e in self.objects(f, f"{zid}.entries", z.get("entries"), ("X", "Y")):
+                world["shapes"].append(shape(zid, "entry", e["id"], e["X"], e["Y"]))
+            self.shrines(f, z, world, seen_shrines)
+            self.boss_room(f, z, world, seen_bosses)
             for c in self.objects(f, f"{zid}.chests", z.get("chests"), ("X", "Y")):
                 placed.append(c["id"])
                 if chests.get(c["id"]) != zid:
                     self.rep.add(f, None, f"{zid}.chests", f"'{c['id']}' no es un cofre de esta zona en Chests.csv")
+                world["shapes"].append(shape(zid, "chest", c["id"], c["X"], c["Y"]))
             for b in self.objects(f, f"{zid}.beacons", z.get("beacons"), ("X", "Y")):
                 if b.get("entry") not in entries[zid] or b["id"] in seen_beacons:
                     self.rep.add(f, None, f"{zid}.beacons", f"{b['id']}: 'entry' desconocida o faro repetido")
@@ -234,13 +266,21 @@ class _Checker:
             for g in self.objects(f, f"{zid}.gates", z.get("gates"), ("X", "Y"), ("halfX", "halfY", "height")):
                 opens = g.get("opens") if isinstance(g.get("opens"), dict) else {}
                 kind = opens.get("kind")
-                if kind not in ("flag", "puzzle", "key") or not ID_RE.match(str(opens.get(kind, ""))):
+                if kind in ("flag", "puzzle", "key", "boss"):
+                    target = str(opens.get(kind, ""))
+                elif kind == "sealed":
+                    target = str(opens.get("textKey", ""))
+                    self.text(f, None, f"{g['id']}.textKey", target)
+                else:
+                    target = ""
+                if not (kind == "shatter" or (kind in ("flag", "puzzle", "key", "boss", "sealed") and ID_RE.match(target))):
                     self.rep.add(f, None, f"{zid}.gates", f"{g['id']}: 'opens' no valido")
                     continue
                 if g["id"] in seen_gates:
                     self.rep.add(f, None, f"{zid}.gates", f"{g['id']}: puerta repetida")
                 seen_gates.add(g["id"])
-                world["gates"].append((g["id"], zid, kind, opens[kind]))
+                world["gates"].append((g["id"], zid, kind, target))
+                world["shapes"].append(shape(zid, "gate", g["id"], g["X"], g["Y"], g["halfX"], g["halfY"]))
             signs = self.objects(f, f"{zid}.signs", z.get("signs"), ("X", "Y"))
             for s in signs:
                 self.text(f, None, f"{s['id']}.textKey", s.get("textKey"))
@@ -250,18 +290,104 @@ class _Checker:
                 if x.get("entry") not in entries.get(x.get("to"), []):
                     self.rep.add(f, None, f"{zid}.exits", f"{x['id']}: destino desconocido")
                 world["exits"].append((x["id"], zid, x.get("to"), x.get("entry")))
+                world["shapes"].append(shape(zid, "exit", x["id"], x["X"], x["Y"], x["halfX"], x["halfY"]))
             for e in self.objects(f, f"{zid}.enemies", z.get("enemies"), ("X", "Y", "spread")):
                 unknown = [k for k in e.get("kinds", []) if k not in self.enemies]
                 if unknown or not e.get("kinds"):
                     self.rep.add(f, None, f"{zid}.enemies", f"{e['id']}: enemigos desconocidos {unknown}")
                     continue
                 world["groups"].append((e["id"], zid, e["spread"], ";".join(e["kinds"])))
-            self.objects(f, f"{zid}.blocks", z.get("blocks"), ("X", "Y"), ("halfX", "halfY", "height"))
+            for b in self.objects(f, f"{zid}.blocks", z.get("blocks"), ("X", "Y", "height"), ("halfX", "halfY")):
+                # A crack (or deep water) is the only block without height.
+                crack = b.get("kind") == "crack"
+                if (b["height"] != 0) if crack else (b["height"] <= 0):
+                    self.rep.add(f, None, f"{zid}.blocks", f"{b['id']}: 'height' es 0 solo en las grietas")
+                    continue
+                world["shapes"].append(shape(zid, "crack" if crack else "wall", "", b["X"], b["Y"], b["halfX"], b["halfY"]))
             world["puzzles"][zid] = list(z.get("puzzles", []))
         for chest in sorted(set(chests) | set(placed)):
             if placed.count(chest) != 1:
                 self.rep.add(f, None, "chests", f"el cofre '{chest}' debe estar colocado una sola vez")
         return world
+
+    def ground(self, file, z, world):
+        zid = z["id"]
+        half = (z.get("halfX"), z.get("halfY"))
+        if not all(is_num(v) and v > 0 for v in half):
+            self.rep.add(file, None, zid, "halfX y halfY deben ser numeros positivos")
+            return
+        ceiling = z.get("ceilingHeight", 0)
+        low, high = CEILING_RANGE
+        if "ceilingHeight" in z and not (isinstance(ceiling, int) and low <= ceiling <= high):
+            self.rep.add(file, None, f"{zid}.ceilingHeight", f"debe ser un entero de {low} a {high}")
+            ceiling = 0
+        world["shapes"].append(shape(zid, "bounds", "", 0, 0, half[0], half[1], ceiling))
+
+    def shrines(self, file, z, world, seen):
+        zid = z["id"]
+        for s in self.objects(file, f"{zid}.shrines", z.get("shrines", []), ("X", "Y")):
+            if s.get("ability") not in ABILITIES or s["id"] in seen:
+                self.rep.add(file, None, f"{zid}.shrines", f"{s['id']}: habilidad desconocida o altar repetido")
+                continue
+            seen.add(s["id"])
+            world["shrines"].append((s["id"], zid, s["ability"], s["X"], s["Y"]))
+
+    def boss_room(self, file, z, world, seen):
+        zid, room = z["id"], z.get("bossRoom")
+        if room is None:
+            return
+        where = f"{zid}.bossRoom"
+        keys = ("X", "Y", "YawDegrees", "minX", "maxX", "minY", "maxY")
+        if not isinstance(room, dict) or room.get("id") not in BOSSES or room["id"] in seen \
+                or not all(is_num(room.get(k)) for k in keys):
+            self.rep.add(file, None, where, "jefe desconocido o repetido, o numeros no validos")
+            return
+        if not (room["minX"] < room["maxX"] and room["minY"] < room["maxY"]
+                and room["minX"] <= room["X"] <= room["maxX"] and room["minY"] <= room["Y"] <= room["maxY"]):
+            self.rep.add(file, None, where, "la sala debe tener min < max y contener al jefe")
+            return
+        seen.add(room["id"])
+        world["bossRooms"].append((room["id"], zid) + tuple(room[k] for k in keys))
+
+    def guardian(self, world):
+        """(columns, row) of the Guardian, or None without a room for it."""
+        if not world["bossRooms"]:
+            return None
+        f = "Guardian.json"
+        data = self.load_json(f)
+        if data is None:
+            return None
+        self.text(f, None, "nameKey", data.get("nameKey"))
+        attacks = data.get("attacks") if isinstance(data.get("attacks"), dict) else {}
+        patterns = data.get("patterns") if isinstance(data.get("patterns"), dict) else {}
+        cols, row, bad = ["Name"], [data.get("id")], []
+        if data.get("id") not in BOSSES:
+            bad.append("id")
+        for key in GUARDIAN_NUMBERS + GUARDIAN_WHOLE:
+            value = data.get(key)
+            if not is_num(value) or (key in GUARDIAN_WHOLE and not isinstance(value, int)):
+                bad.append(key)
+            cols.append(column(key))
+            row.append(value)
+        for stage in ("stage1", "stage2"):
+            names = patterns.get(stage)
+            if not isinstance(names, list) or not 1 <= len(names) <= MAX_PATTERN or any(n not in ATTACKS for n in names):
+                bad.append("patterns." + stage)
+                names = []
+            cols.append(column(stage))
+            row.append(";".join(names))
+        for attack in ATTACKS:
+            numbers = attacks.get(attack) if isinstance(attacks.get(attack), dict) else {}
+            for key in ATTACK_TIMES + ATTACK_NUMBERS[attack]:
+                value = numbers.get(key)
+                if not is_num(value) or (key == "count" and not isinstance(value, int)):
+                    bad.append(f"attacks.{attack}.{key}")
+                cols.append(column(attack) + column(key))
+                row.append(value)
+        if bad:
+            self.rep.add(f, None, None, f"valores no validos en {', '.join(bad)}")
+            return None
+        return cols, row
 
     def cells(self, file, pid, where, items, cols, rows):
         out = []
@@ -295,6 +421,12 @@ class _Checker:
                 symbols = [str(s.get("symbol", "")) for s in switches]
                 for s in symbols:
                     self.text(f, None, "symbol", "Symbol." + s)
+                piece = p.get("piece", "stone")
+                if "piece" in p and piece not in PIECES:
+                    self.rep.add(f, None, "piece", f"{pid}: 'piece' debe ser stone, torch o prism")
+                    piece = "stone"
+                for s in switches:
+                    world["shapes"].append(shape(zone, piece, s["id"], s["X"], s["Y"]))
                 order = p.get("order") if isinstance(p.get("order"), list) else []
                 if not ids or not order or any(o not in ids for o in order):
                     self.rep.add(f, None, "order", f"{pid}: el orden debe usar sus interruptores")
@@ -330,9 +462,10 @@ class _Checker:
         known = {p["Name"] for p in puzzles}
         for gid, _, kind, target in world["gates"]:
             ok = (kind == "flag" and target in FLAGS) or (kind == "puzzle" and target in known) \
-                or (kind == "key" and items.get(target, ("",))[0] == "Key")
+                or (kind == "key" and items.get(target, ("",))[0] == "Key") or kind in ("shatter", "sealed") \
+                or (kind == "boss" and target in BOSSES and any(room[0] == target for room in world["bossRooms"]))
             if not ok:
-                self.rep.add("Zones.json", None, "gates", f"{gid}: '{target}' no es una marca, puzzle o llave")
+                self.rep.add("Zones.json", None, "gates", f"{gid}: '{target}' no es una marca, puzzle, llave o jefe")
 
 
 def _csv_text(header, rows):
@@ -354,6 +487,7 @@ def validate(rep, tools, text_keys, enemies):
     world = check.zones(chests, npcs)
     puzzles = check.puzzles(world)
     check.gate_targets(world, items, puzzles)
+    guardian = check.guardian(world)
 
     tables = [("DT_" + name, name + ".csv", None, ROW_STRUCT.format(row))
               for name, row in (("Items", "Item"), ("Shop", "Shop"), ("Chests", "Chest"), ("Npcs", "Npc"),
@@ -372,4 +506,16 @@ def validate(rep, tools, text_keys, enemies):
     )
     for name, row, header, rows in generated:
         tables.append(("DT_" + name, name + ".json", _csv_text(header, rows), ROW_STRUCT.format(row)))
+    # Tables the game treats as optional: only when the data has something for them.
+    if world["shapes"]:
+        numbered = [[f"{s[0]}.{s[1]}.{n:03d}"] + s for n, s in enumerate(world["shapes"], 1)]
+        tables.append(("DT_ZoneShapes", "Zones.json", _csv_text(SHAPE_COLS, numbered), ROW_STRUCT.format("ZoneShape")))
+    if world["shrines"]:
+        header = ["Name", "Zone", "Ability", "X", "Y"]
+        tables.append(("DT_Shrines", "Zones.json", _csv_text(header, world["shrines"]), ROW_STRUCT.format("Shrine")))
+    if world["bossRooms"]:
+        header = ["Name", "Zone", "X", "Y", "YawDegrees", "MinX", "MaxX", "MinY", "MaxY"]
+        tables.append(("DT_BossRooms", "Zones.json", _csv_text(header, world["bossRooms"]), ROW_STRUCT.format("BossRoom")))
+    if guardian:
+        tables.append(("DT_Guardian", "Guardian.json", _csv_text(guardian[0], [guardian[1]]), ROW_STRUCT.format("Guardian")))
     return tables

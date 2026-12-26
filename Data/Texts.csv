@@ -236,7 +236,7 @@ Sign.Prismas,Los prismas responden al Pulso ({Key}). El mural guarda el orden: d
 Sign.Grieta,"Grieta sin fondo. A pie no se cruza. Con el Impulso ({Key}), desde el borde, se llega al otro lado."
 Sign.Cristal,Barrera de cristal. Lánzate contra ella con el Impulso ({Key}) y cederá.
 Sign.Guardian,"Detrás del cristal duerme el Guardián. Descansa antes en el faro: si caes, volverás aquí."
-Sign.Fortaleza,"Más allá, la Fortaleza del Eclipse. Quien entra no sale igual. Descansa antes de cruzar."
+Sign.Fortaleza,"Más allá, la Fortaleza del Eclipse. Quien entra no sale igual. Hoy la sombra no deja pasar a nadie."
 Sign.FortalezaBloques,"Dos bloques, dos plataformas. Cuando las dos estén cubiertas, la puerta de la galería se abrirá. La piedra de la entrada devuelve los bloques a su sitio."
 Sign.FortalezaGrieta,"La roca se partió aquí hace mucho. Con el Impulso ({Key}), desde el borde, se cruza."
 Sign.FortalezaBraseros,El mural guarda el orden: de arriba abajo. Lanza el Pulso ({Key}) a cada brasero desde la orilla.
@@ -545,3 +545,7 @@ Dialogue.Mara.Finished1,He vuelto a tender las telas al sol. Lumbre vuelve a ten
 Prompt.Press,Pulsa {0}: {1}
 Save.Corrupt,"La partida guardada estaba dañada y no se pudo recuperar. Se conserva una copia del archivo (.bak). Puedes empezar una partida nueva."
 Save.Repaired,"Algunos datos de la partida guardada estaban dañados y se corrigieron. Se conserva una copia del archivo original (.bak)."
+Hud.BossPhase,Fase {0} de {1}
+World.GateLocked.Sealed,Una sombra espesa cierra el paso a la Fortaleza. Ni la Hoja ni el Pulso la rasgan todavía.
+World.CrackReturn,Vuelves al borde sin un rasguño.
+Objective.FortressSealed,"El Guardián ha caído. Busca lo que guardaba tras el paso del norte: la senda a la Fortaleza sigue cerrada por la sombra."

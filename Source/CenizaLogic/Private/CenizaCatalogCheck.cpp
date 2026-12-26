@@ -1,4 +1,5 @@
 #include "CenizaCatalog.h"
+#include "CenizaCatalogShapeCheck.h"
 
 namespace Ceniza
 {
@@ -120,8 +121,11 @@ namespace Ceniza
 					const FItemDef* Key = Catalog.FindItem(Gate.Target);
 					const bool bTargetOk = (Gate.Kind == EGateKind::Flag && IsStoryFlag(Gate.Target)) ||
 										   (Gate.Kind == EGateKind::Puzzle && Catalog.FindPuzzle(Gate.Target)) ||
-										   (Gate.Kind == EGateKind::Key && Key && Key->Type == EItemType::Key);
-					Expect(bTargetOk, TEXT("Gate"), Gate.Id, TEXT("unknown flag, puzzle or key"));
+										   (Gate.Kind == EGateKind::Key && Key && Key->Type == EItemType::Key) ||
+										   (Gate.Kind == EGateKind::Shatter && Gate.Target.IsNone()) ||
+										   (Gate.Kind == EGateKind::Boss && IsBoss(Gate.Target) && Catalog.bHasGuardian) ||
+										   (Gate.Kind == EGateKind::Sealed && !Gate.Target.IsNone());
+					Expect(bTargetOk, TEXT("Gate"), Gate.Id, TEXT("unknown flag, puzzle, key or boss"));
 				}
 			}
 
@@ -240,6 +244,7 @@ namespace Ceniza
 	{
 		const int32 Before = OutErrors.Num();
 		FCatalogChecker(Catalog, OutErrors).Run();
+		CheckCatalogShapes(Catalog, OutErrors);
 		return OutErrors.Num() == Before;
 	}
 } // namespace Ceniza
