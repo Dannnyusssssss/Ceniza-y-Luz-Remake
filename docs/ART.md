@@ -365,9 +365,11 @@ segunda fase: puntos cálidos que flotan dentro de una caja de 12 × 12 × 2 m (
 
 **Suelo:** texturas propias generadas por script (`T_GroundPave`, `T_GroundSoil`, `T_GroundGrass`, semilla fija): adoquín en
 hiladas irregulares, tierra compacta con piedrecitas y hierba a pinceladas, con altura, normal suave y oclusión. El material
-mezcla por altura en los bordes, apaga la normal con la distancia y, según el tamaño del píxel en el suelo, lleva juntas,
-tonos, trazos y piedrecitas a su color medio: a media distancia quedan manchas amplias. Las matas toman el tono del suelo en
-la base. `CENIZA_ENV=ground` reconstruye solo el suelo.
+mezcla por altura en los bordes y apaga la normal con la distancia y con el tamaño del píxel en el suelo. El color de juntas,
+tonos, trazos y piedrecitas va aparte: se mide por el lado corto del píxel (las texturas ya se filtran con mipmaps y
+anisotropía en el largo) y llega a su color medio entre dos y tres veces más lejos que la normal (parámetros `Color*`).
+Las matas toman el tono del suelo en la base. `CENIZA_ENV=ground` reconstruye solo el suelo y sus texturas, y
+`CENIZA_ENV=ground_material`, solo el material.
 
 El entorno no lleva contorno. El de los interactuables mide lo mismo en pantalla a cualquier distancia (mínimo 1,25 px del
 render) y no parpadea. La curva de tono que usan las bandas está medida sobre el motor: si cambia el mapeador de tonos, hay
@@ -507,13 +509,14 @@ a `/Game/Props/Village/`, monta sus LOD, reimporta `SM_HillsA` y crea los materi
   `M_VillageGlow` (cristales encendidos, sin iluminación y sin parpadeo). Las paletas son instancias `MI_Village_*`; el
   detalle pintado (vetas, moteado, manchas) sale de `T_EnvNoise` en la UV en metros.
 - **Cambio de LOD** (distancia a la cámara del juego): muro 25 y 42 m; casa 35 y 75 m; puesto 28 y 60 m; mercancía 22 m;
-  farola 25 m; bordillos 18 m; arbusto 25 m; flores 32 m. Las pantallas de estas mallas se calcularon sin contar la cámara
-  del juego (100°): puestas sueltas cambian cerca de un 26 % antes (la casa A, a 26 y 56 m); instanciadas, algo más lejos que
-  sueltas. Las del árbol, arriba.
+  farola 25 m; bordillos 18 m; arbusto 25 m; flores 32 m. Valen para mallas sueltas; instanciadas cambian algo más lejos.
+  Las del árbol, arriba. `CENIZA_LODS_ONLY=1` con `import_village.py` o `import_scenery.py` rehace solo estas distancias.
 - **Estabilidad a distancia:** lo que es más fino que un píxel parpadea al mover la cámara. Hojas, pétalos, puntas de
   hierba, piedra, madera y yeso funden su contraste en el color medio según el tamaño del píxel en el mundo (distancia y
-  resolución); las normales de las copas se juntan. Las flores se hunden en la hierba y dejan de dibujarse entre 25 y 34 m
-  y las matas entre 22 y 32 m (menos con la distancia de visión baja).
+  resolución); las normales de las copas se juntan. El tono de cada teja se conserva más lejos (`TileNear`, `TileFar`) que el
+  desgaste de canto y la oclusión. Las flores se hunden en la hierba y dejan de dibujarse entre 25 y 34 m, las matas entre 22
+  y 32 m y las setas entre 45 y 55 m (`M_VillageSink`, el mismo material que `M_Village` más el hundimiento). Bajo, Medio y
+  Alto dibujan la decoración a la misma distancia que Épico.
 - **Árbol del pozo:** más estrecho y con la copa alta, para que la primera vista del pueblo muestre el puesto y la casa.
 
 Medidas y orientación comprobadas tras importar, sin rotación ni escala (cm, mínimo y máximo desde el origen):
@@ -607,7 +610,7 @@ pilares y piedra hincada).
   `MI_Village_Water` (opaca y quieta).
 - **Cambio de LOD** (cámara del juego, 100°): casas 35 y 75 m; columna, dintel, altar, pozo, ruinas, pilar, mural y piedra
   fija 25 y 50 m; portones 25 y 55 m; cristales, rocas, piedra hincada e interruptor 20 y 40 m; bloque 22 y 45 m; letrero 18
-  y 40 m; setas 18 m; `SM_FlowersC` 32 m. Valen para mallas sueltas; instanciadas cambian algo más lejos.
+  y 40 m; setas 30 m; `SM_FlowersC` 32 m. Valen para mallas sueltas; instanciadas cambian algo más lejos.
 - **Colisión:** solo las rocas (una envolvente convexa ceñida; la malla sobresale como mucho 4 cm) y los troncos. El resto
   no tiene: la dan los `blocks`.
 - **`A_NpcIdle`:** en `/Game/Characters/Shared/Anims/`, sobre `SKEL_Twins`, en bucle y sin movimiento de raíz.
