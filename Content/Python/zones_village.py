@@ -53,6 +53,9 @@ PIECES.update({
     "SM_RockC": (FOREST, True, 0, 0, 0, True),
 })
 
+# Flowers and low shrubs without collision: thinned on the low qualities (Level.thinned, as the grass of the corner).
+SMALL_PLANTS = ("SM_ShrubA", "SM_FlowersA", "SM_FlowersB", "SM_FlowersC")
+
 # Models of the houses; any house not listed uses SM_HouseA.
 HOUSES = {"Lumbre.S01": "SM_HouseB", "Lumbre.S02": "SM_HouseD", "Lumbre.S03": "SM_HouseD", "Lumbre.S05": "SM_HouseC"}
 
@@ -402,8 +405,15 @@ def flush(lv):
         folder, shadow, start, end, sway, collide = PIECES[name]
         # The rocks come with the stone of the Forest.
         skin = {"Stone": ENV + "MI_Village_Stone"} if active(lv) and name.startswith("SM_Rock") else None
-        lv.instances(folder + name, transforms, name[3:], collide=collide, shadow=shadow, cull=(start, end), wpo_off=sway,
-                     skin=skin)
+        kw = dict(collide=collide, shadow=shadow, cull=(start, end), wpo_off=sway, skin=skin)
+        if name in SMALL_PLANTS:  # fewer of them on Low and Medium; the big bushes outside the walls all stay
+            beyond = [t for t in transforms if abs(t.translation.x) > lv.zone["halfX"] + 120
+                      or abs(t.translation.y) > lv.zone["halfY"] + 120]
+            inner = [t for t in transforms if t not in beyond]
+            lv.instances(folder + name, beyond, name[3:], **kw)
+            lv.thinned(folder + name, inner, name[3:], **kw)
+        else:
+            lv.instances(folder + name, transforms, name[3:], **kw)
     lv.instances(SHAPES + "Cube", getattr(lv, "hulls", []), "Hull", collide=True, visible=False)
     for (species, gold, collide), transforms in sorted(getattr(lv, "trees", {}).items()):
         if active(lv):

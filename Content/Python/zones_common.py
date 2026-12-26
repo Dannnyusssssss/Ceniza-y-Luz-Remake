@@ -112,7 +112,7 @@ class Level:
         return self.mesh(SHAPES + name, loc, (size[0] / 100.0, size[1] / 100.0, size[2] / 100.0), material, **kw)
 
     def instances(self, path, transforms, kind, material=None, slot=None, collide=False, shadow=True, cull=(0.0, 0.0),
-                  wpo_off=0, skin=None, visible=True):
+                  wpo_off=0, skin=None, visible=True, detail=None):
         """One actor with a hierarchical instanced component: many copies of a mesh in few draw calls."""
         if not transforms:
             return None
@@ -127,6 +127,8 @@ class Level:
             raise RuntimeError("No se pudo crear el componente de instancias: " + str(reason))
         c.set_mobility(unreal.ComponentMobility.STATIC)
         c.set_static_mesh(load(path))
+        if detail is not None:
+            c.set_editor_property("detail_mode", detail)
         if material:
             c.set_material(c.get_material_index(slot), load(material))
         for name, path_of in sorted((skin or {}).items()):  # more than one slot: slot name -> material
@@ -150,6 +152,24 @@ class Level:
         self.register(a, "", kind)
         unreal.log("ZONES %s instances %s %s: %d" % (self.zone["id"], kind, path.rsplit("/", 1)[1], c.get_instance_count()))
         return a
+
+    def thinned(self, path, transforms, kind, **kw):
+        """Instances of small vegetation in three actors by detail mode, so that the low qualities draw fewer of them at the
+        same distances: Low keeps one of every two, Medium three of every four, High and Epic all (r.DetailMode per level
+        in Config/DefaultScalability.ini). The share is even over the ground: the pattern runs along a Z-order of 1 m cells,
+        and no instance changes place."""
+        def z_order(t):
+            x, y = (int((v + 20000.0) // 100.0) for v in (t.translation.x, t.translation.y))
+            code = 0
+            for bit in range(10):
+                code |= ((x >> bit) & 1) << (2 * bit) | ((y >> bit) & 1) << (2 * bit + 1)
+            return code, t.translation.x, t.translation.y
+
+        parts = ([], [], [])
+        for i, t in enumerate(sorted(transforms, key=z_order)):
+            parts[(0, 1, 0, 2)[i % 4]].append(t)
+        for mode, part in zip((unreal.DetailMode.DM_LOW, unreal.DetailMode.DM_MEDIUM, unreal.DetailMode.DM_HIGH), parts):
+            self.instances(path, part, kind, detail=mode, **kw)
 
     def hull(self, x, y, z, yaw, radii, height, scale=1.0):
         """Unseen body that follows an irregular outline. radii: reach of the model from (x, y) every 22.5 degrees of its

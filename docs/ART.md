@@ -451,9 +451,9 @@ una silueta de 170 cm).
 
 | Malla | Triángulos (máx.) | Medidas (cm: X × Y × alto) | Ranuras |
 |---|---|---|---|
-| `SM_WallA` | 3 500 / 900 / 150 | 341 × 101 × 194 | `Stone` |
-| `SM_WallB` | 3 500 / 900 / 150 | 340 × 128 × 192 | `Stone` |
-| `SM_WallEnd` | 3 500 / 900 / 150 | 132 × 128 × 260 | `Stone` |
+| `SM_WallA` | 3 500 / 1 950 / 750 | 341 × 101 × 194 | `Stone` |
+| `SM_WallB` | 3 500 / 1 950 / 750 | 340 × 128 × 192 | `Stone` |
+| `SM_WallEnd` | 3 500 / 950 / 420 | 132 × 128 × 260 | `Stone` |
 | `SM_HouseA` | 16 000 / 5 000 / 1 200 | 892 × 731 × 694 | `Stone`, `Wood`, `WoodDark`, `Plaster`, `Roof`, `Glow`, `Leaves`, `Petals` |
 | `SM_Stall` | 8 000 / 2 000 / 400 | 258 × 535 × 324 | `Wood`, `WoodDark`, `Cloth` |
 | `SM_StallGoods` | 5 000 / 1 200 | 171 × 410 × 273 | `Wood`, `Metal`, `Cloth`, `Glass`, `Leaves` |
@@ -517,6 +517,13 @@ a `/Game/Props/Village/`, monta sus LOD, reimporta `SM_HillsA` y crea los materi
   desgaste de canto y la oclusión. Las flores se hunden en la hierba y dejan de dibujarse entre 25 y 34 m, las matas entre 22
   y 32 m y las setas entre 45 y 55 m (`M_VillageSink`, el mismo material que `M_Village` más el hundimiento). Bajo, Medio y
   Alto dibujan la decoración a la misma distancia que Épico.
+- **Densidad en calidades bajas:** Bajo dibuja la mitad de las matas, flores y arbustos bajos sin colisión, y Medio tres de
+  cada cuatro, a la misma distancia que Alto y Épico, que los dibujan todos. Cada malla se reparte en tres grupos de
+  instancias con distinto modo de detalle (`Level.thinned`), alternados sobre una rejilla de 1 m para que la reducción sea
+  pareja; `r.DetailMode` se fija por nivel en `Config/DefaultScalability.ini`. Los arbustos grandes de fuera de los muros,
+  los árboles, las rocas y la colisión no cambian.
+- **Sombras del sol en Bajo y Medio:** alcanzan 100 m (`r.Shadow.DistanceScale=0.25`) y sus cascadas se funden
+  (`r.Shadow.CSM.TransitionScale=1`): con los 400 m de la luz, las sombras cercanas cambiaban de forma al caminar.
 - **Árbol del pozo:** más estrecho y con la copa alta, para que la primera vista del pueblo muestre el puesto y la casa.
 
 Medidas y orientación comprobadas tras importar, sin rotación ni escala (cm, mínimo y máximo desde el origen):
@@ -551,8 +558,8 @@ terreno pueda ondular; el `.blend` guarda el LOD 0 y el guion rehace los demás.
 | | `SM_WellWater` | 16 | 126 × 126, en z 62 | `Water` |
 | | `SM_GatePlank`, `S`, `L` | 3 180 / 864 / 284 | 480, 300 y 640 de ancho × 32 × 290 | `Wood`, `WoodDark`, `Metal` |
 | `Forest` | `SM_RockA`, `B`, `C` | 224, 467 y 709 / 69, 135 y 210 / —, 87 y 101 | 50, 101 y 175 de ancho; 27, 67 y 110 de alto | `Stone` |
-| | `SM_RuinWallA`, `SM_RuinWallB` | 1 754 / 565 / 200 | módulo de 250 × 106 × 182 | `Stone`, `Leaves` |
-| | `SM_RuinEnd`, `SM_RuinPillar` | 874 / 274 / 104 y 1 778 / 658 / 178 | 136 × 136 × 227 y 159 × 133 × 436 | `Stone`, `Leaves` |
+| | `SM_RuinWallA`, `SM_RuinWallB` | 1 754 / 975 / 399 | módulo de 250 × 106 × 182 | `Stone`, `Leaves` |
+| | `SM_RuinEnd`, `SM_RuinPillar` | 874 / 546 / 227 y 1 778 / 658 / 178 | 136 × 136 × 227 y 159 × 133 × 436 | `Stone`, `Leaves` |
 | | `SM_StandingStone` | 620 / 199 / 48 | 73 × 105 × 194 | `Stone`, `Leaves` |
 | | `SM_MushroomsA` | 948 / 228 | 76 × 64 × 50 | `Mushroom` |
 | | `SM_FlowersC` | 212 / 90 | 52 × 46 × 30 | `Leaves`, `Petals` |

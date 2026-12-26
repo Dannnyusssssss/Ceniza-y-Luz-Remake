@@ -98,7 +98,7 @@ def grass(lv):
     corner_flowers(lv)
 
     for name, transforms in clumps.items():
-        lv.instances(NATURE + name, transforms, "Grass", shadow=False, cull=(2200, 3200), wpo_off=3400)
+        lv.thinned(NATURE + name, transforms, "Grass", shadow=False, cull=(2200, 3200), wpo_off=3400)
 
 
 def village_grass(zone, place):

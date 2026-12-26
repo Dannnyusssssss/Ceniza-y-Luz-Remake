@@ -2,6 +2,7 @@
 ground instances to their zone. No side effects on import; used by build_env_materials.py and build_zones.py.
 Needs the BLENDER_EXE environment variable.
 """
+import hashlib
 import json
 import os
 import subprocess
@@ -58,6 +59,16 @@ def import_maps(folder, names, clamp=False):
         unreal.log("ENV_TEX %s %dx%d" % (name, tex.blueprint_get_size_x(), tex.blueprint_get_size_y()))
 
 
+def same_source(name, png):
+    """True when the texture was imported from a file with exactly this content (hash kept in its import data)."""
+    path = "%s/%s" % (TEX, name)
+    if not eal.does_asset_exist(path):
+        return False
+    info = str(eal.find_asset_data(path).get_tag_value("AssetImportData") or "")
+    with open(png, "rb") as f:
+        return hashlib.md5(f.read()).hexdigest() in info.lower()
+
+
 def set_zone_ground():
     """Mask, extent of the ground and grid of the block puzzle of each zone, on the grass instance of the zone."""
     def read(name):
@@ -70,16 +81,26 @@ def set_zone_ground():
         mi = unreal.load_asset(path)
         z = zones[zone_id]
         hx, hy = z["halfX"] + MARGIN, z["halfY"] + MARGIN
-        mel.set_material_instance_texture_parameter_value(mi, "Mask", unreal.load_asset(TEX + "/T_EnvMask_" + zone_id))
-        mel.set_material_instance_vector_parameter_value(mi, "MaskRect", unreal.LinearColor(-hx, -hy, 2 * hx, 2 * hy))
         grid = next((p for p in puzzles if p["zone"] == zone_id and p["kind"] == "blocks"), None)
         rect, size = (0.0, 0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 0.0)
         if grid:
             cell = grid["cellSize"]
             rect = (grid["origin"]["X"] - cell / 2.0, grid["origin"]["Y"] - cell / 2.0, cell, 1.0)
             size = (grid["rows"], grid["cols"], 0.0, 0.0)  # rows run along X, columns along Y
-        mel.set_material_instance_vector_parameter_value(mi, "PuzzleRect", unreal.LinearColor(*rect))
-        mel.set_material_instance_vector_parameter_value(mi, "PuzzleSize", unreal.LinearColor(*size))
+        mask = unreal.load_asset(TEX + "/T_EnvMask_" + zone_id)
+        vectors = {"MaskRect": (-hx, -hy, 2 * hx, 2 * hy), "PuzzleRect": rect, "PuzzleSize": size}
+
+        def held(parameter):
+            c = mel.get_material_instance_vector_parameter_value(mi, parameter)
+            return (c.r, c.g, c.b, c.a)
+
+        # Saved only when something changes: a rebuild of the maps leaves the instances as they are.
+        if (mel.get_material_instance_texture_parameter_value(mi, "Mask") == mask
+                and all(max(abs(a - b) for a, b in zip(held(n), v)) < 0.01 for n, v in vectors.items())):
+            continue
+        mel.set_material_instance_texture_parameter_value(mi, "Mask", mask)
+        for parameter, value in vectors.items():
+            mel.set_material_instance_vector_parameter_value(mi, parameter, unreal.LinearColor(*value))
         mel.update_material_instance(mi)
         eal.save_loaded_asset(mi, only_if_is_dirty=False)
 
@@ -87,5 +108,8 @@ def set_zone_ground():
 def refresh_masks():
     """After a change of Data/Zones.json or Data/Puzzles.json (called when the maps are rebuilt)."""
     folder = generate()
-    import_maps(folder, ["T_EnvMask_" + z for z in GROUND], clamp=True)
+    changed = [n for n in ("T_EnvMask_" + z for z in GROUND) if not same_source(n, os.path.join(folder, n + ".png"))]
+    unreal.log("ENV_TEX masks to reimport: %s" % changed)
+    if changed:
+        import_maps(folder, changed, clamp=True)
     set_zone_ground()
