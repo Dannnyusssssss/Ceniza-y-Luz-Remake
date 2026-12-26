@@ -48,7 +48,7 @@ Los binarios (`.uasset`, `.umap`, `.fbx`, `.blend` y texturas) se guardan con Gi
 
 | Módulo | Depende de | Responsabilidad |
 |---|---|---|
-| `CenizaLogic` | solo `Core` | Las reglas: combo, daño, esquiva, enemigos, oleadas, inventario, tienda, puzzles, diálogos, progreso, cámara, formato de la partida y de los ajustes |
+| `CenizaLogic` | solo `Core` | Las reglas: combo, daño, esquiva, Pulso, Impulso, enemigos, Guardián, oleadas, inventario, tienda, puzzles, diálogos, progreso, cámara, formato de la partida y de los ajustes |
 | `CenizaYLuz` | `CenizaLogic` y el motor | El juego: personaje, enemigos en el mundo, controles, interfaz, lectura de datos y disco |
 | `CenizaLogicTests` | `CenizaLogic` | Pruebas de las reglas; solo existe en el editor |
 
@@ -71,7 +71,8 @@ La dependencia va siempre en la misma dirección: `CenizaLogic` no conoce al jue
 | `UCenizaTextSubsystem` | Entrega los textos |
 | `UCenizaSessionSubsystem` | Recuerda el personaje elegido y a dónde se entra al cambiar de nivel |
 | `UCenizaAdventureSubsystem` | Mantiene el progreso de la aventura y su archivo |
-| `UCenizaZoneSubsystem` | Da comportamiento a lo que hay en el mapa: vecinos, cofres, faros, portones, puzzles y salidas |
+| `UCenizaZoneSubsystem` | Da comportamiento a lo que hay en el mapa: vecinos, cofres, faros, portones, puzzles y salidas; también las habilidades, los altares donde se aprenden y las grietas |
+| `UCenizaBossSubsystem` | Lleva el combate contra el Guardián de Cristal: avisos, golpes, fragmentos, coraza y barra de vida |
 | `UCenizaArenaSubsystem` | Dirige a los enemigos activos, sus proyectiles y las oleadas de la arena de práctica |
 | `UCenizaCombatSubsystem` | Reparte los golpes del jugador entre los objetivos registrados y decide si un muro cubre de un golpe, venga de quien venga |
 | `UCenizaFeedbackSubsystem` | Único paso para destellos, sacudidas y pausas de golpe: aplica los límites de seguridad visual y los ajustes de accesibilidad |
@@ -79,7 +80,19 @@ La dependencia va siempre en la misma dirección: `CenizaLogic` no conoce al jue
 | `UCenizaInputSubsystem` | Controles y su reasignación |
 
 La interfaz se construye en C++ con Slate (`Source/CenizaYLuz/Private/UI/`). La animación mezcla los clips en clases nativas
-(`UCenizaAnimInstance` y `UCenizaEnemyAnimInstance`), sin grafos de animación.
+(`UCenizaAnimInstance`, `UCenizaEnemyAnimInstance` y `UCenizaGuardianAnimInstance`), sin grafos de animación.
+
+### Habilidades y Guardián
+
+- **Pulso e Impulso.** `Ceniza::FAbilityRunner` decide cuándo se pueden usar y avanza el disparo (`Ceniza::FPulse`) y la carrera
+  (`Ceniza::FDash`). La carrera se planea antes de empezar: no atraviesa muros ni portones y nunca termina sobre una grieta.
+- **Grietas.** Cierran el paso al caminar. Si el jugador queda dentro de una, `Ceniza::FCrackGuard` lo devuelve al último borde seguro.
+- **Guardián.** `Ceniza::FGuardian` tiene las reglas: dos fases, tres ataques en orden fijo y una coraza que solo rompe el Impulso.
+  `UCenizaBossSubsystem` lo conecta con el jugador y `ACenizaGuardian` lo dibuja. Cada ataque marca en el suelo la zona de peligro
+  antes de golpear.
+- **Sala del jefe.** Mientras el Guardián sigue en pie, los demás enemigos no entran en su sala (`bossRoom` en `Zones.json`) y pierden de
+  vista a quien esté dentro.
+- **Destellos.** Los de las habilidades y los del Guardián piden permiso a `UCenizaFeedbackSubsystem`, igual que los demás.
 
 ## Datos
 
@@ -98,6 +111,7 @@ tabla. Los `.uasset` de `/Game/Data` no se editan a mano: se cambia el texto y s
 | `Characters.csv`, `Enemies.csv`, `Npcs.csv` | Personajes, enemigos y vecinos |
 | `Items.csv`, `Shop.csv`, `Chests.csv` | Objetos, tienda y cofres |
 | `Zones.json`, `Puzzles.json` | Disposición de cada zona y sus puzzles |
+| `Guardian.json` | Vida, tiempos, patrones y ataques del Guardián de Cristal |
 | `Waves.csv`, `Arena.json` | Arena de práctica |
 | `Texts.csv`, `Dialogues.csv` | Textos y diálogos |
 | `Quality.csv` | Valores de referencia de cada nivel de calidad |
@@ -109,6 +123,8 @@ tabla. Los `.uasset` de `/Game/Data` no se editan a mano: se cambia el texto y s
 2. `./Scripts/import.ps1` importa los FBX y crea materiales y mapas. Con `-Script <archivo.py>` ejecuta un solo paso.
 3. `Content/Python/build_zones.py` monta los mapas de las zonas a partir de `Zones.json` y `Puzzles.json`: suelo con
    relieve, caminos, edificios, vegetación, objetos, luz y navegación.
+   La Ciénaga y la Cueva se montan desde `zones_wilds.py` y sus módulos. Con `CENIZA_ZONES=Cueva` se rehace solo ese mapa.
+   Si algún punto de la zona queda fuera de la navegación, el mapa no se guarda.
 
 **Los mapas de las zonas no se editan a mano:** el script los reconstruye enteros y se perderían los cambios. El juego
 reconoce los objetos del mapa por dos etiquetas, su identificador y su tipo.
@@ -180,7 +196,9 @@ Los identificadores de zonas, cofres, portones y puzzles quedan escritos en las 
 
 ## Límites conocidos
 
-- Hay dos zonas jugables, Lumbre y el Bosque, además de la arena de práctica.
+- Hay cuatro zonas jugables (Lumbre, el Bosque, la Ciénaga de Ecos y la Cueva de Prisma), además de la arena de práctica. El paso a la
+  Fortaleza está cerrado.
+- El Guardián es el único jefe y sus reglas son propias: otro jefe necesita su clase en `CenizaLogic` y su actor.
 - El juego todavía no tiene sonido.
 - Solo se compila y se prueba en Windows de 64 bits.
 - El alcance de los golpes cuerpo a cuerpo se calcula en el plano del suelo, sin tener en cuenta la diferencia de altura.

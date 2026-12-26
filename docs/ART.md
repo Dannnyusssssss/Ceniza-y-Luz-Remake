@@ -16,6 +16,7 @@ Requisitos: Blender (versión fija del proyecto) y la variable de entorno `BLEND
 | `./Scripts/art.ps1 -Only Sanctuary` | Escenario: `Nature`, `Village`, `Sanctuary`, `Forest`, `Puzzles`, `Trees`, `Houses`; y `NpcAnims`, el reposo de los vecinos |
 | `./Scripts/art.ps1 -Only Swamp` | Entorno por zonas: `Swamp` (Ciénaga de Ecos) y `Cave` (Cueva de Prisma) |
 | `./Scripts/art.ps1 -Only Guardian` | El Guardián de Cristal, con su coraza, la púa, el fragmento, las texturas y los clips |
+| `./Scripts/art.ps1 -Only SkillAnims` | Los clips de habilidad de los gemelos, `A_Air` y `A_Pulse`; no vuelve a escribir los demás |
 | `./Scripts/art.ps1 -NoPreviews` | Sin vistas previas (más rápido) |
 | `./Scripts/art.ps1 -PreviewsOnly` | Solo las vistas previas, desde los `.blend` existentes |
 | `./Scripts/art.ps1 -OutRoot <carpeta>` | Escribe `.blend`, FBX y texturas en `<carpeta>\Art\...` (pruebas) |
@@ -45,6 +46,7 @@ acción `A_*` de `anims.blend`).
 | `Art/scripts/props/blade.py` | `SM_Blade.fbx` | La Hoja de Luz |
 | `Art/scripts/props/dummy.py` | `SM_Dummy.fbx` | Muñeco de práctica |
 | `Art/scripts/characters/anim.py` | `A_Idle.fbx` … `A_Fall.fbx` | Clips compartidos de los gemelos |
+| `Art/scripts/characters/skill_anims.py` | `A_Air.fbx`, `A_Pulse.fbx` | Clips de habilidad de los gemelos (`skill_anims.blend`) |
 | `Art/scripts/enemies/brumilla.py` | `SK_Brumilla.fbx`, `A_Brumilla_*.fbx` | Brumilla |
 | `Art/scripts/enemies/acechador.py` | `SK_Acechador.fbx`, `A_Acechador_*.fbx` | Acechador |
 | `Art/scripts/enemies/coloso.py` | `SK_Coloso.fbx`, `A_Coloso_*.fbx` | Coloso de Bruma |
@@ -226,6 +228,8 @@ común. Las curvas se hornean con una clave por fotograma en todos los huesos.
 | `A_Attack3` | 19 | Tajo vertical con paso al frente (`Combo3`) |
 | `A_Hurt` | 15 | Retroceso al recibir un golpe |
 | `A_Fall` | 60 | Cae de rodillas y queda tendido de lado |
+| `A_Air` | 24, por tramos | Impulso y tiempo en el aire: vuelo bajo e inclinado, con la Hoja atrás |
+| `A_Pulse` | 12 | Lanza el Pulso con la mano izquierda; capa del torso desde `spine_01` |
 | `A_NpcIdle` | 150, ciclo | Reposo de los vecinos y del mercader: brazos sueltos, sin la Hoja (`npcs/npc_anims.py`) |
 
 - **Tiempos:** la duración de los ataques y de la esquiva sale de `Data/Balance.csv` (`Combo*.Duration`,
@@ -240,6 +244,17 @@ común. Las curvas se hornean con una clave por fotograma en todos los huesos.
   gemelos no se vuelven a exportar. Una respiración y un cambio de peso por ciclo de 5 s, con los pies clavados. La comprobación
   mide el deslizamiento de los pies, el cierre del ciclo, el alcance de brazos y piernas y que los huesos sean los de `SK_Alba`,
   `SK_Oren` y `SK_Villager`. El FBX lleva una clave cada dos fotogramas.
+- **Clips de habilidad** (`./Scripts/art.ps1 -Only SkillAnims`): tienen su propio `skill_anims.blend`, así que los demás clips no
+  se vuelven a exportar.
+  - `A_Air`: entrada de f0 a f6 (la pose plena llega en f2; el pelo y la capa, en f6), tramo en bucle de f6 a f18 (los dos
+    extremos son el mismo fotograma) y salida de f18 a f24, que acaba en el primer fotograma de `A_Idle`. Lleva la pierna derecha
+    delante: para salir corriendo enlaza con la mitad del ciclo de `A_Run`.
+  - `A_Pulse`: el brazo está extendido en f1, se mantiene hasta f3 y recupera hasta f12. La palma queda a unos 60 cm por delante y
+    115 cm de alto en reposo (de 98 a 105 cm en carrera, porque el torso se inclina). La cadera no gira respecto al
+    reposo: la capa se mezcla en el espacio local de cada hueso, con las piernas y la falda en manos de la locomoción.
+  - Además de lo común, se comprueba el cierre del bucle, el final sobre `A_Idle`, la posición de la palma, que cada hueso del FBX
+    quede a menos de 0,1 cm de la pose horneada y que pelo, capa y falda no crucen el cuerpo, también con `A_Pulse` como capa
+    sobre `A_Idle`, `A_Walk`, `A_Run` y `A_Air` en todas las fases del paso.
 - **Movimiento secundario horneado** (`lib/secondary.py`): pelo, capa, bufanda y falda se simulan como cadenas
   con inercia, gravedad, viento al correr y choques contra el cuerpo; en los ciclos se corrige la deriva para
   que enlacen.
@@ -277,7 +292,7 @@ Tirador se arquea hacia atrás, sube el cañón y se hincha, y el Coloso levanta
 | Enemigos (`SK_Brumilla`, `SK_Acechador`, `SK_Coloso`, `SK_Tirador`) | ≤ 25 000 | ≤ 4 | ≤ 40 | ≤ 2048² |
 | Jefe (`SK_Guardian` con `SK_GuardianArmor`) | ≤ 40 000 | ≤ 4 | ≤ 40 | ≤ 2048² |
 
-Los LOD se generan en Unreal, salvo los de la naturaleza, el pueblo, las zonas y la púa y el fragmento del Guardián. Los enemigos tienen tres; los que perderían las
+Los LOD se generan en Unreal, salvo los de la naturaleza, el pueblo, las zonas y la púa y el fragmento del Guardián. Los cuatro enemigos comunes tienen tres; los que perderían las
 pupilas o los rasgos de la cara conservan más triángulos (tabla `LOD_OVERRIDES` de `Content/Python/import_enemies.py`,
 como parte del LOD 0): Coloso 90 % y 75 % en LOD 1 y 2; Acechador y Tirador 25 % en LOD 2 (por defecto, 25 % y 12,5 %).
 `CENIZA_LODS_ONLY=1` rehace solo los LOD de las mallas ya importadas. `./Scripts/art.ps1` reimporta cada FBX y comprueba: triángulos, materiales,
@@ -765,12 +780,15 @@ No admite el modo de solo exportar.
 | `guardian_rig.py` | Esqueleto, clips, LOD, exportación y comprobaciones |
 | `guardian_preview.py` | Material de prueba y vistas previas; no exporta nada |
 
-| Malla | Triángulos por LOD (los de las dos `SK_`, por reducción en Unreal: 50 % y 22 %, aproximados) | Ranuras | Texturas (color y normal; máscaras a la mitad) |
+| Malla | Triángulos por LOD (los de las dos `SK_`, por reducción en Unreal al 50 %, aproximados) | Ranuras | Texturas (color y normal; máscaras a la mitad) |
 |---|---|---|---|
-| `SK_Guardian` | 33 939 / 16 968 / 7 466 | `Body`, `Petal`, `Glow` | `T_Guardian_*`, 2048² |
-| `SK_GuardianArmor` | 6 017 / 3 007 / 1 444 | `Armor` | `T_GuardianArmor_*`, 1024² |
+| `SK_Guardian` | 33 939 / 16 968 | `Body`, `Petal`, `Glow` | `T_Guardian_*`, 2048² |
+| `SK_GuardianArmor` | 6 017 / 3 007 | `Armor` | `T_GuardianArmor_*`, 1024² |
 | `SM_GuardianSpike` | 3 816 / 1 525 | `Crystal` | `T_GuardianSpike_*`, 1024² |
 | `SM_GuardianShard` | 578 / 230 | `Crystal` | `T_GuardianShard_*`, 256² |
+
+El cuerpo y la coraza llevan un solo LOD reducido: con menos triángulos se abrían huecos en la cabeza y en las valvas, visibles en la calidad
+baja, que siempre dibuja el último LOD.
 
 Presupuesto: 40 000 triángulos con la coraza puesta, 4 materiales y 40 huesos (usa 38). Alto: 4 m, del suelo a la cresta; flota a 18 cm. Los pétalos en reposo abarcan
 4,25 m; el radio de combate es de 1,3 m.

@@ -37,5 +37,16 @@ Ejemplo: `UnrealEditor.exe CenizaYLuz.uproject -game -Character=Ciro -windowed -
 | `Ceniza.Overlay` | Igual que F3. |
 | `Ceniza.Camera <giro> <inclinación> [settle]` | Orienta la cámara, en grados. Con `settle` la coloca de inmediato a su distancia, como si llevara un rato quieta. |
 | `Ceniza.Key <Tecla>` | Pulsa y suelta una tecla como lo haría el jugador: en los menús llega como pulsación de interfaz y en juego como entrada del personaje. Nombres del motor, por ejemplo `Enter`, `Down`, `PageDown`, `Escape`, `SpaceBar`, `J`. |
+| `Ceniza.Zone <Zona> [Entrada]` | Viaja a una zona, por ejemplo `Ceniza.Zone Cueva`. |
+| `Ceniza.Goto <Tipo> <Id> [dx dy]` | Coloca al personaje junto a un objeto de la zona. |
+| `Ceniza.Place <x> <y> [giro]` | Coloca al personaje en un punto del suelo, en centímetros. |
+| `Ceniza.Learn <Pulse\|Dash>` | Aprende el Pulso o el Impulso (dentro de una zona). |
+| `Ceniza.Solve <Puzzle>` | Resuelve un puzzle de la zona en la que está el personaje. |
+| `Ceniza.Boss [damage <puntos>]` | Escribe en el registro el estado del combate con el Guardián; con `damage`, le quita vida. |
+| `Ceniza.DefeatEnemies`, `Ceniza.DefeatPlayer` | Vence a los enemigos activos o deja al personaje sin vida. |
+| `Ceniza.State` | Escribe en el registro el progreso de la aventura. |
+| `Ceniza.Shot <nombre>` | Captura con la interfaz. |
+
+Los comandos cambian el progreso y el juego lo guarda: para probar sin tocar la partida propia, arranca con `-userdir=<carpeta>`.
 
 Los del motor más útiles para medir rendimiento son `stat fps`, `stat unit`, `stat gpu` y `stat rhi`. Para una captura con la interfaz: `Shot showui` (se guarda en `Saved/Screenshots/`).
