@@ -22,6 +22,19 @@ namespace Ceniza
 		bDodgeBuffered = false;
 	}
 
+	void FPlayerMotion::Interrupt(double InYaw)
+	{
+		if (Combo.IsBusy())
+		{
+			Combo.CancelForDodge();
+		}
+		bDodgeBuffered = false;
+		Movement.Velocity = FVector2D::ZeroVector;
+		Movement.Yaw = WrapAngle(InYaw);
+		PreviousYaw = Movement.Yaw;
+		Velocity = FVector2D::ZeroVector;
+	}
+
 	bool FPlayerMotion::TryBufferedDodge(const FVector2D& Wanted, const FPlayerParams& Params, int64 StepIndex, TArray<FLogicEvent>& Events)
 	{
 		if (Dodge.GetPhase() != EDodgePhase::Ready)

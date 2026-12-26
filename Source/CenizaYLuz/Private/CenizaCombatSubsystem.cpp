@@ -79,36 +79,60 @@ int32 UCenizaCombatSubsystem::ResolveSwing(const FVector& AttackerFeet, double F
 		// The enemies' rolls (sparks) are not part of any fixed sequence: the blow has its own generator, seeded by the swing.
 		Ceniza::FRng Rng(static_cast<uint64>(SwingId) * 2654435761ull + static_cast<uint64>(Step));
 		Hits += Ceniza::ApplyStrike(Ceniza::MakeStrikeSpec(Swing, AttackerPos, FacingYaw, SwingId), Targets, Rng, Step, Events, IsBlocked);
-		const UCenizaFeedbackSubsystem* Feedback =
-			GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UCenizaFeedbackSubsystem>() : nullptr;
-		Ceniza::FHitStopParams HitStopParams;
-		HitStopParams.Duration = Feedback ? Feedback->GetTuning().HitStop : 0.0;
-		for (int32 Index = EventsBefore; Index < Events.Num(); ++Index)
-		{
-			const Ceniza::FLogicEvent& Event = Events[Index];
-			if (Event.Type == Ceniza::ELogicEventType::HitLanded && Feedback)
-			{
-				// The enemy that took the blow freezes for an instant; the others go on.
-				for (const TWeakObjectPtr<ACenizaEnemy>& Weak : Enemies)
-				{
-					if (ACenizaEnemy* Hit = Weak.Get(); Hit && Hit->IsActive() && Hit->GetLogic().GetId() == Event.TargetId)
-					{
-						Hit->RequestHitStop(HitStopParams, Feedback->IsReduceMotion(), Step);
-					}
-				}
-			}
-			if (Event.Type == Ceniza::ELogicEventType::EntityDefeated)
-			{
-				OnEnemyDefeated.Broadcast(Event.TargetId);
-			}
-			else if (Event.Type == Ceniza::ELogicEventType::SparksDropped)
-			{
-				UE_LOG(LogCenizaCombat, Log, TEXT("Enemy %d dropped %d sparks."), Event.SourceId, FMath::RoundToInt(Event.Value));
-				OnSparksDropped.Broadcast(Event.SourceId, FMath::RoundToInt(Event.Value));
-			}
-		}
+		ReactToBlows(Events, EventsBefore, Step);
 	}
 	return Hits;
+}
+
+bool UCenizaCombatSubsystem::ResolveShot(
+	int32 EnemyId, int32 ShotId, double Damage, const FVector2D& From, int64 Step, TArray<Ceniza::FLogicEvent>& Events)
+{
+	for (const TWeakObjectPtr<ACenizaEnemy>& Weak : Enemies)
+	{
+		ACenizaEnemy* Enemy = Weak.Get();
+		if (Enemy && Enemy->IsActive() && Enemy->GetLogic().GetId() == EnemyId)
+		{
+			const int32 EventsBefore = Events.Num();
+			// The sparks of this defeat: their own generator, seeded by the shot.
+			Ceniza::FRng Rng(static_cast<uint64>(-static_cast<int64>(ShotId)) * 2654435761ull + static_cast<uint64>(Step));
+			const bool bHurt = Enemy->GetLogic().ReceiveHit(ShotId, Damage, From, Rng, Step, Events) > 0.0;
+			ReactToBlows(Events, EventsBefore, Step);
+			return bHurt;
+		}
+	}
+	return false;
+}
+
+void UCenizaCombatSubsystem::ReactToBlows(const TArray<Ceniza::FLogicEvent>& Events, int32 FirstEvent, int64 Step)
+{
+	const UCenizaFeedbackSubsystem* Feedback =
+		GetWorld()->GetGameInstance() ? GetWorld()->GetGameInstance()->GetSubsystem<UCenizaFeedbackSubsystem>() : nullptr;
+	Ceniza::FHitStopParams HitStopParams;
+	HitStopParams.Duration = Feedback ? Feedback->GetTuning().HitStop : 0.0;
+	for (int32 Index = FirstEvent; Index < Events.Num(); ++Index)
+	{
+		const Ceniza::FLogicEvent& Event = Events[Index];
+		if (Event.Type == Ceniza::ELogicEventType::HitLanded && Feedback)
+		{
+			// The enemy that took the blow freezes for an instant; the others go on.
+			for (const TWeakObjectPtr<ACenizaEnemy>& Weak : Enemies)
+			{
+				if (ACenizaEnemy* Hit = Weak.Get(); Hit && Hit->IsActive() && Hit->GetLogic().GetId() == Event.TargetId)
+				{
+					Hit->RequestHitStop(HitStopParams, Feedback->IsReduceMotion(), Step);
+				}
+			}
+		}
+		if (Event.Type == Ceniza::ELogicEventType::EntityDefeated)
+		{
+			OnEnemyDefeated.Broadcast(Event.TargetId);
+		}
+		else if (Event.Type == Ceniza::ELogicEventType::SparksDropped)
+		{
+			UE_LOG(LogCenizaCombat, Log, TEXT("Enemy %d dropped %d sparks."), Event.SourceId, FMath::RoundToInt(Event.Value));
+			OnSparksDropped.Broadcast(Event.SourceId, FMath::RoundToInt(Event.Value));
+		}
+	}
 }
 
 ACenizaDummy* UCenizaCombatSubsystem::GetFirstDummy() const

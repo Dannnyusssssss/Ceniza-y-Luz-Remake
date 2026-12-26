@@ -57,6 +57,12 @@ namespace Ceniza
 	/** Notes a beaten boss and opens what it guarded. False if it was noted already or is unknown. */
 	CENIZALOGIC_API bool DefeatBoss(FProgress& Progress, const FGameCatalog& Catalog, FName Boss, TArray<FName>& OutOpened);
 
+	/**
+	 * True if a body of this radius standing at Position touches the area of an exit. The walls that close a zone may keep its
+	 * centre out of the area: touching it is enough.
+	 */
+	CENIZALOGIC_API bool TouchesExit(const FBox2D& Area, const FVector2D& Position, double BodyRadius);
+
 	/** Goes through an exit. False (nothing changes) if the zone has no such arrival point. */
 	CENIZALOGIC_API bool EnterZone(FProgress& Progress, const FGameCatalog& Catalog, const FPlace& Place);
 

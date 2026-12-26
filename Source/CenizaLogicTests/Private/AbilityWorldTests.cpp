@@ -92,6 +92,18 @@ CENIZA_WORLD_TEST(FTravelMissingMapTest, "CenizaYLuz.Logic.Travel.NeverToAZoneWi
 	return true;
 }
 
+CENIZA_WORLD_TEST(FTravelExitByTheWallTest, "CenizaYLuz.Logic.Travel.AnExitBehindTheWallOfTheEdgeIsReached")
+{
+	// The west way of the cave: the unseen wall of the edge stops the middle of the body 10 cm short of the area.
+	const FBox2D Area = MakeBox(FVector2D(-3940.0, 0.0), 60.0, 360.0);
+	const FVector2D Stopped(-3870.0, 0.0);
+	TestFalse(TEXT("The middle of the body stays out"), Area.IsInside(Stopped));
+	TestTrue(TEXT("The body touches it"), TouchesExit(Area, Stopped, 40.0));
+	TestFalse(TEXT("Not from a step away"), TouchesExit(Area, FVector2D(-3820.0, 0.0), 40.0));
+	TestFalse(TEXT("Nor beside it"), TouchesExit(Area, FVector2D(-3940.0, 420.0), 40.0));
+	return true;
+}
+
 CENIZA_WORLD_TEST(FTravelLeaveTest, "CenizaYLuz.Logic.Travel.ASavedZoneWithoutLevelGoesBack")
 {
 	const FGameCatalog Catalog = MakeAbilityCatalog();

@@ -1,5 +1,6 @@
 #include "CenizaZoneSubsystem.h"
 
+#include "CenizaAbilityEffects.h"
 #include "CenizaAdventureSubsystem.h"
 #include "CenizaPlayerCharacter.h"
 #include "CenizaWorld.h"
@@ -7,7 +8,10 @@
 
 using namespace Ceniza;
 
-/* The two kinds of puzzle: blocks pushed over plates and switches used in order. */
+/*
+ * The two kinds of puzzle: blocks pushed over plates and switches used in order. A switch is a stone used by hand, or a
+ * torch or a prism that only the Pulse lights.
+ */
 
 namespace
 {
@@ -40,19 +44,30 @@ void UCenizaZoneSubsystem::UseSwitch(FName PuzzleId, FName SwitchId)
 	}
 }
 
+bool UCenizaZoneSubsystem::IsSwitchDone(const FZonePuzzle& Puzzle, int32 Index) const
+{
+	// The ones already right are the first of the order.
+	const int32 Step = Puzzle.Def->Order.IndexOfByKey(Puzzle.Def->Switches[Index]);
+	return Puzzle.State.IsSolved() || (Step != INDEX_NONE && Step < Puzzle.State.GetPressed());
+}
+
 void UCenizaZoneSubsystem::PressSwitches(FZonePuzzle& Puzzle, bool bSlide)
 {
 	const FPuzzleDef& Def = *Puzzle.Def;
 	for (int32 Index = 0; Index < Puzzle.Switches.Num(); ++Index)
 	{
+		const bool bDown = IsSwitchDone(Puzzle, Index);
+		if (Def.NeedsPulse())
+		{
+			// A torch or a prism does not move: it is lit or not.
+			Effects->SetLit(Def.Switches[Index], bDown);
+			continue;
+		}
 		AActor* Actor = Puzzle.Switches[Index].Get();
 		if (!Actor || !Actor->GetRootComponent())
 		{
 			continue;
 		}
-		// The ones already right are the first of the order.
-		const int32 Step = Def.Order.IndexOfByKey(Def.Switches[Index]);
-		const bool bDown = Puzzle.State.IsSolved() || (Step != INDEX_NONE && Step < Puzzle.State.GetPressed());
 		const FVector Where = Puzzle.SwitchHomes[Index] - FVector(0.0, 0.0, bDown ? SwitchPressDepth : 0.0);
 		Slide(*Actor->GetRootComponent(), Where, Actor->GetActorRotation(), bSlide ? SwitchSlideSeconds : 0.0);
 	}

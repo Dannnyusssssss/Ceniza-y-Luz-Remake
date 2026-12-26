@@ -1,5 +1,6 @@
 #include "CenizaZoneSubsystem.h"
 
+#include "CenizaAbilityEffects.h"
 #include "CenizaAdventureSubsystem.h"
 #include "CenizaArenaSubsystem.h"
 #include "CenizaCombatSubsystem.h"
@@ -72,6 +73,7 @@ void UCenizaZoneSubsystem::StopZone()
 		SparksHandle.Reset();
 	}
 	Phase = EPhase::Off;
+	StopAbilities();
 	Items.Reset();
 	Pieces.Reset();
 	Puzzles.Reset();
@@ -108,6 +110,10 @@ void UCenizaZoneSubsystem::Tick(float DeltaTime)
 	}
 	AdvanceTweens(DeltaTime);
 	AdvanceSparks(DeltaTime);
+	if (Effects)
+	{
+		Effects->Advance(DeltaTime);
+	}
 	CheckExits();
 	if (Phase == EPhase::Running)
 	{

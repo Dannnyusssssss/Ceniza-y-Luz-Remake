@@ -2,6 +2,7 @@
 
 #include "CenizaArenaSubsystem.h"
 #include "CenizaEnemyActor.h"
+#include "CenizaHudParts.h"
 #include "CenizaPlayerCharacter.h"
 #include "CenizaPlayerController.h"
 #include "CenizaSettingsChoices.h"
@@ -16,7 +17,6 @@
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/PlatformTime.h"
 #include "SCenizaHearts.h"
-#include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SDPIScaler.h"
 #include "Widgets/SBoxPanel.h"
@@ -24,6 +24,7 @@
 #include "Widgets/Text/STextBlock.h"
 
 using namespace Ceniza;
+using namespace CenizaHudParts;
 
 namespace
 {
@@ -32,31 +33,14 @@ namespace
 	/** How long a notice stays, in seconds. They are read, not hurried: no timer anywhere asks the player for anything. */
 	constexpr double WaveNoticeSeconds = 3.5;
 	constexpr double ArenaNoticeSeconds = 6.0;
-	constexpr double ZoneNoticeSeconds = 6.0;
 	/** Width at which a long notice wraps, in design pixels. */
 	constexpr float NoticeWrapWidth = 820.0f;
 	/** In a zone the lock hint shows with an enemy this close, in cm. */
 	constexpr double LockHintRange = 1500.0;
 	/** Two notices at most on screen at once. */
 	constexpr int32 NoticeLines = 2;
-	/** Panel colour: dark and mostly solid, so the text keeps its contrast over any scene. */
-	const FLinearColor HudPanel = FLinearColor(0.055f, 0.043f, 0.070f, 0.82f);
-
-	TSharedRef<SWidget> Panel(const TSharedRef<SWidget>& Content, float PadX = 16.0f, float PadY = 10.0f)
-	{
-		return SNew(SBorder).BorderImage(CenizaUi::Solid()).BorderBackgroundColor(HudPanel).Padding(FMargin(PadX, PadY))[Content];
-	}
-
-	TSharedRef<SWidget> Label(TAttribute<FText> Text, int32 Size = CenizaUi::SmallSize, bool bBold = false)
-	{
-		return SNew(STextBlock).Text(Text).Font(CenizaUi::Font(Size, bBold)).ColorAndOpacity(CenizaUi::TextColor);
-	}
-
-	const UCenizaTextSubsystem* TextsOf(const ACenizaPlayerController& Controller)
-	{
-		const UGameInstance* Instance = Controller.GetGameInstance();
-		return Instance ? Instance->GetSubsystem<UCenizaTextSubsystem>() : nullptr;
-	}
+	/** Under the panel of the hearts, in design pixels. */
+	constexpr float ObjectiveTop = 128.0f;
 } // namespace
 
 FCenizaHud::FCenizaHud(ACenizaPlayerController& InController) : Controller(InController) {}
@@ -104,72 +88,6 @@ bool FCenizaHud::IsZoneOn() const
 {
 	const UCenizaZoneSubsystem* Zone = GetZone();
 	return Zone && Zone->IsReady();
-}
-
-FText FCenizaHud::GetSparksText() const
-{
-	const UCenizaZoneSubsystem* Zone = GetZone();
-	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
-	if (!Zone || !Texts)
-	{
-		return FText::GetEmpty();
-	}
-	return FText::Format(FText::FromString(TEXT("{0}: {1}")), Texts->Get(TEXT("Hud.Sparks")), FText::AsNumber(Zone->GetSparks()));
-}
-
-EVisibility FCenizaHud::GetPromptVisibility() const
-{
-	const UCenizaZoneSubsystem* Zone = GetZone();
-	return Zone && !Zone->GetPrompt().Key.IsNone() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
-}
-
-FText FCenizaHud::GetPromptText()
-{
-	const UCenizaZoneSubsystem* Zone = GetZone();
-	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
-	const UGameInstance* Instance = Controller.GetGameInstance();
-	const UCenizaSettingsSubsystem* Settings = Instance ? Instance->GetSubsystem<UCenizaSettingsSubsystem>() : nullptr;
-	if (!Zone || !Texts || !Settings)
-	{
-		return FText::GetEmpty();
-	}
-	const FCenizaZonePrompt& Prompt = Zone->GetPrompt();
-	const bool bGamepad = Texts->IsUsingGamepad();
-	const int32 Slot = bGamepad ? KeyboardSlotCount : 0;
-	const FString& Bound = Settings->GetSettings().Bindings.Get(EGameAction::Interact).Slots[Slot];
-	if (!(Prompt == ShownPrompt) || bGamepad != bShownGamepad || Bound != ShownPromptKeys || PromptText.IsEmpty())
-	{
-		ShownPrompt = Prompt;
-		bShownGamepad = bGamepad;
-		ShownPromptKeys = Bound;
-		FText Action = Prompt.Key.IsNone() ? FText::GetEmpty() : Texts->Get(Prompt.Key);
-		if (!Prompt.ArgKey.IsNone())
-		{
-			Action = FText::Format(Action, Texts->Get(Prompt.ArgKey));
-		}
-		PromptText = FText::Format(Texts->Get(TEXT("Prompt.Press")), Texts->GetWithKeys(TEXT("Prompt.Key")), Action);
-	}
-	return PromptText;
-}
-
-void FCenizaHud::TakeZoneMessages()
-{
-	UCenizaZoneSubsystem* Zone = GetZone();
-	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
-	FZoneMessage Message;
-	while (Zone && Texts && Zone->PopMessage(Message))
-	{
-		FText Text = Texts->GetWithKeys(Message.Key);
-		if (Message.Numbers.Num() == 1)
-		{
-			Text = FText::Format(Text, FText::AsNumber(Message.Numbers[0]));
-		}
-		else if (Message.Numbers.Num() > 1)
-		{
-			Text = FText::Format(Text, FText::AsNumber(Message.Numbers[0]), FText::AsNumber(Message.Numbers[1]));
-		}
-		AddNotice(Text, ZoneNoticeSeconds);
-	}
 }
 
 float FCenizaHud::GetScale() const
@@ -259,6 +177,14 @@ bool FCenizaHud::Install()
 					   ShownWhenPlaying)[Panel(SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Hearts] +
 											   SVerticalBox::Slot().AutoHeight().Padding(0.0f, 6.0f, 0.0f,
 												   0.0f)[Label(TAttribute<FText>::CreateLambda([this]() { return GetHeartsLabel(); }))])]] +
+			   SOverlay::Slot()
+				   .HAlign(HAlign_Left)
+				   .VAlign(VAlign_Top)
+				   .Padding(32.0f, ObjectiveTop, 0.0f, 0.0f)[SNew(SBox).Visibility_Lambda(ShownInZone)[MakeObjectivePanel()]] +
+			   SOverlay::Slot()
+				   .HAlign(HAlign_Left)
+				   .VAlign(VAlign_Bottom)
+				   .Padding(32.0f, 0.0f, 0.0f, 40.0f)[SNew(SBox).Visibility_Lambda(ShownInZone)[MakeAbilityPanel()]] +
 			   SOverlay::Slot()
 				   .HAlign(HAlign_Right)
 				   .VAlign(VAlign_Top)

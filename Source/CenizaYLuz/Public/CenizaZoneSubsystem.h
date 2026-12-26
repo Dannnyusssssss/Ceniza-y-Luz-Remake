@@ -3,10 +3,12 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "CenizaAbilityRunner.h"
 #include "CenizaCatalog.h"
 #include "CenizaDialogue.h"
 #include "CenizaEconomy.h"
 #include "CenizaFixedStep.h"
+#include "CenizaGroundTrace.h"
 #include "CenizaInteract.h"
 #include "CenizaPuzzle.h"
 #include "CenizaRng.h"
@@ -16,6 +18,7 @@
 #include "CenizaZoneSubsystem.generated.h"
 
 class ACenizaPlayerCharacter;
+class UCenizaAbilityEffects;
 class UCenizaAdventureSubsystem;
 class UCenizaArenaSubsystem;
 
@@ -50,13 +53,13 @@ struct FCenizaZonePrompt
 };
 
 /**
- * Gives behaviour to what the map of a zone has placed (L_Lumbre, L_Bosque): people, signs, chests, beacons, the shrine,
- * gates, the two puzzles, the exits, the enemies and the sparks they drop. The actors are found by their tags [id, kind]
- * (see Content/Python/build_zones.py); the rules are CenizaLogic's and the progress is UCenizaAdventureSubsystem's. It
- * holds no rules of its own: it asks, moves the pieces and queues the message.
+ * Gives behaviour to what the map of a zone has placed (L_Lumbre, L_Bosque, L_Cienaga, L_Cueva): people, signs, chests,
+ * beacons, the shrines, gates, the puzzles, the cracks, the abilities, the exits, the enemies and the sparks they drop. The actors are
+ * found by their tags [id, kind] (see Content/Python/build_zones.py); the rules are CenizaLogic's and the progress is
+ * UCenizaAdventureSubsystem's. It holds no rules of its own: it asks, moves the pieces and queues the message.
  *
  * The camera is never moved by anything here, and nothing blinks: chests, gates, blocks and switches only slide (at once
- * with "Reduce motion").
+ * with "Reduce motion"), and every burst of light of the abilities asks the flash limiter first.
  */
 UCLASS()
 class CENIZAYLUZ_API UCenizaZoneSubsystem : public UTickableWorldSubsystem
@@ -85,6 +88,36 @@ public:
 	/** The interaction key. True if the screens must show something (filled in Out). */
 	bool Interact(FCenizaZonePanelRequest& Out);
 
+	/*
+	 * The abilities and the cracks, fed by the character's own logic step (CenizaZoneAbilities.cpp).
+	 */
+
+	/** One step: what starts, the shots, what they reach and the waits. The character moves its body with the answer. */
+	Ceniza::FAbilityStart StepAbilities(const Ceniza::FAbilityIntent& Intent, int64 Step);
+
+	const Ceniza::FAbilityRunner& GetAbilities() const { return Abilities; }
+
+	/** A blow landed: the Dash stops where it is. */
+	void InterruptDash();
+
+	/** The velocity a body on foot may take: cracks and deep water are shut. */
+	FVector2D FilterWalk(const FVector2D& Position, const FVector2D& Velocity) const;
+
+	/** True if the character is over a crack and must go back to OutReturn; the player is told. No life or item is touched. */
+	bool GuardCrack(const FVector2D& Position, FVector2D& OutReturn);
+
+	/** Height of the ground under At, looked for around ReferenceZ; ReferenceZ if there is none. */
+	double GroundHeight(const FVector2D& At, double ReferenceZ);
+
+	/** Per frame: the shots, drawn Alpha of a step past the last one. */
+	void ShowShots(double Alpha);
+
+	/** Text key of what to do next ("Objective.*"), NAME_None out of a zone. */
+	FName GetObjectiveKey() const;
+
+	/** For the HUD. False while the ability is not learnt; else the share of the wait left (1 just used) and the seconds. */
+	bool GetAbilityState(FName Ability, double& OutFractionLeft, double& OutSecondsLeft) const;
+
 	/** After falling: back to the last beacon with full life (the level may change). */
 	void RespawnHero();
 
@@ -107,6 +140,12 @@ public:
 
 	/** Development: writes the progress and what is on screen to the log. */
 	void DebugLogState() const;
+
+	/** Development (CenizaZoneDebug.cpp): learns an ability, solves a puzzle of this zone, goes to a zone, moves the hero. */
+	bool DebugLearn(FName Ability);
+	bool DebugSolve(FName PuzzleId);
+	bool DebugTravel(FName ToZone, FName ToEntry);
+	bool DebugPlace(const FVector2D& At, double YawDegrees);
 #endif
 
 protected:
@@ -213,6 +252,21 @@ private:
 	void ShowSparks();
 	void ClearSparks();
 
+	/** CenizaZoneAbilities.cpp. */
+	void StartAbilities();
+	void StopAbilities();
+	void GatherPulseTargets();
+	void ApplyPulseHits(int64 Step);
+	/** Stops the shots at what only the engine knows of (rocks, columns, chests) and shows how shots ended. */
+	void StopShotsAtObstacles();
+	void EndShotVisuals();
+	void BreakBarrier(FName Gate);
+	double SweepDash(const FVector2D& From, const FVector2D& Direction, double Distance);
+	/** A burst of light may be shown now (the flash limiter; never with "Reduce flashing"). */
+	bool AuthorizeFlash() const;
+	bool IsSwitchDone(const FZonePuzzle& Puzzle, int32 Index) const;
+	void UseShrine(int32 Index);
+
 	/** CenizaZoneTravel.cpp. */
 	void CheckExits();
 	void Travel(FName ToZone, FName ToEntry);
@@ -247,6 +301,29 @@ private:
 	TArray<Ceniza::FZoneMessage> Messages;
 
 	FCenizaZonePrompt Prompt;
+	/** What is seen of the abilities and of what they change. */
+	UPROPERTY(Transient)
+	TObjectPtr<UCenizaAbilityEffects> Effects;
+
+	Ceniza::FAbilityRunner Abilities;
+	/** The switches lit by the Pulse (torches and prisms), by id. */
+	TMap<FName, TWeakObjectPtr<AActor>> PulseSwitches;
+	/** The invisible blockers of cracks and deep water. */
+	TArray<TWeakObjectPtr<AActor>> CrackActors;
+	/** Reused every step: nothing is allocated while playing once they have grown. */
+	TArray<Ceniza::FPulseTarget> PulseTargets;
+	TArray<Ceniza::FPulseHit> PulseHits;
+	TArray<Ceniza::FLogicEvent> AbilityEvents;
+
+	/** The height a shot in flight follows the ground at. */
+	struct FShotHeight
+	{
+		int32 Id = 0;
+		double Ground = 0.0;
+	};
+	TArray<FShotHeight, TInlineAllocator<Ceniza::MaxPulseShots>> ShotHeights;
+	FCenizaGroundTrace GroundTrace;
+
 	Ceniza::FSparkField Sparks;
 	Ceniza::FFixedStepper Stepper;
 	Ceniza::FRng Rng;

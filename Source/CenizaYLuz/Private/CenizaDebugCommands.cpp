@@ -95,6 +95,46 @@ namespace
 		}
 	}
 
+	UCenizaZoneSubsystem* FindZoneSubsystem(UWorld* World)
+	{
+		return World ? World->GetSubsystem<UCenizaZoneSubsystem>() : nullptr;
+	}
+
+	void Learn(const TArray<FString>& Args, UWorld* World)
+	{
+		UCenizaZoneSubsystem* Zone = FindZoneSubsystem(World);
+		const bool bDone = Zone && Args.Num() == 1 && Zone->DebugLearn(FName(*Args[0]));
+		UE_LOG(LogTemp, Log, TEXT("Ceniza.Learn (Pulse|Dash, in a zone): %s."), bDone ? TEXT("done") : TEXT("nothing done"));
+	}
+
+	void Solve(const TArray<FString>& Args, UWorld* World)
+	{
+		UCenizaZoneSubsystem* Zone = FindZoneSubsystem(World);
+		const bool bDone = Zone && Args.Num() == 1 && Zone->DebugSolve(FName(*Args[0]));
+		UE_LOG(LogTemp, Log, TEXT("Ceniza.Solve <PuzzleId> (of this zone): %s."), bDone ? TEXT("done") : TEXT("nothing done"));
+	}
+
+	void GoToZone(const TArray<FString>& Args, UWorld* World)
+	{
+		UCenizaZoneSubsystem* Zone = FindZoneSubsystem(World);
+		const bool bDone =
+			Zone && (Args.Num() == 1 || Args.Num() == 2) && Zone->DebugTravel(FName(*Args[0]), Args.Num() == 2 ? FName(*Args[1]) : FName());
+		UE_LOG(LogTemp, Log, TEXT("Ceniza.Zone <Zone> [Entry]: %s."), bDone ? TEXT("travelling") : TEXT("nothing done"));
+	}
+
+	void Place(const TArray<FString>& Args, UWorld* World)
+	{
+		UCenizaZoneSubsystem* Zone = FindZoneSubsystem(World);
+		bool bValid = Zone && (Args.Num() == 2 || Args.Num() == 3);
+		for (int32 Index = 0; bValid && Index < Args.Num(); ++Index)
+		{
+			bValid = Args[Index].IsNumeric();
+		}
+		const bool bDone = bValid && Zone->DebugPlace(FVector2D(FCString::Atod(*Args[0]), FCString::Atod(*Args[1])),
+										 Args.Num() == 3 ? FCString::Atod(*Args[2]) : 0.0);
+		UE_LOG(LogTemp, Log, TEXT("Ceniza.Place <x> <y> [yaw degrees]: %s."), bDone ? TEXT("done") : TEXT("nothing done"));
+	}
+
 	/** A screenshot with the interface into %LOCALAPPDATA%\CenizaYLuz-Dev\Captures. The name is a plain file name. */
 	void Shot(const TArray<FString>& Args, UWorld* World)
 	{
@@ -121,6 +161,20 @@ namespace
 	FAutoConsoleCommandWithWorldAndArgs CameraCommand(TEXT("Ceniza.Camera"),
 		TEXT("Turns the camera. Usage: Ceniza.Camera <yaw degrees> <pitch degrees> [settle]"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&SetCamera));
+
+	FAutoConsoleCommandWithWorldAndArgs LearnCommand(TEXT("Ceniza.Learn"), TEXT("Learns an ability. Usage: Ceniza.Learn <Pulse|Dash>"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Learn));
+
+	FAutoConsoleCommandWithWorldAndArgs SolveCommand(TEXT("Ceniza.Solve"),
+		TEXT("Solves a puzzle of this zone. Usage: Ceniza.Solve <PuzzleId>"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Solve));
+
+	FAutoConsoleCommandWithWorldAndArgs ZoneCommand(TEXT("Ceniza.Zone"), TEXT("Goes to a zone. Usage: Ceniza.Zone <Zone> [Entry]"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&GoToZone));
+
+	FAutoConsoleCommandWithWorldAndArgs PlaceCommand(TEXT("Ceniza.Place"),
+		TEXT("Puts the character on a point of the ground. Usage: Ceniza.Place <x> <y> [yaw degrees]"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Place));
 
 	FAutoConsoleCommandWithWorld StateCommand(TEXT("Ceniza.State"), TEXT("Writes the progress of the adventure to the log."),
 		FConsoleCommandWithWorldDelegate::CreateStatic(&LogState));

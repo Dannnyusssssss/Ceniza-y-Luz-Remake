@@ -1,5 +1,6 @@
 #include "CenizaZoneSubsystem.h"
 
+#include "CenizaAbilityEffects.h"
 #include "CenizaAdventureSubsystem.h"
 #include "CenizaArenaSubsystem.h"
 #include "CenizaPlayerCharacter.h"
@@ -23,7 +24,7 @@ void UCenizaZoneSubsystem::CheckExits()
 	const FVector2D Where(Location.X, Location.Y);
 	for (FExit& Exit : Exits)
 	{
-		if (!Exit.Area.IsInside(Where))
+		if (!TouchesExit(Exit.Area, Where, Catalog->PlayerRadius))
 		{
 			Exit.bArmed = true;
 		}
@@ -90,6 +91,9 @@ void UCenizaZoneSubsystem::RespawnHero()
 	if (FindEntry(Result.Place.Entry, Location, Yaw))
 	{
 		Character->PlaceAt(Location, Yaw, false);
+		Abilities.Reset(FVector2D(Location.X, Location.Y));
+		Effects->EndShots();
+		ShotHeights.Reset();
 	}
 	Character->Revive();
 	RefreshHero(true);
@@ -103,57 +107,3 @@ void UCenizaZoneSubsystem::RespawnHero()
 		Exit.bArmed = false;
 	}
 }
-
-#if !UE_BUILD_SHIPPING
-bool UCenizaZoneSubsystem::DebugGoto(FName Kind, FName Id, const FVector2D& Offset)
-{
-	ACenizaPlayerCharacter* Character = Hero.Get();
-	if (Phase != EPhase::Running || !Character)
-	{
-		return false;
-	}
-	for (int32 Index = 0; Index < Items.Num(); ++Index)
-	{
-		const AActor* Actor = Pieces[Index].Actor.Get();
-		if (Actor && Actor->Tags.Num() >= 2 && Actor->Tags[0] == Id && Actor->Tags[1] == Kind)
-		{
-			const FVector Where(Items[Index].Pos.X + Offset.X, Items[Index].Pos.Y + Offset.Y, Character->GetActorLocation().Z + 60.0);
-			// Facing the thing, so a capture shows it.
-			const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(-Offset.Y, -Offset.X));
-			Character->PlaceAt(Where, Yaw, true);
-			return true;
-		}
-	}
-	for (const FExit& Exit : Exits)
-	{
-		if (Kind == TEXT("Exit") && Exit.Id == Id)
-		{
-			const FVector2D Centre = Exit.Area.GetCenter();
-			Character->PlaceAt(FVector(Centre.X + Offset.X, Centre.Y + Offset.Y, Character->GetActorLocation().Z + 20.0), 0.0, true);
-			return true;
-		}
-	}
-	return false;
-}
-
-void UCenizaZoneSubsystem::DebugLogState() const
-{
-	if (Phase == EPhase::Off)
-	{
-		UE_LOG(LogCenizaTravel, Display, TEXT("STATE no zone."));
-		return;
-	}
-	const FProgress& Progress = Adventure->GetProgress();
-	const ACenizaPlayerCharacter* Character = Hero.Get();
-	const auto Join = [](const TArray<FName>& Names)
-	{ return FString::JoinBy(Names, TEXT(","), [](const FName Name) { return Name.ToString(); }); };
-	const FVector Where = Character ? Character->GetActorLocation() : FVector::ZeroVector;
-	UE_LOG(LogCenizaTravel, Display,
-		TEXT("STATE zone=%s entry=%s beacon=%s quarters=%d sparks=%d chests=[%s] puzzles=[%s] gates=[%s] flags=[%s] ")
-			TEXT("at=(%.0f,%.0f,%.0f) armed=%d prompt=%s enemies=%d"),
-		*Progress.Place.Zone.ToString(), *Progress.Place.Entry.ToString(), *Progress.Beacon.ToString(),
-		Character ? Character->GetHealth().GetQuarters() : 0, GetSparks(), *Join(Progress.Chests), *Join(Progress.Puzzles),
-		*Join(Progress.Gates), *Join(Progress.Flags), Where.X, Where.Y, Where.Z, Character && Character->IsArmed() ? 1 : 0,
-		*Prompt.Key.ToString(), Enemies ? Enemies->GetActiveEnemyCount() : 0);
-}
-#endif

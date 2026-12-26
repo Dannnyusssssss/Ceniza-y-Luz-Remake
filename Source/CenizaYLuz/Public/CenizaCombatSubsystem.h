@@ -54,6 +54,12 @@ public:
 		TArray<Ceniza::FLogicEvent>& Events);
 
 	/**
+	 * A shot of the Pulse reached the enemy EnemyId (the rules of the shot already saw that nothing was in the way). The blow
+	 * counts like one of the Blade: events, freeze, defeat and sparks. ShotId is the shot's (negative).
+	 */
+	bool ResolveShot(int32 EnemyId, int32 ShotId, double Damage, const FVector2D& From, int64 Step, TArray<Ceniza::FLogicEvent>& Events);
+
+	/**
 	 * True if the static world covers a target of this radius from a melee blow struck by someone whose feet are at AttackerFeet
 	 * (cm): its centre and both of its sides are behind something at least as high as the line of the blade.
 	 */
@@ -72,6 +78,8 @@ public:
 private:
 	/** Something of the static world stands between the attacker and this point, at the height of the blade. */
 	bool IsLineBlocked(const FVector& AttackerFeet, const FVector2D& To);
+	/** What follows the blows on enemies reported since FirstEvent: their freeze, the defeats and the sparks. */
+	void ReactToBlows(const TArray<Ceniza::FLogicEvent>& Events, int32 FirstEvent, int64 Step);
 
 	TArray<TWeakObjectPtr<ACenizaDummy>> Dummies;
 	TArray<TWeakObjectPtr<ACenizaEnemy>> Enemies;

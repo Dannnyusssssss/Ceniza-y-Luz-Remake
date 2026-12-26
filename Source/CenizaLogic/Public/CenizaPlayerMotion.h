@@ -70,6 +70,12 @@ namespace Ceniza
 		/** One fixed step. StepIndex is the global logic step count (goes into the events). */
 		void Step(const FPlayerIntent& Intent, double CameraYaw, const FPlayerParams& Params, int64 StepIndex, TArray<FLogicEvent>& Events);
 
+		/**
+		 * An ability takes over (the Pulse leaves the hand, the Dash starts): the swing and the kept dodge press are dropped,
+		 * the walk stops and the character faces InYaw.
+		 */
+		void Interrupt(double InYaw);
+
 		/** Velocity on the ground plane for this step, in cm/s (the lunge of a swing included). */
 		const FVector2D& GetVelocity() const { return Velocity; }
 

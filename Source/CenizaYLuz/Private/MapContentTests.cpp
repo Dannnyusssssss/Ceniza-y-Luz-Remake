@@ -91,8 +91,11 @@ namespace
 		}
 	}
 
-	/** Every actor the map of a zone must have, from Data/Zones.json and Data/Puzzles.json. */
-	bool ExpectedActors(const FString& ZoneId, TSet<FString>& Out, TSet<FString>& Optional)
+	/**
+	 * Every actor the map of a zone must have, from Data/Zones.json and Data/Puzzles.json; OutParts: the pieces the game shows or
+	 * hides, as id and state.
+	 */
+	bool ExpectedActors(const FString& ZoneId, TSet<FString>& Out, TSet<FString>& Optional, TSet<FString>& OutParts)
 	{
 		const TSharedPtr<FJsonObject> Zones = ReadDataJson(TEXT("Zones.json"));
 		const TSharedPtr<FJsonObject> Puzzles = ReadDataJson(TEXT("Puzzles.json"));
@@ -122,12 +125,34 @@ namespace
 			{FField{TEXT("entries"), TEXT("Entry")}, FField{TEXT("exits"), TEXT("Exit")}, FField{TEXT("enemies"), TEXT("EnemyGroup")},
 				FField{TEXT("chests"), TEXT("Chest")}, FField{TEXT("beacons"), TEXT("Beacon")}, FField{TEXT("npcs"), TEXT("Npc")},
 				FField{TEXT("signs"), TEXT("Sign")}, FField{TEXT("gates"), TEXT("Gate")}, FField{TEXT("structures"), TEXT("Structure")},
-				FField{TEXT("bumps"), TEXT("Bump")}, FField{TEXT("paths"), TEXT("Path")}})
+				FField{TEXT("bumps"), TEXT("Bump")}, FField{TEXT("paths"), TEXT("Path")}, FField{TEXT("shrines"), TEXT("Shrine")}})
 		{
 			for (const FString& Id : Ids(*Zone, Field.Field))
 			{
 				Out.Add(TagKey(Id, Field.Kind));
 			}
+		}
+
+		// The altar of an ability shows one piece until it is learnt and another after; crystal stands whole or in shards.
+		for (const FString& Id : Ids(*Zone, TEXT("shrines")))
+		{
+			OutParts.Add(TagKey(Id, TEXT("Lit")));
+			OutParts.Add(TagKey(Id, TEXT("Unlit")));
+		}
+		for (const TSharedPtr<FJsonValue>& Value : Zone->GetArrayField(TEXT("gates")))
+		{
+			const FJsonObject& Gate = *Value->AsObject();
+			const TSharedPtr<FJsonObject>* Opens = nullptr;
+			if (Gate.TryGetObjectField(TEXT("opens"), Opens) && (*Opens)->GetStringField(TEXT("kind")) == TEXT("shatter"))
+			{
+				OutParts.Add(TagKey(Gate.GetStringField(TEXT("id")), TEXT("Whole")));
+				OutParts.Add(TagKey(Gate.GetStringField(TEXT("id")), TEXT("Shard")));
+			}
+		}
+		const TSharedPtr<FJsonObject>* BossRoom = nullptr;
+		if (Zone->TryGetObjectField(TEXT("bossRoom"), BossRoom))
+		{
+			Out.Add(TagKey((*BossRoom)->GetStringField(TEXT("id")), TEXT("BossRoom")));
 		}
 
 		// Puzzle pieces; a block of the zone where a mural stands is the mural.
@@ -140,9 +165,18 @@ namespace
 				continue;
 			}
 			const FString Id = Puzzle.GetStringField(TEXT("id"));
+			// Torches and prisms are lit by the Pulse, not used by hand.
+			FString Piece;
+			Puzzle.TryGetStringField(TEXT("piece"), Piece);
+			const bool bPulse = Piece == TEXT("torch") || Piece == TEXT("prism");
 			for (const FString& Switch : Ids(Puzzle, TEXT("switches")))
 			{
-				Out.Add(TagKey(Switch, TEXT("Switch")));
+				Out.Add(TagKey(Switch, bPulse ? TEXT("PulseTarget") : TEXT("Switch")));
+				if (bPulse)
+				{
+					OutParts.Add(TagKey(Switch, TEXT("Lit")));
+					OutParts.Add(TagKey(Switch, TEXT("Unlit")));
+				}
 			}
 			const TSharedPtr<FJsonObject>* Mural = nullptr;
 			if (Puzzle.TryGetObjectField(TEXT("mural"), Mural))
@@ -176,9 +210,11 @@ namespace
 		{
 			const FJsonObject& Block = *Value->AsObject();
 			const FVector2D Where(Block.GetNumberField(TEXT("X")), Block.GetNumberField(TEXT("Y")));
+			FString Kind;
+			Block.TryGetStringField(TEXT("kind"), Kind);
 			if (!Murals.Contains(Where))
 			{
-				Out.Add(TagKey(Block.GetStringField(TEXT("id")), TEXT("Block")));
+				Out.Add(TagKey(Block.GetStringField(TEXT("id")), Kind == TEXT("crack") ? TEXT("Crack") : TEXT("Block")));
 			}
 		}
 
@@ -199,7 +235,8 @@ namespace
 	{
 		TSet<FString> Expected;
 		TSet<FString> Optional;
-		if (!Test.TestTrue(TEXT("The data of the zone can be read"), ExpectedActors(ZoneId, Expected, Optional)))
+		TSet<FString> ExpectedParts;
+		if (!Test.TestTrue(TEXT("The data of the zone can be read"), ExpectedActors(ZoneId, Expected, Optional, ExpectedParts)))
 		{
 			return false;
 		}
@@ -210,6 +247,7 @@ namespace
 			return false;
 		}
 		TSet<FString> Found;
+		TSet<FString> Parts;
 		TSet<const AActor*> Chests;
 		TSet<const AActor*> Lidded;
 		for (const AActor* Actor : World->PersistentLevel->Actors)
@@ -220,6 +258,10 @@ namespace
 			}
 			if (Actor->Tags[0] == TEXT("Part"))
 			{
+				if (Actor->Tags.Num() >= 3)
+				{
+					Parts.Add(TagKey(Actor->Tags[1].ToString(), *Actor->Tags[2].ToString()));
+				}
 				const UStaticMeshComponent* Mesh = Actor->FindComponentByClass<UStaticMeshComponent>();
 				const USceneComponent* Root = Actor->GetRootComponent();
 				if (Mesh && Mesh->GetStaticMesh() && Mesh->GetStaticMesh()->GetName() == TEXT("SM_ChestLid") && Root &&
@@ -245,6 +287,10 @@ namespace
 		{
 			Test.TestTrue(FString::Printf(TEXT("The data has %s"), *Key), Expected.Contains(Key));
 		}
+		for (const FString& Key : ExpectedParts)
+		{
+			Test.TestTrue(FString::Printf(TEXT("The map has the piece %s"), *Key), Parts.Contains(Key));
+		}
 		for (const AActor* Chest : Chests)
 		{
 			Test.TestTrue(FString::Printf(TEXT("%s has its lid"), *Chest->Tags[0].ToString()), Lidded.Contains(Chest));
@@ -265,11 +311,23 @@ bool FBosqueMapContentTest::RunTest(const FString& Parameters)
 	return CheckZoneMap(*this, TEXT("Bosque"));
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCienagaMapContentTest, "CenizaYLuz.Data.Maps.CienagaMatchesData", MapTestFlags)
+bool FCienagaMapContentTest::RunTest(const FString& Parameters)
+{
+	return CheckZoneMap(*this, TEXT("Cienaga"));
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCuevaMapContentTest, "CenizaYLuz.Data.Maps.CuevaMatchesData", MapTestFlags)
+bool FCuevaMapContentTest::RunTest(const FString& Parameters)
+{
+	return CheckZoneMap(*this, TEXT("Cueva"));
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGameStartMapContentTest, "CenizaYLuz.Data.Maps.GameStartsInLumbre", MapTestFlags)
 bool FGameStartMapContentTest::RunTest(const FString& Parameters)
 {
 	TestTrue(TEXT("The game's default map is Lumbre"), UGameMapsSettings::GetGameDefaultMap().Contains(TEXT("/Game/Maps/L_Lumbre")));
-	for (const TCHAR* Zone : {TEXT("Lumbre"), TEXT("Bosque")})
+	for (const TCHAR* Zone : {TEXT("Lumbre"), TEXT("Bosque"), TEXT("Cienaga"), TEXT("Cueva")})
 	{
 		TestTrue(FString::Printf(TEXT("The map of %s exists"), Zone),
 			FPackageName::DoesPackageExist(UCenizaAdventureSubsystem::MapPathForZone(Zone)));

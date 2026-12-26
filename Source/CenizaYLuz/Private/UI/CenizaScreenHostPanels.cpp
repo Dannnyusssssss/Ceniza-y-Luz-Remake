@@ -275,6 +275,17 @@ FCenizaInventoryView FCenizaScreenHost::MakeInventoryView(const FCenizaUiContext
 	}
 	View.Lines.Add(FText::Format(Heading, Context.T("Inventory.Keys"),
 		Keys.IsEmpty() ? Context.T("Inventory.NoKeys") : FText::Join(FText::FromString(TEXT(", ")), Keys)));
+	TArray<FText> Abilities;
+	if (Progress.HasAbility(AbilityIds::Pulse))
+	{
+		Abilities.Add(Context.Texts->GetWithKeys(TEXT("Inventory.AbilityName.Pulse")));
+	}
+	if (Progress.HasAbility(AbilityIds::Dash))
+	{
+		Abilities.Add(Context.Texts->GetWithKeys(TEXT("Inventory.AbilityName.Dash")));
+	}
+	View.Lines.Add(FText::Format(Heading, Context.T("Inventory.Abilities"),
+		Abilities.IsEmpty() ? Context.T("Inventory.NoAbilities") : FText::Join(FText::FromString(TEXT(", ")), Abilities)));
 	View.Lines.Add(FText::Format(Heading, Context.T("Inventory.Specials"),
 		Progress.Inventory.Count(ItemIds::Talisman) > 0 ? Context.T("Inventory.Talisman") : Context.T("Inventory.NoSpecials")));
 	View.Feedback = PanelFeedback;

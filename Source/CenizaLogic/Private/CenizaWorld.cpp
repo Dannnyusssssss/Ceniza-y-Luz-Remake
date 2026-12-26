@@ -136,6 +136,11 @@ namespace Ceniza
 		return true;
 	}
 
+	bool TouchesExit(const FBox2D& Area, const FVector2D& Position, double BodyRadius)
+	{
+		return Area.ExpandBy(FMath::Max(BodyRadius, 0.0)).IsInside(Position);
+	}
+
 	bool EnterZone(FProgress& Progress, const FGameCatalog& Catalog, const FPlace& Place)
 	{
 		if (!HasArrivalPoint(Catalog, Place))

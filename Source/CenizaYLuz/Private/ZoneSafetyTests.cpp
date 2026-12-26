@@ -112,7 +112,7 @@ bool FZoneArrivalSafetyTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	// The zones the rule is asked for.
-	TArray<FString> Missing = {TEXT("Cienaga"), TEXT("Cueva")};
+	TArray<FString> Missing = {TEXT("Bosque"), TEXT("Cienaga"), TEXT("Cueva")};
 	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("zones")))
 	{
 		const FJsonObject& Zone = *Value->AsObject();
@@ -121,7 +121,7 @@ bool FZoneArrivalSafetyTest::RunTest(const FString& Parameters)
 			CheckArrivals(*this, Zone, Ranges);
 		}
 	}
-	TestEqual(TEXT("Both zones are in the data"), Missing.Num(), 0);
+	TestEqual(TEXT("Every zone asked for is in the data"), Missing.Num(), 0);
 	return true;
 }
 

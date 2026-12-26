@@ -74,6 +74,18 @@ namespace Ceniza
 		double Damage = 0.0;
 	};
 
+	/** How a shot ended in the last Advance (or Stop), for the game to show it. */
+	struct FPulseEnd
+	{
+		int32 ShotId = 0;
+		FVector2D Position = FVector2D::ZeroVector;
+		/** True if something stopped it (a target or a solid), false if it just ran out of range. */
+		bool bStopped = false;
+	};
+
+	/** Radius of a torch or a prism as a target of the Pulse, in cm: a little wider than what is seen, so aim is not the test. */
+	inline constexpr double PulsePieceRadius = 70.0;
+
 	/** Most shots alive at once. */
 	inline constexpr int32 MaxPulseShots = 8;
 
@@ -100,6 +112,15 @@ namespace Ceniza
 
 		TConstArrayView<FPulseShot> GetShots() const { return Shots; }
 
+		/** The shots that ended since the last Advance began. */
+		TConstArrayView<FPulseEnd> GetEnded() const { return Ended; }
+
+		/**
+		 * Stops a shot at Where: something solid that only the game layer knows of (a rock, a column) is in its way. False if
+		 * there is no such shot.
+		 */
+		bool Stop(int32 ShotId, const FVector2D& Where);
+
 		/** For the HUD: fraction left (1 just fired, 0 ready) and seconds left. */
 		const FCooldown& GetCooldown() const { return Cooldown; }
 
@@ -108,6 +129,7 @@ namespace Ceniza
 
 	private:
 		TArray<FPulseShot, TInlineAllocator<MaxPulseShots>> Shots;
+		TArray<FPulseEnd, TInlineAllocator<MaxPulseShots>> Ended;
 		FCooldown Cooldown;
 		int32 NextId = -1;
 	};

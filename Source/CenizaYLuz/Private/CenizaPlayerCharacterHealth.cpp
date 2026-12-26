@@ -70,6 +70,8 @@ bool ACenizaPlayerCharacter::TakeBlow(double Quarters, const FVector2D& From, in
 		return false;
 	}
 	HurtTime = 0.0;
+	// A blow that lands cuts the Dash where it is.
+	EndDashMove(true);
 	UE_LOG(LogCenizaHealth, Log, TEXT("Player took %d quarters from %d: %d of %d quarters left."), Taken, SourceId, Health.GetQuarters(),
 		Health.GetMaxQuarters());
 	// BeginDefeat reuses SideEvents (it lets go of the lock): decide first, act after.
@@ -88,6 +90,8 @@ void ACenizaPlayerCharacter::BeginDefeat()
 	ClearHeldInput();
 	bAttackQueued = false;
 	bDodgeQueued = false;
+	bPulseQueued = false;
+	bDashQueued = false;
 	ReleaseLock();
 	if (ArenaSubsystem)
 	{
@@ -127,6 +131,9 @@ void ACenizaPlayerCharacter::Revive()
 	ReleaseLock();
 	bAttackQueued = false;
 	bDodgeQueued = false;
+	bPulseQueued = false;
+	bDashQueued = false;
+	EndDashMove(true);
 	ClearHeldInput();
 
 	// Back where it started, facing the way it did, with nothing held.

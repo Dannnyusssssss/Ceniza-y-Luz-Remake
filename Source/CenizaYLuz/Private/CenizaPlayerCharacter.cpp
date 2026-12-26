@@ -10,6 +10,7 @@
 #include "CenizaInputTuning.h"
 #include "CenizaProgress.h"
 #include "CenizaSettingsSubsystem.h"
+#include "CenizaZoneSubsystem.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -149,6 +150,7 @@ void ACenizaPlayerCharacter::BeginPlay()
 		FeedbackSubsystem = Instance->GetSubsystem<UCenizaFeedbackSubsystem>();
 	}
 	CombatSubsystem = GetWorld()->GetSubsystem<UCenizaCombatSubsystem>();
+	ZoneSubsystem = GetWorld()->GetSubsystem<UCenizaZoneSubsystem>();
 	BindToArena();
 	Events.Reserve(EventReserve);
 	SideEvents.Reserve(EventReserve);
@@ -239,6 +241,11 @@ void ACenizaPlayerCharacter::Tick(float DeltaSeconds)
 			break;
 		}
 	}
+	ShowDash(Result.Alpha);
+	if (ZoneSubsystem)
+	{
+		ZoneSubsystem->ShowShots(Result.Alpha);
+	}
 	// Every frame, so a turn of the camera is never drawn inside a wall; it only moves back out as the steps go by.
 	UpdateCamera(Result.Steps * FixedStepSeconds);
 	UpdateCameraBodyHide(DeltaSeconds);
@@ -259,8 +266,12 @@ void ACenizaPlayerCharacter::RunLogicStep()
 	Intent.bWalk = bWalkHeld;
 	Intent.bDodge = bDodgeQueued;
 	Intent.bAttack = bAttackQueued && bArmed;
+	const bool bPulse = bPulseQueued && !Health.IsDefeated();
+	const bool bDash = bDashQueued && !Health.IsDefeated();
 	bDodgeQueued = false;
 	bAttackQueued = false;
+	bPulseQueued = false;
+	bDashQueued = false;
 	if (Health.IsDefeated())
 	{
 		// Down: nothing the player presses counts any more.
@@ -270,7 +281,13 @@ void ACenizaPlayerCharacter::RunLogicStep()
 	Events.Reset();
 	++StepCounter;
 	StepLock(Intent);
+	if (bDashMoving)
+	{
+		// Carried by the Dash: neither walking, rolling nor swinging.
+		Intent = FPlayerIntent();
+	}
 	Motion.Step(Intent, Rig.Yaw, Tuning.Player, StepCounter, Events);
+	StepAbility(bPulse, bDash);
 	if (Motion.GetCombo().IsHitWindowOpen())
 	{
 		ResolveSwing();
@@ -278,12 +295,22 @@ void ACenizaPlayerCharacter::RunLogicStep()
 	StepHealth();
 	StepAnimation();
 
-	// The engine moves the capsule with this velocity (and slides it along walls and floors); a blow taken pushes on top of it.
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
-	const FVector2D Velocity = Motion.GetVelocity() + Health.GetKnockbackVelocity(HealthTuning.Params);
+	if (bDashMoving || StepCrackGuard())
+	{
+		Movement->Velocity = FVector::ZeroVector;
+		AskedVelocity = FVector2D::ZeroVector;
+		return;
+	}
+	// The engine moves the capsule with this velocity (and slides it along walls and floors); a blow taken pushes on top of it.
+	// Cracks and deep water are shut to the walk, the roll and the push alike.
+	const FVector2D Wanted = Motion.GetVelocity() + Health.GetKnockbackVelocity(HealthTuning.Params);
+	const FVector Location = GetActorLocation();
+	const FVector2D Velocity = ZoneSubsystem ? ZoneSubsystem->FilterWalk(FVector2D(Location.X, Location.Y), Wanted) : Wanted;
 	Movement->Velocity.X = Velocity.X;
 	Movement->Velocity.Y = Velocity.Y;
-	AskedVelocity = Velocity;
+	// What was wanted: held back at an edge, the legs stop as against a wall.
+	AskedVelocity = Wanted;
 }
 
 void ACenizaPlayerCharacter::ApplyFacing(double Alpha)
@@ -306,6 +333,7 @@ void ACenizaPlayerCharacter::ApplyAdventureGear(const FProgress& Progress, const
 
 void ACenizaPlayerCharacter::PlaceAt(const FVector& Location, double YawDegrees, bool bTurnCamera)
 {
+	EndDashMove(true);
 	const FRotator Facing(0.0, YawDegrees, 0.0);
 	StartTransform = FTransform(Facing, Location, GetActorScale3D());
 	SetActorLocationAndRotation(Location, Facing, false, nullptr, ETeleportType::TeleportPhysics);

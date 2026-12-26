@@ -1,5 +1,6 @@
 #include "CenizaZoneSubsystem.h"
 
+#include "CenizaAbilityEffects.h"
 #include "CenizaAdventureSubsystem.h"
 #include "CenizaArenaSubsystem.h"
 #include "CenizaPlayerCharacter.h"
@@ -63,6 +64,9 @@ bool UCenizaZoneSubsystem::Interact(FCenizaZonePanelRequest& Out)
 			break;
 		case EInteractKind::Reset:
 			ResetBlocks(Item.Puzzle);
+			break;
+		case EInteractKind::Shrine:
+			UseShrine(Index);
 			break;
 		default:
 			break;
@@ -135,6 +139,24 @@ void UCenizaZoneSubsystem::TakeBlade(int32 Index)
 		OpenGate(Gate, true);
 	}
 	Say(TEXT("World.BladeTaken"));
+	Autosave();
+}
+
+void UCenizaZoneSubsystem::UseShrine(int32 Index)
+{
+	const FName Ability = Items[Index].Ability;
+	TArray<FName> Opened;
+	if (!LearnAbility(Adventure->GetProgress(), *Catalog, Ability, Opened))
+	{
+		return;
+	}
+	Effects->SetLit(Items[Index].Id, false);
+	for (const FName Gate : Opened)
+	{
+		OpenGate(Gate, true);
+	}
+	// The message names the key or button the player really has for it.
+	Say(Ability == AbilityIds::Dash ? TEXT("World.AbilityLearned.Dash") : TEXT("World.AbilityLearned.Pulse"));
 	Autosave();
 }
 

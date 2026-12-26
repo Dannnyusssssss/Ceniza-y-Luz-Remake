@@ -1,11 +1,13 @@
 #include "CenizaZoneSubsystem.h"
 
+#include "CenizaAbilityEffects.h"
 #include "CenizaAdventureSubsystem.h"
 #include "CenizaArenaSubsystem.h"
 #include "CenizaPlayerCharacter.h"
 #include "CenizaWorld.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 
@@ -15,7 +17,7 @@ using namespace Ceniza;
 
 /*
  * Putting a zone in place: the actors of the map are found by their tags [id, kind] (attached pieces are tagged
- * [Part, id] and decoration [Scenery, kind], see build_zones.py), and then made to match the progress.
+ * [Part, id] plus their state, and decoration [Scenery, kind], see build_zones.py), and then made to match the progress.
  */
 
 namespace
@@ -34,6 +36,9 @@ namespace
 		const FName Reset(TEXT("Reset"));
 		const FName Entry(TEXT("Entry"));
 		const FName Exit(TEXT("Exit"));
+		const FName Shrine(TEXT("Shrine"));
+		const FName PulseTarget(TEXT("PulseTarget"));
+		const FName Crack(TEXT("Crack"));
 	} // namespace ZoneKinds
 
 	const FName PartTag(TEXT("Part"));
@@ -50,10 +55,13 @@ namespace
 
 void UCenizaZoneSubsystem::Setup()
 {
+	Effects = NewObject<UCenizaAbilityEffects>(this);
+	Effects->Load(*GetWorld());
 	CollectActors();
 	SetupPuzzles();
 	ApplyProgress();
 	PlaceHero();
+	StartAbilities();
 	StartEnemies();
 	StartSparks();
 	Phase = EPhase::Running;
@@ -73,6 +81,10 @@ void UCenizaZoneSubsystem::CollectActors()
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		AActor* Actor = *It;
+		if (Actor->Tags.Num() >= 3 && Actor->Tags[0] == PartTag)
+		{
+			Effects->AddPart(*Actor);
+		}
 		if (Actor->Tags.Num() < 2 || Actor->Tags[0] == PartTag || Actor->Tags[0] == SceneryTag)
 		{
 			continue;
@@ -96,6 +108,25 @@ void UCenizaZoneSubsystem::AddPiece(AActor& Actor, FName Id, FName Kind)
 			const FVector Extent = Box->GetScaledBoxExtent();
 			const FVector2D Half(Extent.X, Extent.Y);
 			Exits.Add({Id, FBox2D(Ground(Location) - Half, Ground(Location) + Half), false});
+		}
+		return;
+	}
+
+	if (Kind == ZoneKinds::PulseTarget)
+	{
+		// Torches and prisms are not used by hand: no prompt, only the Pulse lights them.
+		PulseSwitches.Add(Id, &Actor);
+		return;
+	}
+	if (Kind == ZoneKinds::Crack)
+	{
+		CrackActors.Add(&Actor);
+		// It holds pawns and nothing else: as a dynamic body the traces for ground, blows and projectiles (which ask for the
+		// static world) pass over it.
+		TInlineComponentArray<UPrimitiveComponent*> Bodies(&Actor);
+		for (UPrimitiveComponent* Body : Bodies)
+		{
+			Body->SetCollisionObjectType(ECC_WorldDynamic);
 		}
 		return;
 	}
@@ -125,6 +156,16 @@ void UCenizaZoneSubsystem::AddPiece(AActor& Actor, FName Id, FName Kind)
 	else if (Kind == ZoneKinds::Sign)
 	{
 		Item.Kind = EInteractKind::Sign;
+	}
+	else if (Kind == ZoneKinds::Shrine)
+	{
+		const FShrineDef* Shrine = Catalog->FindShrine(Id);
+		if (!Shrine)
+		{
+			return;
+		}
+		Item.Kind = EInteractKind::Shrine;
+		Item.Ability = Shrine->Ability;
 	}
 	else if (Kind == ZoneKinds::Gate)
 	{
@@ -182,11 +223,15 @@ void UCenizaZoneSubsystem::SetupPuzzles()
 		}
 		for (int32 Switch = 0; Switch < Def.Switches.Num(); ++Switch)
 		{
-			const int32 Index = FindPiece(EInteractKind::Switch, Def.Switches[Switch]);
+			const int32 Index = Def.NeedsPulse() ? INDEX_NONE : FindPiece(EInteractKind::Switch, Def.Switches[Switch]);
 			AActor* Actor = Index != INDEX_NONE ? Pieces[Index].Actor.Get() : nullptr;
+			if (Def.NeedsPulse())
+			{
+				Actor = PulseSwitches.FindRef(Def.Switches[Switch]).Get();
+			}
 			Puzzle.Switches.Add(Actor);
 			Puzzle.SwitchHomes.Add(Actor ? Actor->GetActorLocation() : FVector::ZeroVector);
-			if (Actor)
+			if (Actor && Index != INDEX_NONE)
 			{
 				Items[Index].Puzzle = Def.Id;
 				if (Def.Symbols.IsValidIndex(Switch))
@@ -231,6 +276,10 @@ void UCenizaZoneSubsystem::ApplyProgress()
 		else if (Items[Index].Kind == EInteractKind::Altar && Progress.HasFlag(StoryFlags::BladeTaken))
 		{
 			Actor->SetActorHiddenInGame(true);
+		}
+		else if (Items[Index].Kind == EInteractKind::Shrine)
+		{
+			Effects->SetLit(Items[Index].Id, !Progress.HasAbility(Items[Index].Ability));
 		}
 	}
 	for (FZonePuzzle& Puzzle : Puzzles)

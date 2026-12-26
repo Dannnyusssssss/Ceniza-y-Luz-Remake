@@ -33,6 +33,7 @@ class UCenizaArenaSubsystem;
 class UCenizaCombatSubsystem;
 class UCenizaFeedbackSubsystem;
 class UCenizaSettingsSubsystem;
+class UCenizaZoneSubsystem;
 struct FInputActionValue;
 
 namespace Ceniza
@@ -45,7 +46,8 @@ namespace Ceniza
  * The playable character. It holds no rules: the motion (movement relative to the camera, the dodge, the 3-hit combo) and
  * the camera orbit are Ceniza::FPlayerMotion and Ceniza::FCameraRig, advanced at 60 Hz fixed steps from the one Tick; this
  * class feeds them the player's input and applies the result (velocity to the movement component, facing, camera, animation,
- * blows offered to the targets, the small hit shake of the camera).
+ * blows offered to the targets, the small hit shake of the camera). The abilities and the cracks of a zone are asked in the
+ * same step, and the Dash is the one movement made by placing the body along its planned line.
  *
  * The camera only turns when the player turns it; the only other thing that moves it is the short hit shake, which
  * "Reduce motion" removes. The animation is Ceniza::FAnimSelector (which clips, at what time, with what weight) drawn by
@@ -115,6 +117,9 @@ public:
 
 	const FCenizaPlayerTuning& GetTuning() const { return Tuning; }
 
+	/** True while the Dash carries the body. */
+	bool IsDashMoving() const { return bDashMoving; }
+
 	/** What the character is doing now (for the animation and the debug overlay). */
 	Ceniza::ELocomotion GetCurrentLocomotion() const { return CurrentLocomotion; }
 
@@ -134,6 +139,8 @@ private:
 	void OnWalkReleased();
 	void OnDodgePressed();
 	void OnAttackPressed();
+	void OnPulsePressed();
+	void OnDashPressed();
 	void OnLockPressed();
 	void OnLookStickReleased();
 
@@ -144,6 +151,15 @@ private:
 	void LoadClips();
 	void ApplySettings(const Ceniza::FSettings& Settings);
 	void RunLogicStep();
+	/** The abilities and the cracks of the zone (CenizaPlayerCharacterAbilities.cpp). */
+	void StepAbility(bool bPulse, bool bDash);
+	/** True if the character stood over a crack and was put back on the safe edge. */
+	bool StepCrackGuard();
+	void StartDashMove(const FVector2D& From, const FVector2D& To);
+	/** Places the body Alpha of a step along the Dash. */
+	void ShowDash(double Alpha);
+	/** The body is on foot again; bCancel: the Dash is cut where it is. */
+	void EndDashMove(bool bCancel);
 	/** The camera against the world, and hiding the body when it ends up inside it (CenizaPlayerCharacterCamera.cpp). */
 	void UpdateCamera(double Dt);
 	void UpdateCameraBodyHide(double Dt);
@@ -207,6 +223,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UCenizaArenaSubsystem> ArenaSubsystem;
 
+	/** Null outside a world; does nothing outside a zone. */
+	UPROPERTY(Transient)
+	TObjectPtr<UCenizaZoneSubsystem> ZoneSubsystem;
+
 	/** The mark over the enemy the lock holds. */
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> LockMarker;
@@ -235,6 +255,12 @@ private:
 	double HurtTime = 1.0e6;
 	double LockMarkerClock = 0.0;
 	double BladeDamageFactor = 1.0;
+	/** The straight line of the Dash in progress, and the body's heights at its ends. */
+	FVector DashFrom = FVector::ZeroVector;
+	FVector DashTo = FVector::ZeroVector;
+	bool bDashMoving = false;
+	bool bPulseQueued = false;
+	bool bDashQueued = false;
 	bool bArmed = true;
 	bool bDeathScreenSent = false;
 	bool bStickSwitchArmed = true;

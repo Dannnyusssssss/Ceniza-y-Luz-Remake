@@ -48,6 +48,14 @@ void ACenizaPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 	{
 		Input->BindAction(Attack, ETriggerEvent::Started, this, &ACenizaPlayerCharacter::OnAttackPressed);
 	}
+	if (const UInputAction* Pulse = Actions->GetButtonAction(EGameAction::Pulse))
+	{
+		Input->BindAction(Pulse, ETriggerEvent::Started, this, &ACenizaPlayerCharacter::OnPulsePressed);
+	}
+	if (const UInputAction* Dash = Actions->GetButtonAction(EGameAction::Dash))
+	{
+		Input->BindAction(Dash, ETriggerEvent::Started, this, &ACenizaPlayerCharacter::OnDashPressed);
+	}
 	if (const UInputAction* LockOn = Actions->GetButtonAction(EGameAction::LockOn))
 	{
 		Input->BindAction(LockOn, ETriggerEvent::Started, this, &ACenizaPlayerCharacter::OnLockPressed);
@@ -100,4 +108,14 @@ void ACenizaPlayerCharacter::OnDodgePressed()
 void ACenizaPlayerCharacter::OnAttackPressed()
 {
 	bAttackQueued = true;
+}
+
+void ACenizaPlayerCharacter::OnPulsePressed()
+{
+	bPulseQueued = true;
+}
+
+void ACenizaPlayerCharacter::OnDashPressed()
+{
+	bDashQueued = true;
 }

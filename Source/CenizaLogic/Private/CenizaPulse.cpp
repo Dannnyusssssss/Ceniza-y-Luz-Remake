@@ -121,6 +121,7 @@ namespace Ceniza
 			return;
 		}
 		Cooldown.Advance(Dt);
+		Ended.Reset();
 		for (int32 Index = 0; Index < Shots.Num(); ++Index)
 		{
 			FPulseShot& Shot = Shots[Index];
@@ -168,14 +169,31 @@ namespace Ceniza
 			{
 				const int32 Target = Reached != INDEX_NONE ? Targets[Reached].Id : INDEX_NONE;
 				Events.Add({ELogicEventType::PulseEnded, Step, Shot.Id, Target, 0.0f});
+				Ended.Add({Shot.Id, Shot.Position, Reached != INDEX_NONE || Stop <= Length});
 				Shots.RemoveAt(Index--, EAllowShrinking::No);
 			}
 		}
 	}
 
+	bool FPulse::Stop(int32 ShotId, const FVector2D& Where)
+	{
+		const int32 Index = Shots.IndexOfByPredicate([ShotId](const FPulseShot& Shot) { return Shot.Id == ShotId; });
+		if (Index == INDEX_NONE)
+		{
+			return false;
+		}
+		if (Ended.Num() < MaxPulseShots)
+		{
+			Ended.Add({ShotId, Where, true});
+		}
+		Shots.RemoveAt(Index, EAllowShrinking::No);
+		return true;
+	}
+
 	void FPulse::Reset()
 	{
 		Shots.Reset();
+		Ended.Reset();
 		Cooldown.Reset();
 	}
 } // namespace Ceniza

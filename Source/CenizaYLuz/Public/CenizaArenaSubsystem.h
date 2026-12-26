@@ -9,6 +9,7 @@
 #include "CenizaGroundTrace.h"
 #include "CenizaLogicEvent.h"
 #include "CenizaProjectile.h"
+#include "CenizaPulse.h"
 #include "CenizaRng.h"
 #include "CenizaTargetLock.h"
 #include "CenizaWaves.h"
@@ -95,6 +96,12 @@ public:
 
 	/** Fills Out (cleared first) with the enemies the lock can pick: position, and whether they can be targeted. */
 	void GatherLockCandidates(TArray<Ceniza::FLockCandidate>& Out) const;
+
+	/** Appends the enemies a Pulse can hurt now and the projectiles it can cut. */
+	void GatherPulseTargets(TArray<Ceniza::FPulseTarget>& Out) const;
+
+	/** Takes a projectile out of the air. False if there is none with this id. */
+	bool CutProjectile(int32 ProjectileId);
 
 	/** The active enemy with this logic id, or null. */
 	ACenizaEnemy* FindEnemy(int32 EnemyId) const;

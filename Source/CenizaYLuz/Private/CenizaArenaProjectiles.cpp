@@ -126,6 +126,39 @@ void UCenizaArenaSubsystem::StepProjectiles(const FProjectileTarget& Target)
 	}
 }
 
+void UCenizaArenaSubsystem::GatherPulseTargets(TArray<FPulseTarget>& Out) const
+{
+	for (const ACenizaEnemy* Enemy : EnemyPool)
+	{
+		if (Enemy && Enemy->IsActive() && Enemy->GetLogic().IsHittable())
+		{
+			const FVector Location = Enemy->GetActorLocation();
+			Out.Add(
+				{Enemy->GetLogic().GetId(), EPulseTargetKind::Enemy, FVector2D(Location.X, Location.Y), Enemy->GetSimpleCollisionRadius()});
+		}
+	}
+	for (const FProjectile& Projectile : Projectiles.GetProjectiles())
+	{
+		Out.Add({Projectile.Id, EPulseTargetKind::Projectile, Projectile.Position, Projectile.Radius});
+	}
+}
+
+bool UCenizaArenaSubsystem::CutProjectile(int32 ProjectileId)
+{
+	if (!Projectiles.Remove(ProjectileId))
+	{
+		return false;
+	}
+	for (ACenizaEnemyProjectile* Actor : ProjectilePool)
+	{
+		if (Actor && Actor->IsInUse() && Actor->GetProjectileId() == ProjectileId)
+		{
+			Actor->Release();
+		}
+	}
+	return true;
+}
+
 void UCenizaArenaSubsystem::ReleaseAllProjectiles()
 {
 	for (ACenizaEnemyProjectile* Actor : ProjectilePool)

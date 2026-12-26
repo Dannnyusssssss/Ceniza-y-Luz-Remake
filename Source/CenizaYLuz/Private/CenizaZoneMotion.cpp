@@ -1,5 +1,6 @@
 #include "CenizaZoneSubsystem.h"
 
+#include "CenizaAdventureSubsystem.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -55,7 +56,11 @@ void UCenizaZoneSubsystem::OpenGate(FName Id, bool bSlide)
 	{
 		return;
 	}
-	// The way is clear at once; what is seen sinks after it.
+	// The way is clear at once (for the abilities and the cracks too); what is seen sinks after it.
+	if (Catalog && Adventure)
+	{
+		Abilities.Refresh(*Catalog, Adventure->GetProgress());
+	}
 	TArray<AActor*> Attached;
 	Gate->GetAttachedActors(Attached, true, true);
 	Gate->SetActorEnableCollision(false);

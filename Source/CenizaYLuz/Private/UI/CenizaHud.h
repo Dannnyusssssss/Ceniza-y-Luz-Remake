@@ -12,10 +12,10 @@ class UCenizaArenaSubsystem;
 
 /**
  * What the player sees while playing: the hearts (by quarters, also written in words), in a zone the sparks, what the interaction
- * key would do and the messages of what happens; in the arena the wave and the enemies left and its notices; and with enemies
- * about, the target lock (the key to press and who is held). Slate,
- * in the style of the menus. Everything is plain text on solid panels: it reads without sound and nothing flashes or fades (a
- * notice just appears and goes away after a few seconds). The widgets read the state each frame; nothing ticks by itself.
+ * key would do, the messages of what happens, what to do next and the abilities with their waits; in the arena the wave and the enemies
+ * left and its notices; and with enemies about, the target lock (the key to press and who is held). Slate, in the style of the menus.
+ * Everything is plain text on solid panels: it reads without sound and nothing flashes or fades (a notice just appears and goes away after
+ * a few seconds). The widgets read the state each frame; nothing ticks by itself.
  */
 class FCenizaHud : public TSharedFromThis<FCenizaHud>
 {
@@ -43,6 +43,11 @@ private:
 	FText GetSparksText() const;
 	FText GetPromptText();
 	EVisibility GetPromptVisibility() const;
+	/** What to do next and the abilities (CenizaHudAdventure.cpp, like the rest of what a zone shows). */
+	TSharedRef<SWidget> MakeObjectivePanel();
+	TSharedRef<SWidget> MakeAbilityPanel();
+	FText GetObjectiveText() const;
+	FText GetAbilityWaitText(FName Ability) const;
 	/** Messages of the zone waiting to be shown become notices. */
 	void TakeZoneMessages();
 	FText GetNoticeText(int32 Index) const;
