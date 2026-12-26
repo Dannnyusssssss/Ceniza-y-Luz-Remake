@@ -7,6 +7,7 @@
 #include "SCenizaButton.h"
 #include "SCenizaChoice.h"
 #include "SCenizaScreen.h"
+#include "SCenizaScrollBar.h"
 #include "SCenizaSettingsScreen.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -24,6 +25,8 @@ namespace
 	 * it what it has).
 	 */
 	constexpr float SettingsWidth = 1500.0f;
+	/** What one notch of the wheel over the bar, or one push of the right stick, scrolls the list (design pixels). */
+	constexpr float ScrollStep = 64.0f;
 	/** Height reserved for the line of help under the list (two lines of small text). */
 	constexpr float HelpHeight = 64.0f;
 
@@ -65,7 +68,12 @@ void SCenizaSettingsScreen::Construct(
 			0.0f, 0.0f, Index + 1 < static_cast<int32>(ETab::Count) ? SettingsGap : 0.0f, 0.0f)[TabButtons[Index].ToSharedRef()];
 	}
 
-	Rows = SNew(SScrollBox).ScrollBarAlwaysVisible(false);
+	// The bar stands beside the list and shows while the list does not fit (large text, a small window).
+	const TSharedRef<SCenizaScrollBar> Bar = SNew(SCenizaScrollBar)
+												 .Style(&CenizaUi::ScrollBarStyle())
+												 .Thickness(FVector2D(SCenizaScrollBar::Thickness, SCenizaScrollBar::Thickness));
+	Rows = SNew(SScrollBox).ExternalScrollbar(Bar);
+	Bar->OnWheel.BindLambda([this](float Delta) { ScrollRows(-Delta * ScrollStep); });
 
 	const auto MakeBanner = [this](const TCHAR* Key, TFunction<bool()> IsShown) -> TSharedRef<SWidget>
 	{
@@ -95,28 +103,31 @@ void SCenizaSettingsScreen::Construct(
 	SAssignNew(Frame, SCenizaScreen)
 		.MaxWidth(SettingsWidth)
 		.bFillHeight(true)
-		.OnBack(FSimpleDelegate::CreateLambda([this]() { Close(); }))[SNew(SBox).WidthOverride(
-			SettingsWidth)[SNew(SVerticalBox) +
-						   SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(STextBlock)
-								   .Text(Context.T("Settings.Title"))
-								   .Font(CenizaUi::Font(CenizaUi::TitleSize, true))
-								   .ColorAndOpacity(CenizaUi::TextColor)] +
-						   SVerticalBox::Slot().AutoHeight().Padding(
-							   0.0f, 0.0f, 0.0f, SettingsGap)[MakeBanner(TEXT("Settings.Corrupt"), [this]() { return bShowCorrupt; })] +
-						   SVerticalBox::Slot().AutoHeight().Padding(
-							   0.0f, 0.0f, 0.0f, SettingsGap)[MakeBanner(TEXT("Settings.SaveFailed"), [this]() { return bSaveFailed; })] +
-						   SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[Tabs] +
-						   SVerticalBox::Slot().FillHeight(1.0f).Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBorder)
-								   .BorderImage(CenizaUi::Solid())
-								   .BorderBackgroundColor(CenizaUi::PanelColor)
-								   .Padding(FMargin(12.0f))[Rows.ToSharedRef()]] +
-						   SVerticalBox::Slot().AutoHeight().Padding(
-							   0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBox).HeightOverride(HelpHeight)[SNew(STextBlock)
-								   .Text_Lambda([this]() { return HelpText; })
-								   .Font(CenizaUi::Font(CenizaUi::SmallSize))
-								   .ColorAndOpacity(CenizaUi::TextDimColor)
-								   .AutoWrapText(true)]] +
-						   SVerticalBox::Slot().AutoHeight()[Footer]]];
+		.OnBack(FSimpleDelegate::CreateLambda([this]() { Close(); }))[SNew(SBox).WidthOverride(SettingsWidth)
+				[SNew(SVerticalBox) +
+					SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(STextBlock)
+							.Text(Context.T("Settings.Title"))
+							.Font(CenizaUi::Font(CenizaUi::TitleSize, true))
+							.ColorAndOpacity(CenizaUi::TextColor)] +
+					SVerticalBox::Slot().AutoHeight().Padding(
+						0.0f, 0.0f, 0.0f, SettingsGap)[MakeBanner(TEXT("Settings.Corrupt"), [this]() { return bShowCorrupt; })] +
+					SVerticalBox::Slot().AutoHeight().Padding(
+						0.0f, 0.0f, 0.0f, SettingsGap)[MakeBanner(TEXT("Settings.SaveFailed"), [this]() { return bSaveFailed; })] +
+					SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, SettingsGap)[Tabs] +
+					SVerticalBox::Slot().FillHeight(1.0f).Padding(0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBorder)
+							.BorderImage(CenizaUi::Solid())
+							.BorderBackgroundColor(CenizaUi::PanelColor)
+							.Padding(FMargin(12.0f))[SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1.0f)[Rows.ToSharedRef()] +
+													 // Its place is kept: nothing moves when a tab has no need of it.
+													 SHorizontalBox::Slot().AutoWidth().Padding(8.0f, 0.0f, 0.0f,
+														 0.0f)[SNew(SBox).WidthOverride(SCenizaScrollBar::Thickness + 4.0f)[Bar]]]] +
+					SVerticalBox::Slot().AutoHeight().Padding(
+						0.0f, 0.0f, 0.0f, SettingsGap)[SNew(SBox).HeightOverride(HelpHeight)[SNew(STextBlock)
+							.Text_Lambda([this]() { return HelpText; })
+							.Font(CenizaUi::Font(CenizaUi::SmallSize))
+							.ColorAndOpacity(CenizaUi::TextDimColor)
+							.AutoWrapText(true)]] +
+					SVerticalBox::Slot().AutoHeight()[Footer]]];
 
 	ChildSlot[Frame.ToSharedRef()];
 	Frame->SetDefaultFocus(TabButtons[0]);
@@ -172,6 +183,11 @@ void SCenizaSettingsScreen::SelectTab(ETab NewTab)
 	}
 }
 
+void SCenizaSettingsScreen::ScrollRows(float Amount)
+{
+	Rows->SetScrollOffset(FMath::Clamp(Rows->GetScrollOffset() + Amount, 0.0f, Rows->GetScrollOffsetOfEnd()));
+}
+
 void SCenizaSettingsScreen::ApplyDraft()
 {
 	if (!Context.Settings)
@@ -223,6 +239,12 @@ FReply SCenizaSettingsScreen::OnKeyDown(const FGeometry& MyGeometry, const FKeyE
 {
 	// Shoulder buttons (or Page Up and Page Down) flip through the tabs.
 	const FKey Key = KeyEvent.GetKey();
+	// The right stick looks down or up the list; the focus stays where it is.
+	if (Key == EKeys::Gamepad_RightStick_Down || Key == EKeys::Gamepad_RightStick_Up)
+	{
+		ScrollRows(Key == EKeys::Gamepad_RightStick_Down ? ScrollStep : -ScrollStep);
+		return FReply::Handled();
+	}
 	int32 Direction = 0;
 	if (Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::PageUp)
 	{

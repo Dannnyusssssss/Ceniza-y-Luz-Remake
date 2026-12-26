@@ -70,6 +70,7 @@ ACenizaEnemy::ACenizaEnemy()
 	Body->SetGenerateOverlapEvents(false);
 	Body->SetRenderCustomDepth(true);
 	Body->SetCustomDepthStencilValue(EnemyStencilValue);
+	Body->SetReceivesDecals(false);
 }
 
 bool ACenizaEnemy::Configure(const FCenizaEnemyDef& InDef, const FEnemyRules& InRules, double AnimFade)
@@ -310,7 +311,7 @@ void ACenizaEnemy::StepLogic(const FEnemyContext& Context, FRng& Rng, int64 Step
 	{
 		SetBodyCollision(false);
 	}
-	ApplyVelocity(Context.PlayerPos);
+	ApplyVelocity(Context.PlayerPos, Context.ClosedRoom);
 }
 
 bool ACenizaEnemy::IsPlayerCovered(const FEnemyContext& Context) const

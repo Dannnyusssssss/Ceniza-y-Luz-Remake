@@ -1,5 +1,4 @@
 #include "CenizaArenaSubsystem.h"
-#include "CenizaEnemyActor.h"
 #include "CenizaMovement.h"
 #include "CenizaPlayerCharacter.h"
 #include "CenizaZoneSubsystem.h"
@@ -33,9 +32,11 @@ void ACenizaPlayerCharacter::StepAbility(bool bPulse, bool bDash)
 	Intent.FacingYaw = Motion.GetYaw();
 	Intent.ViewYaw = Rig.Yaw;
 	FVector2D Locked = FVector2D::ZeroVector;
-	if (const ACenizaEnemy* Enemy = GetLockedEnemy())
+	FVector Spot = FVector::ZeroVector;
+	FName SpotName;
+	if (GetLockedSpot(Spot, SpotName))
 	{
-		Locked = FVector2D(Enemy->GetActorLocation().X, Enemy->GetActorLocation().Y);
+		Locked = FVector2D(Spot.X, Spot.Y);
 		Intent.Locked = &Locked;
 	}
 	Intent.bFree = !Health.IsDefeated() && !Motion.GetDodge().IsDodging() &&
@@ -46,6 +47,10 @@ void ACenizaPlayerCharacter::StepAbility(bool bPulse, bool bDash)
 	if (Start.bPulse || Start.bDash)
 	{
 		Motion.Interrupt(Start.Yaw);
+	}
+	if (Start.bPulse)
+	{
+		PulseAge = 0.0;
 	}
 	if (Start.bDash)
 	{

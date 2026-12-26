@@ -1,6 +1,7 @@
 #include "SCenizaScreen.h"
 
 #include "Framework/Application/SlateApplication.h"
+#include "SCenizaScrollBar.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
@@ -26,7 +27,10 @@ void SCenizaScreen::Construct(const FArguments& InArgs)
 	TSharedRef<SWidget> Content = InArgs._Content.Widget;
 	if (!InArgs._bFillHeight)
 	{
-		Content = SAssignNew(Scroll, SScrollBox).ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll) +
+		Content = SAssignNew(Scroll, SScrollBox)
+					  .ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
+					  .ScrollBarStyle(&CenizaUi::ScrollBarStyle())
+					  .ScrollBarThickness(FVector2D(SCenizaScrollBar::Thickness, SCenizaScrollBar::Thickness)) +
 				  SScrollBox::Slot()[InArgs._Content.Widget];
 	}
 

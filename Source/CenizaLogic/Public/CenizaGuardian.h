@@ -105,6 +105,9 @@ namespace Ceniza
 
 		const FVector2D& GetPosition() const { return Position; }
 
+		/** Where it stood before the last step (to interpolate the render). */
+		const FVector2D& GetPreviousPosition() const { return PreviousPosition; }
+
 		double GetYaw() const { return Yaw; }
 
 		/** Facing before the last step (to interpolate the render). */
@@ -114,6 +117,8 @@ namespace Ceniza
 		double GetPhaseTime() const { return Time; }
 
 		int32 GetId() const { return Id; }
+
+		const FBox2D& GetRoom() const { return Room; }
 
 		/** Awake and not defeated: show its life bar. */
 		bool IsActive() const { return Phase != EGuardianPhase::Dormant && Phase != EGuardianPhase::Defeated; }
@@ -140,6 +145,7 @@ namespace Ceniza
 		FVector2D Home = FVector2D::ZeroVector;
 		double HomeYaw = 0.0;
 		FVector2D Position = FVector2D::ZeroVector;
+		FVector2D PreviousPosition = FVector2D::ZeroVector;
 		double Yaw = 0.0;
 		double PreviousYaw = 0.0;
 		double Health = 0.0;
@@ -151,7 +157,9 @@ namespace Ceniza
 		int32 Id = INDEX_NONE;
 		int32 Stage = 1;
 		int32 PatternIndex = 0;
-		int32 LastHit = 0;
+		/** The last swing of the Blade and the last shot that landed: one does not let the other count twice. */
+		int32 LastSwing = 0;
+		int32 LastShot = 0;
 		bool bArmored = false;
 		/** The current attack already did its harm. */
 		bool bStruck = false;

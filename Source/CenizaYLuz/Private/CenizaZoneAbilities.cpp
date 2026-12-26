@@ -3,11 +3,13 @@
 #include "CenizaAbilityEffects.h"
 #include "CenizaAdventureSubsystem.h"
 #include "CenizaArenaSubsystem.h"
+#include "CenizaBossSubsystem.h"
 #include "CenizaCombatSubsystem.h"
 #include "CenizaFeedbackSubsystem.h"
 #include "CenizaObjectives.h"
 #include "CenizaPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 
@@ -23,8 +25,6 @@ using namespace Ceniza;
 
 namespace
 {
-	/** Height of a shot over the ground, about where the hand is (only for what is seen and for low obstacles). */
-	constexpr double ShotHeight = 110.0;
 	/** A shot follows rises of the ground up to this much per step. */
 	constexpr double ShotGroundReach = 100.0;
 	/** Room for what a Pulse can reach: the enemies of a zone, their projectiles and the pieces of its puzzles. */
@@ -79,6 +79,10 @@ void UCenizaZoneSubsystem::GatherPulseTargets()
 	{
 		Enemies->GatherPulseTargets(PulseTargets);
 	}
+	if (Boss)
+	{
+		Boss->GatherPulseTargets(PulseTargets);
+	}
 	for (int32 PuzzleIndex = 0; PuzzleIndex < Puzzles.Num(); ++PuzzleIndex)
 	{
 		const FZonePuzzle& Puzzle = Puzzles[PuzzleIndex];
@@ -92,7 +96,8 @@ void UCenizaZoneSubsystem::GatherPulseTargets()
 			if (Actor && !IsSwitchDone(Puzzle, Index))
 			{
 				const EPulseTargetKind Kind = Puzzle.Def->Piece == EPuzzlePiece::Prism ? EPulseTargetKind::Prism : EPulseTargetKind::Torch;
-				PulseTargets.Add({PuzzleIndex * SwitchesPerPuzzle + Index, Kind, Flat(Actor->GetActorLocation()), PulsePieceRadius});
+				PulseTargets.Add(
+					{PuzzleIndex * SwitchesPerPuzzle + Index, Kind, Flat(Actor->GetActorLocation()), Catalog->Pulse.PieceRadius});
 			}
 		}
 	}
@@ -116,11 +121,22 @@ FAbilityStart UCenizaZoneSubsystem::StepAbilities(const FAbilityIntent& Intent, 
 	}
 
 	const bool bWasDashing = Abilities.IsDashing();
+	// The body of the boss: the Dash goes through it but does not end inside.
+	FAbilityIntent Asked = Intent;
+	FSolidCircle Body;
+	if (Boss && Boss->GetBody(Body))
+	{
+		Asked.Body = &Body;
+	}
 	Start = Abilities.TryStart(
-		*Catalog, Adventure->GetProgress(), Intent, Position, PulseTargets,
+		*Catalog, Adventure->GetProgress(), Asked, Position, PulseTargets,
 		[this](const FVector2D& From, const FVector2D& Direction, double Distance) { return SweepDash(From, Direction, Distance); }, Step,
 		AbilityEvents);
 	Abilities.Advance(FixedStepSeconds, *Catalog, PulseTargets, Step, AbilityEvents, PulseHits);
+	if (Boss && (bWasDashing || Start.bDash))
+	{
+		Boss->NotifyDash(Abilities.GetDash().GetPreviousPosition(), Abilities.GetDash().GetPosition(), Step, AbilityEvents);
+	}
 
 	if (Start.bPulse)
 	{
@@ -129,7 +145,8 @@ FAbilityStart UCenizaZoneSubsystem::StepAbilities(const FAbilityIntent& Intent, 
 		const double Ground = Character->GetActorLocation().Z - Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		if (AuthorizeFlash())
 		{
-			Effects->Cast(FVector(Position.X, Position.Y, Ground + ShotHeight), FRotator(0.0, FMath::RadiansToDegrees(Start.Yaw), 0.0));
+			Effects->Cast(*Character->GetMesh(), FVector(Position.X, Position.Y, Ground + Catalog->Pulse.ShotHeight),
+				FRotator(0.0, FMath::RadiansToDegrees(Start.Yaw), 0.0));
 		}
 	}
 	if (Start.bDash)
@@ -174,8 +191,15 @@ void UCenizaZoneSubsystem::ApplyPulseHits(int64 Step)
 					Combat->ResolveShot(Hit.TargetId, Hit.ShotId, Hit.Damage, Hit.From, Step, AbilityEvents);
 				}
 				break;
+			case EPulseTargetKind::Boss:
+				if (Boss)
+				{
+					Boss->ResolveShot(Hit.ShotId, Hit.Damage, Step, AbilityEvents);
+				}
+				break;
 			case EPulseTargetKind::Projectile:
-				if (Enemies)
+				// A shard of the boss or an arrow of a Shooter.
+				if (!(Boss && Boss->CutShard(Hit.TargetId)) && Enemies)
 				{
 					Enemies->CutProjectile(Hit.TargetId);
 				}
@@ -238,8 +262,8 @@ void UCenizaZoneSubsystem::StopShotsAtObstacles()
 		{
 			Height->Ground = Ground;
 		}
-		const FVector From(Shot.Previous.X, Shot.Previous.Y, Before + ShotHeight);
-		const FVector To(Shot.Position.X, Shot.Position.Y, Height->Ground + ShotHeight);
+		const FVector From(Shot.Previous.X, Shot.Previous.Y, Before + Catalog->Pulse.ShotHeight);
+		const FVector To(Shot.Position.X, Shot.Position.Y, Height->Ground + Catalog->Pulse.ShotHeight);
 		FHitResult Hit;
 		// Visibility: the cracks and the pawns let it through.
 		if (GetWorld()->SweepSingleByChannel(Hit, From, To, FQuat::Identity, ECC_Visibility, Probe, Query))
@@ -260,7 +284,7 @@ void UCenizaZoneSubsystem::EndShotVisuals()
 		{
 			Ground = Character->GetActorLocation().Z - Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		}
-		const FVector Where(End.Position.X, End.Position.Y, Ground + ShotHeight);
+		const FVector Where(End.Position.X, End.Position.Y, Ground + Catalog->Pulse.ShotHeight);
 		Effects->EndShot(End.ShotId, Where);
 		if (End.bStopped && AuthorizeFlash())
 		{
@@ -285,7 +309,7 @@ void UCenizaZoneSubsystem::ShowShots(double Alpha)
 		if (Height)
 		{
 			const FVector2D At = FMath::Lerp(Shot.Previous, Shot.Position, FMath::Clamp(Alpha, 0.0, 1.0));
-			Effects->ShowShot(Shot.Id, FVector(At.X, At.Y, Height->Ground + ShotHeight));
+			Effects->ShowShot(Shot.Id, FVector(At.X, At.Y, Height->Ground + Catalog->Pulse.ShotHeight));
 		}
 	}
 }

@@ -38,8 +38,11 @@ public:
 	/** The whole crystal goes and its pieces come apart and fade. bStill: they only fade, without moving. */
 	void BreakBarrier(FName Id, const FVector& Centre, bool bStill);
 
-	/** One burst each. The caller has been authorized by the flash limiter. */
-	void Cast(const FVector& Where, const FRotator& Facing) const;
+	/**
+	 * One burst each. The caller has been authorized by the flash limiter. Cast comes out of the casting hand of Body and
+	 * follows it (Where if it has none): only the look, the shot itself starts where the rules say.
+	 */
+	void Cast(USceneComponent& Body, const FVector& Where, const FRotator& Facing) const;
 	void Impact(const FVector& Where) const;
 	void Shatter(const FVector& Where, const FRotator& Facing) const;
 

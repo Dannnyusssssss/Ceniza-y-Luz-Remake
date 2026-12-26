@@ -160,9 +160,13 @@ bool FCenizaHud::Install()
 	}
 
 	const auto ShownWhenPlaying = [this]() { return IsShown() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
-	const auto ShownInArena = [this]() { return IsShown() && IsArenaOn() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
 	const auto ShownInWaves = [this]() { return IsShown() && IsWaveOn() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
 	const auto ShownInZone = [this]() { return IsShown() && IsZoneOn() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
+	// With a boss up, its panel takes the top: what to do next can wait.
+	const auto ShownObjective = [this]()
+	{ return IsShown() && IsZoneOn() && !GetBoss().bShown ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
+	const auto ShownWithEnemies = [this]()
+	{ return IsShown() && (IsArenaOn() || GetBoss().bShown) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
 
 	SAssignNew(Root, SDPIScaler)
 		.DPIScale_Lambda(
@@ -180,7 +184,7 @@ bool FCenizaHud::Install()
 			   SOverlay::Slot()
 				   .HAlign(HAlign_Left)
 				   .VAlign(VAlign_Top)
-				   .Padding(32.0f, ObjectiveTop, 0.0f, 0.0f)[SNew(SBox).Visibility_Lambda(ShownInZone)[MakeObjectivePanel()]] +
+				   .Padding(32.0f, ObjectiveTop, 0.0f, 0.0f)[SNew(SBox).Visibility_Lambda(ShownObjective)[MakeObjectivePanel()]] +
 			   SOverlay::Slot()
 				   .HAlign(HAlign_Left)
 				   .VAlign(VAlign_Bottom)
@@ -196,8 +200,7 @@ bool FCenizaHud::Install()
 								  TAttribute<FText>::CreateLambda([this]() { return GetSparksText(); }), CenizaUi::BodySize, true))]]] +
 			   SOverlay::Slot()
 				   .HAlign(HAlign_Center)
-				   .VAlign(VAlign_Top)
-				   .Padding(0.0f, 140.0f, 0.0f, 0.0f)[SNew(SBox).Visibility_Lambda(ShownWhenPlaying)[NoticeBox]] +
+				   .VAlign(VAlign_Top)[SNew(SBox).Visibility_Lambda(ShownWhenPlaying)[MakeTopCentre(NoticeBox)]] +
 			   SOverlay::Slot()
 				   .HAlign(HAlign_Center)
 				   .VAlign(VAlign_Bottom)
@@ -209,7 +212,7 @@ bool FCenizaHud::Install()
 							   .HAlign(HAlign_Center)[SNew(SBox).Visibility_Lambda(
 								   ShownInZone)[SNew(SBox).Visibility_Lambda([this]() { return GetPromptVisibility(); })[Panel(Label(
 								   TAttribute<FText>::CreateLambda([this]() { return GetPromptText(); }), CenizaUi::BodySize, true))]]] +
-						   SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda(ShownInArena)
+						   SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda(ShownWithEnemies)
 								   [SNew(SVerticalBox) +
 									   SVerticalBox::Slot()
 										   .AutoHeight()
@@ -337,7 +340,7 @@ bool FCenizaHud::IsLockHintOn() const
 	{
 		return false;
 	}
-	if (Arena->IsWaveMode())
+	if (Arena->IsWaveMode() || GetBoss().bShown)
 	{
 		return true;
 	}
@@ -357,17 +360,21 @@ FText FCenizaHud::GetLockHint() const
 FText FCenizaHud::GetLockName() const
 {
 	const ACenizaPlayerCharacter* Hero = GetHero();
-	const ACenizaEnemy* Target = Hero ? Hero->GetLockedEnemy() : nullptr;
+	FVector Spot = FVector::ZeroVector;
+	FName NameKey;
+	const bool bHeld = Hero && Hero->GetLockedSpot(Spot, NameKey);
 	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
-	if (!Target || !Texts)
+	if (!bHeld || !Texts)
 	{
 		return FText::GetEmpty();
 	}
-	return FText::Format(Texts->Get(TEXT("Hud.LockOn")), Texts->Get(Target->GetDef().NameKey));
+	return FText::Format(Texts->Get(TEXT("Hud.LockOn")), Texts->Get(NameKey));
 }
 
 EVisibility FCenizaHud::GetLockNameVisibility() const
 {
 	const ACenizaPlayerCharacter* Hero = GetHero();
-	return Hero && Hero->GetLockedEnemy() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+	FVector Spot = FVector::ZeroVector;
+	FName NameKey;
+	return Hero && Hero->GetLockedSpot(Spot, NameKey) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
 }

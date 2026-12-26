@@ -46,6 +46,10 @@ namespace Ceniza
 			const FVector2D Facing(FMath::Cos(Intent.FacingYaw), FMath::Sin(Intent.FacingYaw));
 			const FVector2D Direction = Intent.Push.IsNearlyZero() ? Facing : Intent.Push.GetSafeNormal();
 			FDashWorld World = Obstacles.DashWorld();
+			if (Intent.Body)
+			{
+				World.Bodies = MakeArrayView(Intent.Body, 1);
+			}
 			World.SweepLimit = Sweep(Position, Direction, Catalog.Dash.Distance);
 			const FDashPlan Plan = PlanDash(Position, Direction, World, Catalog.Dash);
 			if (Dash.TryStart(Plan, Catalog.Dash, Step, Events))

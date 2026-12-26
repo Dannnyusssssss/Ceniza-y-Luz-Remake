@@ -64,4 +64,20 @@ CENIZA_WORLD_TEST(FGeometryThinWallTest, "CenizaYLuz.Logic.Geometry.ThinWallBloc
 	return true;
 }
 
+CENIZA_WORLD_TEST(FGeometryKeepCircleOutTest, "CenizaYLuz.Logic.Geometry.KeepCircleOut")
+{
+	const FBox2D Room = Box(0.0, 0.0, 500.0, 500.0);
+	const FVector2D Speed(600.0, 120.0);
+	const double Dt = 0.1;
+	TestTrue(TEXT("Far away nothing changes"), KeepCircleOut(FVector2D(-900.0, 0.0), 95.0, Speed, Dt, Room) == Speed);
+	TestTrue(TEXT("No room, nothing changes"), KeepCircleOut(FVector2D(-600.0, 0.0), 95.0, Speed, Dt, FBox2D(ForceInit)) == Speed);
+	const FVector2D Slid = KeepCircleOut(FVector2D(-600.0, 0.0), 95.0, Speed, Dt, Room);
+	TestTrue(TEXT("It slides along the side it would cross"), Slid == FVector2D(0.0, 120.0));
+	const FVector2D Pushed = KeepCircleOut(FVector2D(-550.0, 0.0), 95.0, Speed, Dt, Room);
+	TestTrue(TEXT("Already over the edge: no deeper"), Pushed == FVector2D(0.0, 120.0));
+	const FVector2D Back(-300.0, 0.0);
+	TestTrue(TEXT("Already over the edge: free to leave"), KeepCircleOut(FVector2D(-550.0, 0.0), 95.0, Back, Dt, Room) == Back);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

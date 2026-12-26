@@ -41,6 +41,13 @@ namespace Ceniza
 	/** True if a circle of Radius at Centre overlaps the box (touching the edge does not count). */
 	CENIZALOGIC_API bool CircleOverlapsBox(const FVector2D& Centre, double Radius, const FBox2D& Box);
 
+	/**
+	 * The part of Velocity that does not take a circle into the box in Dt seconds: it slides along the side it would cross. One that
+	 * already overlaps it may only move outwards or along the nearest side. A box that is not usable changes nothing.
+	 */
+	CENIZALOGIC_API FVector2D KeepCircleOut(
+		const FVector2D& Centre, double Radius, const FVector2D& Velocity, double Dt, const FBox2D& Box);
+
 	CENIZALOGIC_API bool CircleOverlapsAny(const FVector2D& Centre, double Radius, TConstArrayView<FBox2D> Boxes);
 
 	/** Span of the ray (unit Direction) along which a circle of Radius overlaps the box. False if it never does. */

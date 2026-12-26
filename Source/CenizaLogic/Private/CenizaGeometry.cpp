@@ -77,6 +77,41 @@ namespace Ceniza
 		return IsUsableBox(Box) && DistanceToBox(Centre, Box) < Radius;
 	}
 
+	FVector2D KeepCircleOut(const FVector2D& Centre, double Radius, const FVector2D& Velocity, double Dt, const FBox2D& Box)
+	{
+		if (!IsUsableBox(Box) || !(Dt > 0.0))
+		{
+			return Velocity;
+		}
+		// The box grown by the circle (square corners: a little stricter than the exact shape, and never less).
+		const FBox2D Grown = Box.ExpandBy(FMath::Max(Radius, 0.0));
+		const auto IsIn = [&Grown](const FVector2D& Point) { return Grown.IsInside(Point); };
+		FVector2D Out = Velocity;
+		if (IsIn(Centre))
+		{
+			const double Sides[4] = {Centre.X - Grown.Min.X, Grown.Max.X - Centre.X, Centre.Y - Grown.Min.Y, Grown.Max.Y - Centre.Y};
+			int32 Nearest = 0;
+			for (int32 Side = 1; Side < 4; ++Side)
+			{
+				Nearest = Sides[Side] < Sides[Nearest] ? Side : Nearest;
+			}
+			double& Across = Nearest < 2 ? Out.X : Out.Y;
+			Across = Nearest % 2 == 0 ? FMath::Min(Across, 0.0) : FMath::Max(Across, 0.0);
+			return Out;
+		}
+		if (!IsIn(Centre + Out * Dt))
+		{
+			return Out;
+		}
+		const FVector2D AlongY(0.0, Out.Y);
+		const FVector2D AlongX(Out.X, 0.0);
+		if (!IsIn(Centre + AlongY * Dt))
+		{
+			return AlongY;
+		}
+		return IsIn(Centre + AlongX * Dt) ? FVector2D::ZeroVector : AlongX;
+	}
+
 	bool CircleOverlapsAny(const FVector2D& Centre, double Radius, TConstArrayView<FBox2D> Boxes)
 	{
 		for (const FBox2D& Box : Boxes)

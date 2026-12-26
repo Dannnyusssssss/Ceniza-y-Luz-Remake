@@ -30,6 +30,7 @@ class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 class USpringArmComponent;
 class UCenizaArenaSubsystem;
+class UCenizaBossSubsystem;
 class UCenizaCombatSubsystem;
 class UCenizaFeedbackSubsystem;
 class UCenizaSettingsSubsystem;
@@ -83,6 +84,12 @@ public:
 
 	/** The enemy the lock holds, or null. */
 	class ACenizaEnemy* GetLockedEnemy() const;
+
+	/** Where the lock mark goes over who is held (an enemy or the boss) and its name. False if nobody is held. */
+	bool GetLockedSpot(FVector& OutMark, FName& OutNameKey) const;
+
+	/** A blow from outside the arena (the boss). True if it counted. */
+	bool TakeBlow(double Quarters, const FVector2D& From, int32 SourceId);
 
 	/** Fires once, when the defeat has been on screen for Health.DeathScreenDelay: the controller shows the death screen. */
 	DECLARE_MULTICAST_DELEGATE(FOnDeathScreenDue);
@@ -183,7 +190,6 @@ private:
 	void UnbindFromArena();
 	bool OnEnemyStrike(int32 EnemyId, const Ceniza::FEnemyStrike& Strike);
 	void OnProjectileContact(const Ceniza::FProjectileContact& Contact);
-	bool TakeBlow(double Quarters, const FVector2D& From, int32 SourceId);
 	void BeginDefeat();
 	void StepHealth();
 	void RequestHitStop();
@@ -191,6 +197,8 @@ private:
 	/** Target lock (CenizaPlayerCharacterLock.cpp). */
 	void StepLock(Ceniza::FPlayerIntent& Intent);
 	void TrySwitchLock(double StickX);
+	/** Who the lock can pick: the enemies and the boss. */
+	void GatherLockCandidates();
 	void UpdateLockMarker(float DeltaSeconds);
 	void LoadLockMarker();
 	void ReleaseLock();
@@ -227,6 +235,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UCenizaZoneSubsystem> ZoneSubsystem;
 
+	/** Null outside a world; has no boss outside its room's zone. */
+	UPROPERTY(Transient)
+	TObjectPtr<UCenizaBossSubsystem> BossSubsystem;
+
 	/** The mark over the enemy the lock holds. */
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> LockMarker;
@@ -254,6 +266,8 @@ private:
 	/** Seconds since the last damage taken (large when none): drives the hurt animation and the effort face. */
 	double HurtTime = 1.0e6;
 	double LockMarkerClock = 0.0;
+	/** Seconds since the last Pulse (large when none): drives its gesture. */
+	double PulseAge = 1.0e6;
 	double BladeDamageFactor = 1.0;
 	/** The straight line of the Dash in progress, and the body's heights at its ends. */
 	FVector DashFrom = FVector::ZeroVector;

@@ -20,7 +20,7 @@ namespace CenizaAbilityTest
 
 	inline FPulseParams PulseNumbers()
 	{
-		return {1.1, 2200.0, 2000.0, 32.0, 14.0, 0.3};
+		return {1.1, 2200.0, 2000.0, 32.0, 14.0, 0.3, 70.0, 110.0};
 	}
 
 	inline FDashParams DashNumbers()
@@ -49,6 +49,7 @@ namespace CenizaAbilityTest
 		P.ArmorDownTime = 10.0;
 		P.Dissolve = 2.6;
 		P.DashHitMargin = 90.0;
+		P.LeaveMargin = 150.0;
 		P.SparksMin = 40;
 		P.SparksMax = 60;
 		P.Stage1 = {EGuardianAttack::Sweep, EGuardianAttack::Sweep, EGuardianAttack::Spikes};

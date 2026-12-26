@@ -64,6 +64,7 @@ void UCenizaZoneSubsystem::Setup()
 	StartAbilities();
 	StartEnemies();
 	StartSparks();
+	StartBoss();
 	Phase = EPhase::Running;
 
 	const FZoneDef* Zone = Catalog->FindZone(ZoneId);

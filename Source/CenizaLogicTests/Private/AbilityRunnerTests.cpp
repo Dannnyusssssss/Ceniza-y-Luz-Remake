@@ -115,7 +115,7 @@ CENIZA_WORLD_TEST(FRunnerTorchesTest, "CenizaYLuz.Logic.AbilityRunner.TorchesLit
 	const FPuzzleDef& Torches = *Player.Catalog.FindPuzzle(TEXT("P.Torch"));
 	for (int32 Index = 0; Index < Torches.Switches.Num(); ++Index)
 	{
-		Player.Targets.Add({Index, EPulseTargetKind::Torch, Torches.SwitchPositions[Index], PulsePieceRadius});
+		Player.Targets.Add({Index, EPulseTargetKind::Torch, Torches.SwitchPositions[Index], PulseNumbers().PieceRadius});
 	}
 	// Where to stand for each torch, and where to look.
 	const FVector2D Stands[] = {FVector2D(-400.0, 300.0), FVector2D(-400.0, -300.0), FVector2D(-900.0, 0.0)};

@@ -1,0 +1,103 @@
+#include "Animation/AnimSequence.h"
+#include "CenizaBalance.h"
+#include "CenizaContrast.h"
+#include "CenizaGuardianAssets.h"
+#include "CenizaDataRows.h"
+#include "Engine/DataTable.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/AutomationTest.h"
+#include "NiagaraSystem.h"
+#include "UI/CenizaHudParts.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+using namespace Ceniza;
+
+namespace
+{
+	constexpr EAutomationTestFlags BossTestFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter;
+} // namespace
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaBossContrastTest, "CenizaYLuz.Boss.Hud.PanelAndBarContrast", BossTestFlags)
+bool FCenizaBossContrastTest::RunTest(const FString& Parameters)
+{
+	// The worst scene behind the panel is a white one.
+	const FLinearColor Panel = CompositeOver(CenizaHudParts::BossPanel, FLinearColor::White);
+	TestTrue(TEXT("The text reads over the panel"), ContrastRatio(CenizaUi::TextColor, Panel) >= 4.5);
+	TestTrue(TEXT("The warning reads over the panel"), ContrastRatio(CenizaUi::AccentColor, Panel) >= 4.5);
+	TestTrue(TEXT("The frame of the bar is seen on the panel"), ContrastRatio(CenizaUi::FrameColor, Panel) >= 3.0);
+	TestTrue(TEXT("The life left stands out from the life lost"), ContrastRatio(CenizaUi::AccentColor, CenizaHudParts::BossTrack) >= 4.5);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaBossRowsTest, "CenizaYLuz.Boss.Data.GuardianViewRows", BossTestFlags)
+bool FCenizaBossRowsTest::RunTest(const FString& Parameters)
+{
+	const UDataTable* Table = LoadObject<UDataTable>(nullptr, CenizaBalance::BalanceTablePath);
+	if (!TestNotNull(TEXT("DT_Balance loads"), Table))
+	{
+		return false;
+	}
+	FGuardianViewParams View;
+	TArray<FName> Missing;
+	TestTrue(TEXT("Every GuardianView row is there"), CenizaBalance::LoadGuardianView(Table, View, &Missing));
+	TestEqual(TEXT("Nothing is missing"), Missing.Num(), 0);
+	TestTrue(TEXT("The sweep shows its blow before it ends"), View.Sweep.Impact > 0.0 && View.Sweep.Impact < View.Sweep.ActiveEnd);
+	TestTrue(TEXT("The core dims before the body fades"), View.DimFrom < View.DimTo && View.ShardHeight < View.ShardLaunchHeight);
+
+	UDataTable* Empty = NewObject<UDataTable>(GetTransientPackage());
+	Empty->RowStruct = FCenizaBalanceRow::StaticStruct();
+	TArray<FName> AllMissing;
+	TestFalse(TEXT("An empty table fails"), CenizaBalance::LoadGuardianView(Empty, View, &AllMissing));
+	TestEqual(TEXT("And names every row"), AllMissing.Num(), CenizaBalance::GetRequiredGuardianRows().Num());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaBossAssetsTest, "CenizaYLuz.Boss.Assets.GuardianLoadsAndFitsItsMarks", BossTestFlags)
+bool FCenizaBossAssetsTest::RunTest(const FString& Parameters)
+{
+	for (const TCHAR* Path : {CenizaGuardianAssets::BodyMeshPath, CenizaGuardianAssets::ArmorMeshPath})
+	{
+		TestNotNull(*FString::Printf(TEXT("%s loads"), Path), LoadObject<USkeletalMesh>(nullptr, Path));
+	}
+	for (const TCHAR* Path : {CenizaGuardianAssets::SpikeMeshPath, CenizaGuardianAssets::ShardMeshPath})
+	{
+		TestNotNull(*FString::Printf(TEXT("%s loads"), Path), LoadObject<UStaticMesh>(nullptr, Path));
+	}
+	for (const TCHAR* Path :
+		{CenizaGuardianAssets::SweepMarkPath, CenizaGuardianAssets::SpikeMarkPath, CenizaGuardianAssets::ShardsMarkPath})
+	{
+		TestNotNull(*FString::Printf(TEXT("%s loads"), Path), LoadObject<UMaterialInterface>(nullptr, Path));
+	}
+	for (const TCHAR* Path : {CenizaGuardianAssets::ArmorBreakPath, CenizaGuardianAssets::ReducedArmorBreakPath})
+	{
+		TestNotNull(*FString::Printf(TEXT("%s loads"), Path), LoadObject<UNiagaraSystem>(nullptr, Path));
+	}
+
+	FGuardianViewParams View;
+	if (!TestTrue(TEXT("The view numbers load"), CenizaBalance::LoadGuardianView(View)))
+	{
+		return false;
+	}
+	double Lengths[GuardianClipCount] = {};
+	for (int32 Index = 0; Index < GuardianClipCount; ++Index)
+	{
+		const FString Path = CenizaGuardianAssets::ClipPath(static_cast<EGuardianClip>(Index));
+		const UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path);
+		if (TestNotNull(*FString::Printf(TEXT("%s loads"), *Path), Clip))
+		{
+			Lengths[Index] = Clip->GetPlayLength();
+		}
+	}
+	// The marks of each attack fall inside its clip.
+	TestTrue(TEXT("Sweep"), View.Sweep.ActiveEnd < Lengths[static_cast<int32>(EGuardianClip::Sweep)]);
+	TestTrue(TEXT("Spikes"), View.Spikes.ActiveEnd < Lengths[static_cast<int32>(EGuardianClip::Spikes)]);
+	TestTrue(TEXT("Shards"), View.Shards.ActiveEnd < Lengths[static_cast<int32>(EGuardianClip::Shards)]);
+	TestTrue(TEXT("The armour is gone within the stagger clip"), View.ArmorHideAt < Lengths[static_cast<int32>(EGuardianClip::Stagger)]);
+	TestTrue(TEXT("The body fades within the defeat clip"), View.FadeFrom < Lengths[static_cast<int32>(EGuardianClip::Defeat)]);
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS

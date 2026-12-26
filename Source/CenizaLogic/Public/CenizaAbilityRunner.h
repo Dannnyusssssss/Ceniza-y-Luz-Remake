@@ -24,6 +24,8 @@ namespace Ceniza
 		bool bFree = false;
 		/** The temple of the Blade. */
 		double DamageFactor = 1.0;
+		/** The boss's body, or null: a Dash goes through it but does not end inside it. */
+		const FSolidCircle* Body = nullptr;
 	};
 
 	/** What started in a step. */

@@ -1,6 +1,7 @@
 #include "AI/Navigation/NavigationTypes.h"
 #include "CenizaEnemyActor.h"
 #include "CenizaFixedStep.h"
+#include "CenizaGeometry.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -36,13 +37,16 @@ void ACenizaEnemy::ClearPath()
 	PathTimer = 0.0;
 }
 
-void ACenizaEnemy::ApplyVelocity(const FVector2D& PlayerPos)
+void ACenizaEnemy::ApplyVelocity(const FVector2D& PlayerPos, const FBox2D& ClosedRoom)
 {
 	const FVector2D Move = Logic.GetMoveVelocity();
 	const FVector2D Knock = Logic.GetVelocity() - Move;
 	const FVector2D Steered = SteerAroundWalls(Move, PlayerPos);
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
-	Movement->Velocity = FVector(Steered.X + Knock.X, Steered.Y + Knock.Y, Movement->Velocity.Z);
+	const FVector Location = GetActorLocation();
+	const FVector2D Allowed =
+		KeepCircleOut(FVector2D(Location.X, Location.Y), Logic.GetParams().Radius, Steered + Knock, FixedStepSeconds, ClosedRoom);
+	Movement->Velocity = FVector(Allowed.X, Allowed.Y, Movement->Velocity.Z);
 }
 
 bool ACenizaEnemy::IsWallBetween(const FVector2D& PlayerPos)

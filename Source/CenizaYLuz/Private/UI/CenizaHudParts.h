@@ -15,6 +15,10 @@ namespace CenizaHudParts
 	/** Panel colour: dark and mostly solid, so the text keeps its contrast over any scene. */
 	inline const FLinearColor HudPanel = FLinearColor(0.055f, 0.043f, 0.070f, 0.82f);
 
+	/** The boss's panel: more solid, so its text keeps 4.5:1 even over a white scene. Its bar's empty part is near black. */
+	inline const FLinearColor BossPanel = FLinearColor(0.055f, 0.043f, 0.070f, 0.94f);
+	inline const FLinearColor BossTrack = FLinearColor(0.015f, 0.012f, 0.022f, 1.0f);
+
 	inline TSharedRef<SWidget> Panel(const TSharedRef<SWidget>& Content, float PadX = 16.0f, float PadY = 10.0f)
 	{
 		return SNew(SBorder).BorderImage(CenizaUi::Solid()).BorderBackgroundColor(HudPanel).Padding(FMargin(PadX, PadY))[Content];

@@ -1,4 +1,5 @@
 #include "CenizaAnimSelector.h"
+#include "CenizaAnimSelectorTestSupport.h"
 #include "CenizaFixedStep.h"
 #include "CenizaTestFlags.h"
 #include "CenizaTestParams.h"
@@ -6,6 +7,8 @@
 #include <limits>
 
 #if WITH_DEV_AUTOMATION_TESTS
+
+using namespace CenizaAnimSelTest;
 
 namespace
 {
@@ -21,41 +24,10 @@ namespace
 		return Sum;
 	}
 
-	const Ceniza::FAnimLayer* AnimSelFind(const Ceniza::FAnimPose& Pose, Ceniza::EAnimClip Clip)
-	{
-		for (int32 Index = 0; Index < Pose.Count; ++Index)
-		{
-			if (Pose.Layers[Index].Clip == Clip)
-			{
-				return &Pose.Layers[Index];
-			}
-		}
-		return nullptr;
-	}
-
 	double AnimSelWeightOf(const Ceniza::FAnimPose& Pose, Ceniza::EAnimClip Clip)
 	{
 		const Ceniza::FAnimLayer* Layer = AnimSelFind(Pose, Clip);
 		return Layer ? Layer->Weight : 0.0;
-	}
-
-	/** Runs Steps fixed steps with the same input; returns the last pose. */
-	Ceniza::FAnimPose AnimSelRun(Ceniza::FAnimSelector& Selector, const Ceniza::FAnimInput& Input, int32 Steps)
-	{
-		const Ceniza::FAnimParams Params = CenizaTest::AnimParams();
-		Ceniza::FAnimPose Pose;
-		for (int32 Index = 0; Index < Steps; ++Index)
-		{
-			Pose = Selector.Step(Input, Params);
-		}
-		return Pose;
-	}
-
-	Ceniza::FAnimInput AnimSelMoving(double Speed)
-	{
-		Ceniza::FAnimInput Input;
-		Input.Speed = Speed;
-		return Input;
 	}
 
 	/** True if the pose is well formed: 1 or 2 layers, weights in [0, 1] adding up to 1, finite times. */
@@ -275,9 +247,11 @@ bool FAnimSelectorPriorityTest::RunTest(const FString& Parameters)
 	TArray<FCase> Cases;
 	Ceniza::FAnimInput Input;
 	Input.bGrounded = false;
-	// In the air the character plays the idle for now (AirStateClip); A_Fall is the defeat collapse and is never used here.
-	Cases.Add({TEXT("In the air"), Input, Ceniza::AirStateClip, true});
-	TestTrue(TEXT("The air state borrows the idle until A_Air exists"), Ceniza::AirStateClip == EAnimClip::Idle);
+	// In the air it is A_Air; A_Fall is the defeat collapse and is never used here.
+	Cases.Add({TEXT("In the air"), Input, EAnimClip::Air, false});
+	Ceniza::FAnimInput Dashing;
+	Dashing.bDashing = true;
+	Cases.Add({TEXT("The Dash is the air clip, on the ground too"), Dashing, EAnimClip::Air, false});
 	Input.bAttacking = true;
 	Input.AttackStep = 1;
 	Cases.Add({TEXT("A swing wins over the air state"), Input, EAnimClip::Attack2, false});
@@ -331,6 +305,8 @@ bool FAnimSelectorRobustTest::RunTest(const FString& Parameters)
 		Ceniza::FAnimInput Input;
 		Input.Speed = Stream.FRandRange(0.0f, 800.0f);
 		Input.bGrounded = Stream.FRand() > 0.2f;
+		Input.bDashing = Stream.FRand() > 0.85f;
+		Input.PulseTime = Stream.FRandRange(-0.2f, 0.6f);
 		Input.bDodging = Stream.FRand() > 0.8f;
 		Input.DodgeTime = Stream.FRandRange(0.0f, 0.6f);
 		Input.bAttacking = Stream.FRand() > 0.7f;

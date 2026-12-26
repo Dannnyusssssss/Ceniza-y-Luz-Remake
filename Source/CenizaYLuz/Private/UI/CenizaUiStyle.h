@@ -4,6 +4,7 @@
 #include "Fonts/SlateFontInfo.h"
 #include "Styling/SlateColor.h"
 
+struct FScrollBarStyle;
 struct FSlateBrush;
 
 /**
@@ -24,6 +25,11 @@ namespace CenizaUi
 	inline const FLinearColor NoticeColor = FLinearColor(0.30f, 0.18f, 0.10f, 1.0f);
 	inline const FLinearColor Clear = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
 
+	/** The scroll bar: its thumb (and while held or hovered) over its track. */
+	inline const FLinearColor ScrollTrackColor = FLinearColor(0.015f, 0.012f, 0.022f, 1.0f);
+	inline const FLinearColor ScrollThumbColor = TextColor;
+	inline const FLinearColor ScrollThumbHeldColor = AccentColor;
+
 	/** Font sizes, in the 1080-line design space (the whole interface is scaled by the text size setting). */
 	inline constexpr int32 TitleSize = 56;
 	inline constexpr int32 HeadingSize = 32;
@@ -37,4 +43,7 @@ namespace CenizaUi
 
 	/** A plain white box; tint it with the border's colour. */
 	const FSlateBrush* Solid();
+
+	/** The look of every scroll bar of the menus. */
+	const FScrollBarStyle& ScrollBarStyle();
 } // namespace CenizaUi

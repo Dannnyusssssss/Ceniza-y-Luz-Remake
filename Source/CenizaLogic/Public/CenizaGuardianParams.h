@@ -91,6 +91,8 @@ namespace Ceniza
 		double Dissolve = 0.0;
 		/** A Dash that passes this far from its side breaks the armour. */
 		double DashHitMargin = 0.0;
+		/** Once awake, it only goes back to sleep when the player is this far outside the room (a push at the door is not leaving). */
+		double LeaveMargin = 0.0;
 		int32 SparksMin = 0;
 		int32 SparksMax = 0;
 		/** Fixed patterns, repeated in order, so they can be learnt. */

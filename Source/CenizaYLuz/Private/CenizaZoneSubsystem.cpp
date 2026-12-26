@@ -73,6 +73,7 @@ void UCenizaZoneSubsystem::StopZone()
 		SparksHandle.Reset();
 	}
 	Phase = EPhase::Off;
+	StopBoss();
 	StopAbilities();
 	Items.Reset();
 	Pieces.Reset();

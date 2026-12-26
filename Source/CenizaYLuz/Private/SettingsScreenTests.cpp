@@ -1,10 +1,13 @@
+#include "CenizaContrast.h"
 #include "CenizaTextSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Layout/ArrangedChildren.h"
 #include "Misc/AutomationTest.h"
+#include "UI/CenizaUiStyle.h"
 #include "UI/SCenizaButton.h"
+#include "UI/SCenizaScrollBar.h"
 #include "UI/SCenizaSettingsScreen.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -107,7 +110,72 @@ namespace
 			Screen->OnKeyDown(FGeometry(), FKeyEvent(EKeys::Gamepad_RightShoulder, FModifierKeysState(), 0, false, 0, 0));
 		}
 	}
+	/** Ticks the tree as a frame would (a scroll box learns there what fits) and returns its scroll bar. */
+	TSharedPtr<SCenizaScrollBar> TickTree(const TSharedRef<SWidget>& Widget, const FGeometry& Geometry)
+	{
+		TSharedPtr<SCenizaScrollBar> Found;
+		Widget->Tick(Geometry, 0.0, 0.0f);
+		FArrangedChildren Children(EVisibility::All);
+		Widget->ArrangeChildren(Geometry, Children);
+		for (int32 Index = 0; Index < Children.Num(); ++Index)
+		{
+			const FArrangedWidget& Child = Children[Index];
+			const TSharedPtr<SCenizaScrollBar> Below = TickTree(Child.Widget, Child.Geometry);
+			if (Child.Widget->GetType() == TEXT("SCenizaScrollBar"))
+			{
+				Found = StaticCastSharedRef<SCenizaScrollBar>(Child.Widget);
+			}
+			else if (Below.IsValid())
+			{
+				Found = Below;
+			}
+		}
+		return Found;
+	}
 } // namespace
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSettingsScreenScrollBarTest, "CenizaYLuz.UI.SettingsScreen.ScrollBarShowsWhenTheListDoesNotFit", ScreenTestFlags)
+bool FSettingsScreenScrollBarTest::RunTest(const FString& Parameters)
+{
+	if (!TestTrue(TEXT("Slate is up (widgets can be measured)"), FSlateApplication::IsInitialized()))
+	{
+		return false;
+	}
+	FCenizaUiContext Context;
+	const TSharedRef<SCenizaSettingsScreen> Screen = SNew(SCenizaSettingsScreen, Context, FCenizaScreenActions(), false);
+	// The graphics list at the canvas of 720p with extra large text, and on one with room to spare.
+	TSharedPtr<SCenizaScrollBar> Bar;
+	const auto Frame = [&Screen, &Bar](const FVector2f Size)
+	{
+		for (int32 Pass = 0; Pass < 3; ++Pass)
+		{
+			LayOut(Screen, Size);
+			Bar = TickTree(Screen, FGeometry::MakeRoot(Size, FSlateLayoutTransform()));
+		}
+	};
+	Frame(FVector2f(1280.0f, 620.0f));
+	if (!TestTrue(TEXT("The list has its bar"), Bar.IsValid()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Shown while the rows do not fit"), Bar->IsNeeded() && Bar->ShouldBeVisible() == EVisibility::Visible);
+
+	// A click on it asks for no focus of its own: the keyboard and the gamepad stay where they were.
+	const FPointerEvent Click(0, FVector2D::ZeroVector, FVector2D::ZeroVector, TSet<FKey>({EKeys::LeftMouseButton}), EKeys::LeftMouseButton,
+		0.0f, FModifierKeysState());
+	const FReply Reply = Bar->OnMouseButtonDown(Bar->GetCachedGeometry(), Click);
+	TestTrue(TEXT("The click does not move the focus to the bar"), Reply.GetUserFocusRecepient() != Bar);
+
+	Frame(FVector2f(1920.0f, 2400.0f));
+	TestFalse(TEXT("Not needed when everything fits"), Bar->IsNeeded());
+
+	TestTrue(TEXT("The thumb is seen on its track"),
+		Ceniza::ContrastRatio(CenizaUi::ScrollThumbColor, CenizaUi::ScrollTrackColor) >= 3.0 &&
+			Ceniza::ContrastRatio(CenizaUi::ScrollThumbHeldColor, CenizaUi::ScrollTrackColor) >= 3.0);
+	TestTrue(TEXT("And on the panel around it"), Ceniza::ContrastRatio(CenizaUi::ScrollThumbColor, CenizaUi::PanelColor) >= 3.0);
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSettingsScreenLabelsTest, "CenizaYLuz.UI.SettingsScreen.LabelsAreNeverCut", ScreenTestFlags)
 bool FSettingsScreenLabelsTest::RunTest(const FString& Parameters)

@@ -217,6 +217,7 @@ namespace CenizaWorldData
 			Out.ArmorDownTime = Row.ArmorDownTime;
 			Out.Dissolve = Row.Dissolve;
 			Out.DashHitMargin = Row.DashHitMargin;
+			Out.LeaveMargin = Row.LeaveMargin;
 			Out.SparksMin = Row.SparksMin;
 			Out.SparksMax = Row.SparksMax;
 

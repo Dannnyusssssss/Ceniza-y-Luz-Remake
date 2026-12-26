@@ -157,6 +157,9 @@ struct CENIZAYLUZ_API FCenizaGuardianRow : public FTableRowBase
 	float DashHitMargin = 0.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float LeaveMargin = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	int32 SparksMin = 0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)

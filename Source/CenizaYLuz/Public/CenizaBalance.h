@@ -6,6 +6,7 @@
 #include "CenizaCamera.h"
 #include "CenizaCameraShake.h"
 #include "CenizaFace.h"
+#include "CenizaGuardianView.h"
 #include "CenizaHit.h"
 #include "CenizaPlayerHealth.h"
 #include "CenizaPlayerMotion.h"
@@ -116,10 +117,15 @@ namespace CenizaBalance
 	CENIZAYLUZ_API bool LoadLockMarkerTuning(const UDataTable* Table, FCenizaLockMarkerTuning& Out, TArray<FName>* OutMissing = nullptr);
 	CENIZAYLUZ_API bool LoadLockMarkerTuning(FCenizaLockMarkerTuning& Out);
 
+	/** The GuardianView rows: what is seen of the Guardian. False if a row is missing (that number stays as it was). */
+	CENIZAYLUZ_API bool LoadGuardianView(const UDataTable* Table, Ceniza::FGuardianViewParams& Out, TArray<FName>* OutMissing = nullptr);
+	CENIZAYLUZ_API bool LoadGuardianView(Ceniza::FGuardianViewParams& Out);
+
 	/** Names of every DT_Balance row each loader needs (for the data tests). */
 	CENIZAYLUZ_API TConstArrayView<const TCHAR*> GetRequiredPlayerRows();
 	CENIZAYLUZ_API TConstArrayView<const TCHAR*> GetRequiredInputRows();
 	CENIZAYLUZ_API TConstArrayView<const TCHAR*> GetRequiredDummyRows();
 	CENIZAYLUZ_API TConstArrayView<const TCHAR*> GetRequiredFeedbackRows();
 	CENIZAYLUZ_API TConstArrayView<const TCHAR*> GetRequiredAnimRows();
+	CENIZAYLUZ_API TConstArrayView<const TCHAR*> GetRequiredGuardianRows();
 } // namespace CenizaBalance

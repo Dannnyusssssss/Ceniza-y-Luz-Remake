@@ -42,7 +42,8 @@ SHAPE_COLS = ["Name", "Zone", "Kind", "Ref", "X", "Y", "HalfX", "HalfY", "Height
 # Guardian.json: its numbers and, per attack, the ones of each. The game checks their ranges when it loads them.
 GUARDIAN_NUMBERS = ("maxHealth", "radius", "speed", "awaken", "stalk", "stalkMaxFactor", "stalkTurnRate",
                     "windupTurnRate", "windupTrackShare", "sweepApproach", "rangedApproach", "secondStageAt",
-                    "shielding", "stagger", "staggerDamageFactor", "armorDownTime", "dissolve", "dashHitMargin")
+                    "shielding", "stagger", "staggerDamageFactor", "armorDownTime", "dissolve", "dashHitMargin",
+                    "leaveMargin")
 GUARDIAN_WHOLE = ("sparksMin", "sparksMax")
 ATTACK_TIMES = ("windup", "active", "recover", "damage")
 ATTACK_NUMBERS = {"sweep": ("reach", "halfArc"), "spikes": ("radius", "count", "spread", "edgeMargin"),

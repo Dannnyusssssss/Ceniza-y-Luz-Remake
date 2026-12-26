@@ -8,7 +8,10 @@
 
 namespace Ceniza
 {
-	/** The nine clips Alba and Ciro share (A_Idle, A_Walk, A_Run, A_Dodge, A_Attack1..3, A_Hurt, A_Fall). The values index arrays. */
+	/**
+	 * The eleven clips Alba and Ciro share (A_Idle, A_Walk, A_Run, A_Dodge, A_Attack1..3, A_Hurt, A_Fall, A_Air, A_Pulse).
+	 * The values index arrays.
+	 */
 	enum class EAnimClip : uint8
 	{
 		Idle,
@@ -20,15 +23,13 @@ namespace Ceniza
 		Attack3,
 		Hurt,
 		Fall,
+		/** In the air and during the Dash. EAnimClip::Fall is the collapse of a defeat, never this. */
+		Air,
+		/** The shot of the Pulse: only the trunk and arms, over whatever the legs do. */
+		Pulse,
 	};
 
-	inline constexpr int32 AnimClipCount = 9;
-
-	/**
-	 * The clip of the "in the air" state. TODO(Hito 4): the clip A_Air arrives with the jumps and falls; until then the air state
-	 * plays the idle. EAnimClip::Fall (A_Fall) is the collapse of a defeat (Hito 3): it is never the air state's clip.
-	 */
-	inline constexpr EAnimClip AirStateClip = EAnimClip::Idle;
+	inline constexpr int32 AnimClipCount = 11;
 
 	/** The most clips the selector ever asks to play at once. */
 	inline constexpr int32 MaxAnimLayers = 2;
@@ -48,6 +49,12 @@ namespace Ceniza
 		 * Fall) and syncs Walk with Run. A length of 0 or less counts as a clip with a single pose (time 0).
 		 */
 		double ClipLength[AnimClipCount] = {};
+		/** A_Air past AirLoopTo goes on from AirLoopFrom: entry, loop (Anim.AirLoopFrom, Anim.AirLoopTo). */
+		double AirLoopFrom = 0.0;
+		double AirLoopTo = 0.0;
+		/** The gesture of the Pulse comes in and goes out over these (Anim.PulseFadeIn, Anim.PulseFadeOut). */
+		double PulseFadeIn = 0.0;
+		double PulseFadeOut = 0.0;
 	};
 
 	/** What the selector needs to know about the player this step. Build it with MakeAnimInput. */
@@ -57,6 +64,10 @@ namespace Ceniza
 		double Speed = 0.0;
 		/** False while the character is in the air. */
 		bool bGrounded = true;
+		/** Carried by the Dash. */
+		bool bDashing = false;
+		/** Seconds since the last Pulse was fired; negative with none. */
+		double PulseTime = -1.0;
 		bool bDodging = false;
 		/** Seconds into the roll (FDodge::GetTime). */
 		double DodgeTime = 0.0;
@@ -92,6 +103,9 @@ namespace Ceniza
 	{
 		int32 Count = 0;
 		FAnimLayer Layers[MaxAnimLayers];
+		/** A gesture over the trunk and arms only (Upper.Weight of it), on top of the layers above. */
+		bool bUpper = false;
+		FAnimLayer Upper;
 	};
 
 	/**
@@ -106,13 +120,15 @@ namespace Ceniza
 	 *
 	 *  - Locomotion blends Idle, Walk and Run by speed: Idle with Walk up to WalkSpeed, Walk with Run up to RunSpeed. Walk and Run
 	 *    share one phase, so their feet stay in step however the speed changes.
-	 *  - Priority of the states: hurt, roll, swing, air, locomotion. Actions play from the time the logic reports (the combo's
-	 *    or the roll's own clock), so the blow of a clip lands on HitFrom..HitTo of the data.
+	 *  - Priority of the states: hurt, Dash (the air clip), roll, swing, air, locomotion. Actions play from the time the logic reports (the
+	 * combo's or the roll's own clock), so the blow of a clip lands on HitFrom..HitTo of the data.
 	 *  - Changing state fades the old pose out and the new one in over BlendAction (into an action) or BlendLocomotion (into
 	 *    the rest), linearly: the new weight reaches 1 exactly after that long. The pose before the change keeps playing while
 	 *    it fades, so there is no jump when swings chain or a swing is cut short by a roll.
-	 *  - At most two clips at once. A locomotion mix that has to share the pose with a fade is reduced to its main clip, and the
-	 *    second clip comes back over BlendLocomotion once the fade is done. Two small pops are the price of the limit, both
+	 *  - The shot of the Pulse is one more layer over the trunk, from its first frame; a swing begun after it takes the arms
+	 *    back, and a Dash drops it for good (the hand would end up by the knee).
+	 *  - At most two clips at once (besides that gesture). A locomotion mix that has to share the pose with a fade is reduced to its main
+	 * clip, and the second clip comes back over BlendLocomotion once the fade is done. Two small pops are the price of the limit, both
 	 *    between near-standing poses: leaving a Walk/Run mix in the very step an action starts, and a change of the main clip
 	 *    (say Walk to Idle, stopping right after a roll) while the fade into locomotion is on; the latter moves at most twice
 	 *    the weight the incoming clip has at that moment.
@@ -158,7 +174,9 @@ namespace Ceniza
 		static EAnimClip ClipOfState(EState Which);
 		static double ActionTime(EState Which, const FAnimInput& Input);
 
-		void BeginTransition(EState Next, const FAnimParams& Params);
+		void BeginTransition(EState Next, const FAnimInput& Input, const FAnimParams& Params);
+		void BuildUpper(const FAnimInput& Input, const FAnimParams& Params, double Dt);
+		static double AirClipTime(double Time, const FAnimParams& Params);
 		void AdvanceClocks(const FAnimInput& Input, const FAnimParams& Params, double Dt);
 		void BuildPose(const FAnimInput& Input, const FAnimParams& Params);
 		/** Locomotion clips with their weights (1 or 2). */
@@ -180,6 +198,10 @@ namespace Ceniza
 		double AirTime = 0.0;
 		/** Time of the action in the last step, to notice a restart of the same action. */
 		double LastActionTime = 0.0;
+		/** The clock of the last shot's gesture, to tell a new shot from the same one. */
+		double LastPulseTime = 0.0;
+		/** A Dash took the gesture of the shot under way: it does not come back half done. */
+		bool bPulseCut = false;
 		bool bStarted = false;
 	};
 } // namespace Ceniza

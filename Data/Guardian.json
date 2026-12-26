@@ -20,6 +20,7 @@
   "armorDownTime": 10,
   "dissolve": 2.6,
   "dashHitMargin": 90,
+  "leaveMargin": 150,
   "sparksMin": 40,
   "sparksMax": 60,
   "patterns": {"stage1": ["sweep", "sweep", "spikes"], "stage2": ["shards", "sweep", "spikes", "shards", "spikes"]},

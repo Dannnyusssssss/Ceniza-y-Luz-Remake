@@ -1,6 +1,7 @@
 #include "CenizaArenaSubsystem.h"
 
 #include "CenizaBalance.h"
+#include "CenizaBossSubsystem.h"
 #include "CenizaCombatSubsystem.h"
 #include "CenizaEnemyActor.h"
 #include "CenizaEnemyAssets.h"
@@ -271,6 +272,10 @@ void UCenizaArenaSubsystem::RunStep()
 	FEnemyContext Context;
 	Context.PlayerPos = FVector2D(HeroLocation.X, HeroLocation.Y);
 	Context.bPlayerAlive = bPlayerAlive;
+	if (const UCenizaBossSubsystem* Boss = GetWorld()->GetSubsystem<UCenizaBossSubsystem>())
+	{
+		Context.ClosedRoom = Boss->GetClosedRoom();
+	}
 	FProjectileTarget Target;
 	Target.Position = Context.PlayerPos;
 	if (const UCapsuleComponent* Capsule = Hero->FindComponentByClass<UCapsuleComponent>())

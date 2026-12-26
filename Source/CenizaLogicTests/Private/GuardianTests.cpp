@@ -1,82 +1,9 @@
-#include "CenizaAbilityTestWorld.h"
+#include "CenizaGuardianTestFight.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 using namespace Ceniza;
 using namespace CenizaAbilityTest;
-
-namespace
-{
-	constexpr int32 BossId = 900;
-
-	struct FFight
-	{
-		FGuardian Boss;
-		FRng Rng{20261225};
-		TArray<FLogicEvent> Events;
-		FGuardianOutput Out;
-		FVector2D Player = FVector2D(500.0, 0.0);
-		int64 Step = 0;
-		int32 NextSwing = 1;
-		int32 Strikes = 0;
-		int32 Shards = 0;
-
-		FFight()
-		{
-			const FGameCatalog Catalog = MakeAbilityCatalog();
-			Boss.Setup(Catalog.Guardian, Catalog.BossRooms[0], false, BossId);
-		}
-
-		void Tick(bool bAlive = true)
-		{
-			Boss.Step(TestDt, Player, bAlive, ++Step, Events, Out);
-			Strikes += Out.bStrike ? 1 : 0;
-			Shards += Out.Projectiles.Num();
-		}
-
-		void Run(double Seconds)
-		{
-			for (int32 Index = 0; Index < FMath::RoundToInt32(Seconds / TestDt); ++Index)
-			{
-				Tick();
-			}
-		}
-
-		bool RunUntil(EGuardianPhase Phase, double Limit = 60.0)
-		{
-			for (int32 Index = 0; Index < FMath::RoundToInt32(Limit / TestDt); ++Index)
-			{
-				if (Boss.GetPhase() == Phase)
-				{
-					return true;
-				}
-				Tick();
-			}
-			return false;
-		}
-
-		double Hit(double Damage) { return Boss.ReceiveHit(NextSwing++, Damage, Rng, Step, Events); }
-
-		int32 Count(ELogicEventType Type) const { return CountEvents(Events, Type); }
-
-		/** Wakes it and takes it to the second stage, armour on and able to be hit. */
-		bool ToSecondStage()
-		{
-			if (!RunUntil(EGuardianPhase::Stalk))
-			{
-				return false;
-			}
-			Hit(Boss.GetHealth() - 200.0);
-			return Boss.GetStage() == 2 && RunUntil(EGuardianPhase::Stalk);
-		}
-
-		bool BreakArmor()
-		{
-			const FVector2D At = Boss.GetPosition();
-			return Boss.NotifyDash(At + FVector2D(-300.0, 150.0), At + FVector2D(300.0, 150.0), Step, Events);
-		}
-	};
-} // namespace
 
 CENIZA_WORLD_TEST(FGuardianWakeTest, "CenizaYLuz.Logic.Guardian.SleepsUntilThePlayerComesIn")
 {
@@ -280,6 +207,26 @@ CENIZA_WORLD_TEST(FGuardianLeaveTest, "CenizaYLuz.Logic.Guardian.LeavingTheRoomS
 	return true;
 }
 
+CENIZA_WORLD_TEST(FGuardianThresholdTest, "CenizaYLuz.Logic.Guardian.AStepOverTheThresholdIsNotLeaving")
+{
+	FFight Fight;
+	Fight.ToSecondStage();
+	const double Health = Fight.Boss.GetHealth();
+	// The room starts at X = 300.
+	const double Margin = Fight.Boss.GetParams().LeaveMargin;
+	Fight.Player = FVector2D(300.0 - Margin + 1.0, 0.0);
+	Fight.Tick();
+	TestTrue(TEXT("Still fighting"), Fight.Boss.IsActive() && Fight.Boss.GetHealth() == Health && Fight.Boss.GetStage() == 2);
+	TestEqual(TEXT("Not told"), Fight.Count(ELogicEventType::BossReset), 0);
+	Fight.Player = FVector2D(300.0 - Margin - 1.0, 0.0);
+	Fight.Tick();
+	TestTrue(TEXT("Asleep beyond it"), Fight.Boss.GetPhase() == EGuardianPhase::Dormant);
+	Fight.Player = FVector2D(300.0 - Margin + 1.0, 0.0);
+	Fight.Tick();
+	TestTrue(TEXT("It only wakes up inside the room"), Fight.Boss.GetPhase() == EGuardianPhase::Dormant);
+	return true;
+}
+
 CENIZA_WORLD_TEST(FGuardianRoomTest, "CenizaYLuz.Logic.Guardian.NeverLeavesItsRoom")
 {
 	FFight Fight;
@@ -318,6 +265,21 @@ CENIZA_WORLD_TEST(FGuardianDeadPlayerTest, "CenizaYLuz.Logic.Guardian.DoesNotAtt
 	Beaten.Setup(Catalog.Guardian, Catalog.BossRooms[0], true, BossId);
 	Beaten.Step(TestDt, FVector2D(500.0, 0.0), true, 0, Fight.Events, Fight.Out);
 	TestTrue(TEXT("Beaten in the save: stays so"), Beaten.GetPhase() == EGuardianPhase::Defeated && !Beaten.IsActive());
+	return true;
+}
+
+CENIZA_WORLD_TEST(FGuardianSwingAndShotTest, "CenizaYLuz.Logic.Guardian.ASwingCountsOnceWithAShotInBetween")
+{
+	FFight Fight;
+	Fight.RunUntil(EGuardianPhase::Stalk);
+	const double Whole = Fight.Boss.GetHealth();
+	constexpr int32 Swing = 5;
+	constexpr int32 Shot = -3;
+	TestEqual(TEXT("The swing"), Fight.Boss.ReceiveHit(Swing, 10.0, Fight.Rng, 1, Fight.Events), 10.0);
+	TestEqual(TEXT("A shot in between"), Fight.Boss.ReceiveHit(Shot, 14.0, Fight.Rng, 2, Fight.Events), 14.0);
+	TestEqual(TEXT("The same swing, still open"), Fight.Boss.ReceiveHit(Swing, 10.0, Fight.Rng, 3, Fight.Events), 0.0);
+	TestEqual(TEXT("The same shot"), Fight.Boss.ReceiveHit(Shot, 14.0, Fight.Rng, 3, Fight.Events), 0.0);
+	TestEqual(TEXT("Each once"), Fight.Boss.GetHealth(), Whole - 24.0);
 	return true;
 }
 

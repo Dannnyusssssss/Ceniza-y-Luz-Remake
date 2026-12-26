@@ -130,8 +130,10 @@ void ACenizaPlayerCharacter::StepAnimation()
 	FAnimInput AnimInput = MakeAnimInput(Motion, bGrounded, bHurt, HurtTime);
 	AnimInput.bDefeated = bDefeated;
 	AnimInput.DefeatTime = Health.GetTimeSinceDefeat();
+	AnimInput.bDashing = bDashMoving;
+	AnimInput.PulseTime = PulseAge;
 	// Against a wall or a rock the legs show the speed the body really has.
-	const bool bAtRest = bGrounded && !bHurt && !bDefeated && !AnimInput.bDodging && !AnimInput.bAttacking;
+	const bool bAtRest = bGrounded && !bHurt && !bDefeated && !AnimInput.bDashing && !AnimInput.bDodging && !AnimInput.bAttacking;
 	BodyBlock.Step(FixedStepSeconds, AnimTuning.Anim.BlendAction, bAtRest);
 	AnimInput.Speed *= BodyBlock.GetSpeedShare();
 	AnimSelector.Step(AnimInput, AnimTuning.Anim);

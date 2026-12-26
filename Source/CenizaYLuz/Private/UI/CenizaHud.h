@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Widgets/SWidget.h"
 
+#include "CenizaBossSubsystem.h"
 #include "CenizaLogicEvent.h"
 #include "CenizaZoneSubsystem.h"
 
@@ -48,6 +49,12 @@ private:
 	TSharedRef<SWidget> MakeAbilityPanel();
 	FText GetObjectiveText() const;
 	FText GetAbilityWaitText(FName Ability) const;
+	/** The boss's panel (CenizaHudBoss.cpp). */
+	FCenizaBossHud GetBoss() const;
+	float GetBossTop() const;
+	void RefreshBossTexts();
+	TSharedRef<SWidget> MakeBossPanel();
+	TSharedRef<SWidget> MakeTopCentre(const TSharedRef<SWidget>& NoticeBox);
 	/** Messages of the zone waiting to be shown become notices. */
 	void TakeZoneMessages();
 	FText GetNoticeText(int32 Index) const;
@@ -77,5 +84,11 @@ private:
 	FString ShownPromptKeys;
 	bool bShownGamepad = false;
 	FText PromptText;
+	/** The lines of the boss's panel, composed again only when what they say changes. */
+	FCenizaBossHud ShownBoss;
+	FText BossLife;
+	FText BossStage;
+	FText BossState;
+	FText BossWarning;
 	bool bInstalled = false;
 };

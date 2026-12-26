@@ -83,9 +83,6 @@ namespace Ceniza
 		bool bStopped = false;
 	};
 
-	/** Radius of a torch or a prism as a target of the Pulse, in cm: a little wider than what is seen, so aim is not the test. */
-	inline constexpr double PulsePieceRadius = 70.0;
-
 	/** Most shots alive at once. */
 	inline constexpr int32 MaxPulseShots = 8;
 

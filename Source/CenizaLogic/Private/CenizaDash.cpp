@@ -66,21 +66,36 @@ namespace Ceniza
 			return Limit;
 		}
 
-		/** The farthest point up to Limit that is over no crack; 0 if there is none ahead. */
+		/** The farthest point up to Limit that is over no crack and inside no body; 0 if there is none ahead. */
 		double BackOutOfCracks(const FVector2D& From, const FVector2D& Direction, const FDashWorld& World, double Limit)
 		{
 			const double Radius = World.PlayerRadius + DashCrackGap;
-			// Each pass leaves at least one crack behind for good, so this many are enough.
-			for (int32 Pass = 0; Pass <= World.Cracks.Num(); ++Pass)
+			bool bMoved = false;
+			const auto Back = [&Limit, &bMoved](const FRaySpan& Span)
 			{
-				bool bMoved = false;
+				if (Limit > Span.Enter && Limit < Span.Exit)
+				{
+					Limit = Span.Enter;
+					bMoved = true;
+				}
+			};
+			// Each pass leaves at least one shape behind for good, so this many are enough.
+			for (int32 Pass = 0; Pass <= World.Cracks.Num() + World.Bodies.Num(); ++Pass)
+			{
+				bMoved = false;
+				FRaySpan Span;
 				for (const FBox2D& Crack : World.Cracks)
 				{
-					FRaySpan Span;
-					if (RaySpanBox(From, Direction, Crack, Radius, Span) && Limit > Span.Enter && Limit < Span.Exit)
+					if (RaySpanBox(From, Direction, Crack, Radius, Span))
 					{
-						Limit = Span.Enter;
-						bMoved = true;
+						Back(Span);
+					}
+				}
+				for (const FSolidCircle& Body : World.Bodies)
+				{
+					if (RaySpanCircle(From, Direction, Body.Centre, Body.Radius + Radius, Span))
+					{
+						Back(Span);
 					}
 				}
 				if (!bMoved || Limit <= 0.0)

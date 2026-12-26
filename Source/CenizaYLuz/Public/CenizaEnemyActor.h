@@ -106,7 +106,7 @@ private:
 	void SetBodyCollision(bool bOn);
 
 	/** Movement (CenizaEnemyNav.cpp). */
-	void ApplyVelocity(const FVector2D& PlayerPos);
+	void ApplyVelocity(const FVector2D& PlayerPos, const FBox2D& ClosedRoom);
 	FVector2D SteerAroundWalls(const FVector2D& Wanted, const FVector2D& PlayerPos);
 	bool IsWallBetween(const FVector2D& PlayerPos);
 	void RequestPath(const FVector2D& PlayerPos);

@@ -23,6 +23,8 @@ namespace Ceniza
 		TConstArrayView<FSolidCircle> Circles;
 		TConstArrayView<FBox2D> Cracks;
 		TConstArrayView<FDashBarrier> Barriers;
+		/** Bodies it goes through but never ends inside (a boss): like a crack, it stops short of them instead. */
+		TConstArrayView<FSolidCircle> Bodies;
 		/** Edge of the zone; ignored if not valid. */
 		FBox2D Bounds{ForceInit};
 		double PlayerRadius = 0.0;

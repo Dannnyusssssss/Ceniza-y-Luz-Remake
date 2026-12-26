@@ -21,6 +21,7 @@ class ACenizaPlayerCharacter;
 class UCenizaAbilityEffects;
 class UCenizaAdventureSubsystem;
 class UCenizaArenaSubsystem;
+class UCenizaBossSubsystem;
 
 /** What the zone asks the screens to show. */
 enum class ECenizaZonePanel : uint8
@@ -252,6 +253,14 @@ private:
 	void ShowSparks();
 	void ClearSparks();
 
+	/** CenizaZoneBoss.cpp: the boss of the zone, if it has one that still stands. */
+	void StartBoss();
+	void StopBoss();
+	void OnBossMessage(FName Key);
+	void OnBossKilled();
+	void OnBossGone();
+	void OnBossSparks(const FVector2D& At, int32 Count);
+
 	/** CenizaZoneAbilities.cpp. */
 	void StartAbilities();
 	void StopAbilities();
@@ -285,6 +294,12 @@ private:
 	/** The pool of the sparks on the ground. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AActor>> SparkActors;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCenizaBossSubsystem> Boss;
+
+	/** Gates the defeat of the boss opened: they move once it has faded. */
+	TArray<FName> BossGates;
 
 	const Ceniza::FGameCatalog* Catalog = nullptr;
 	TWeakObjectPtr<ACenizaPlayerCharacter> Hero;

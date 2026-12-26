@@ -9,6 +9,9 @@
 
 namespace
 {
+	/** The gesture of the Pulse moves this bone and its children (art: A_Pulse). */
+	const FName UpperRootBone(TEXT("spine_01"));
+
 	/** Time to sample a clip at: the layer's time plus the offset, wrapped for a clip that repeats and held at the end otherwise. */
 	double AnimInstanceSampleTime(double Time, double Offset, double Length, bool bLooping)
 	{
@@ -74,10 +77,44 @@ struct FCenizaAnimProxy : public FAnimInstanceProxy
 			const FAnimationPoseData Other(Second);
 			FAnimationRuntime::BlendTwoPosesTogetherInPlace(First, Other, WeightOfFirst);
 		}
+		if (Pose.bUpper && Clips[static_cast<int32>(Pose.Upper.Clip)])
+		{
+			BlendUpper(Output);
+		}
 		return true;
 	}
 
 private:
+	/** The gesture over the trunk and all that hangs from it; the legs keep what they were doing. */
+	void BlendUpper(FPoseContext& Output) const
+	{
+		const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+		const int32 RootIndex = Bones.GetPoseBoneIndexForBoneName(UpperRootBone);
+		const FCompactPoseBoneIndex Root =
+			RootIndex != INDEX_NONE ? Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(RootIndex)) : FCompactPoseBoneIndex(INDEX_NONE);
+		if (Root == INDEX_NONE)
+		{
+			return;
+		}
+		FPoseContext Gesture(Output);
+		Sample(Pose.Upper, Gesture);
+		const float Weight = static_cast<float>(FMath::Clamp(Pose.Upper.Weight, 0.0, 1.0));
+		// Parents come before their children, so one pass marks the whole branch.
+		TArray<bool, TInlineAllocator<128>> InBranch;
+		InBranch.SetNumZeroed(Output.Pose.GetNumBones());
+		for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+		{
+			const FCompactPoseBoneIndex Parent = Bones.GetParentBoneIndex(Bone);
+			InBranch[Bone.GetInt()] = Bone == Root || (Parent != INDEX_NONE && InBranch[Parent.GetInt()]);
+			if (InBranch[Bone.GetInt()])
+			{
+				FTransform Blended = Output.Pose[Bone];
+				Blended.BlendWith(Gesture.Pose[Bone], Weight);
+				Output.Pose[Bone] = Blended;
+			}
+		}
+	}
+
 	void Sample(const Ceniza::FAnimLayer& Layer, FPoseContext& Into) const
 	{
 		const UAnimSequence* Clip = Clips[static_cast<int32>(Layer.Clip)];

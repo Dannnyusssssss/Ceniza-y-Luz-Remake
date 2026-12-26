@@ -6,6 +6,7 @@
 #include "CenizaEnemy.h"
 #include "CenizaHit.h"
 #include "CenizaLogicEvent.h"
+#include "CenizaProjectile.h"
 #include "CenizaRng.h"
 #include "Templates/Function.h"
 
@@ -63,4 +64,11 @@ namespace Ceniza
 	 */
 	CENIZALOGIC_API int32 ApplyStrike(const FStrikeSpec& Strike, TConstArrayView<FEnemy*> Enemies, FRng& Rng, int64 StepIndex,
 		TArray<FLogicEvent>& Events, FIsStrikeBlocked IsBlocked);
+
+	/**
+	 * The blade cuts the projectiles of Field inside the strike zone that nothing covers: they are removed and their ids
+	 * appended to OutCut. Returns how many.
+	 */
+	CENIZALOGIC_API int32 CutProjectiles(const FStrikeSpec& Strike, FProjectileField& Field,
+		TArray<int32, TInlineAllocator<MaxLiveProjectiles>>& OutCut, FIsStrikeBlocked IsBlocked);
 } // namespace Ceniza

@@ -47,6 +47,7 @@ public:
 private:
 	// CenizaSettingsScreen.cpp: frame, tabs, footer.
 	void SelectTab(ETab NewTab);
+	void ScrollRows(float Amount);
 	void ApplyDraft();
 	void ResetDraft();
 	void Close();

@@ -41,6 +41,8 @@ namespace Ceniza
 		double PlayerRadius = 0.0;
 		/** With the player defeated enemies stop attacking. */
 		bool bPlayerAlive = true;
+		/** Room of a boss still standing: the others lose sight of a player inside it, and stay out. Not valid if there is none. */
+		FBox2D ClosedRoom{ForceInit};
 	};
 
 	/** The attack touches the player at this moment: the game layer decides if it counts (FPlayerHealth) and calls MarkStrikeLanded. */

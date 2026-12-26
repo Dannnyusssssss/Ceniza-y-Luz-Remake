@@ -85,6 +85,8 @@ namespace CenizaWorldData
 			Pulse.Radius = Read(TEXT("Pulse.Radius"), 0.0);
 			Pulse.Damage = Read(TEXT("Pulse.Damage"), 0.0);
 			Pulse.AimHalfAngle = Read(TEXT("Pulse.AimHalfAngle"), 0.0);
+			Pulse.PieceRadius = Read(TEXT("Pulse.PieceRadius"), 0.0);
+			Pulse.ShotHeight = Read(TEXT("Pulse.ShotHeight"), 0.0);
 			Ceniza::FDashParams& Dash = Out.Dash;
 			Dash.Cooldown = Read(TEXT("Dash.Cooldown"), 0.0);
 			Dash.Distance = Read(TEXT("Dash.Distance"), 0.0);
@@ -298,8 +300,8 @@ namespace CenizaWorldData
 				 TEXT("Interact.Reach"), TEXT("Interact.ExtraReach"), TEXT("Interact.GateReachFactor"), TEXT("Interact.BlockReachFactor"),
 				 TEXT("Interact.AltarExtraReach"), TEXT("Spark.MagnetRadius"), TEXT("Spark.MagnetSpeed"), TEXT("Spark.PickupRadius"),
 				 TEXT("Spark.SettleTime"), TEXT("Spark.Lifetime"), TEXT("Spark.BurstSpeed"), TEXT("Pulse.Cooldown"), TEXT("Pulse.Speed"),
-				 TEXT("Pulse.Range"), TEXT("Pulse.Radius"), TEXT("Pulse.Damage"), TEXT("Pulse.AimHalfAngle"), TEXT("Dash.Cooldown"),
-				 TEXT("Dash.Distance"), TEXT("Dash.Duration"), TEXT("Dash.MinDistance")})
+				 TEXT("Pulse.Range"), TEXT("Pulse.Radius"), TEXT("Pulse.Damage"), TEXT("Pulse.AimHalfAngle"), TEXT("Pulse.PieceRadius"),
+				 TEXT("Pulse.ShotHeight"), TEXT("Dash.Cooldown"), TEXT("Dash.Distance"), TEXT("Dash.Duration"), TEXT("Dash.MinDistance")})
 		{
 			Out.Add(Name);
 		}

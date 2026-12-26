@@ -1,5 +1,6 @@
 #include "CenizaCombatSubsystem.h"
 
+#include "CenizaBossSubsystem.h"
 #include "CenizaDummy.h"
 #include "CenizaEnemyActor.h"
 #include "CenizaFeedbackSubsystem.h"
@@ -80,6 +81,11 @@ int32 UCenizaCombatSubsystem::ResolveSwing(const FVector& AttackerFeet, double F
 		Ceniza::FRng Rng(static_cast<uint64>(SwingId) * 2654435761ull + static_cast<uint64>(Step));
 		Hits += Ceniza::ApplyStrike(Ceniza::MakeStrikeSpec(Swing, AttackerPos, FacingYaw, SwingId), Targets, Rng, Step, Events, IsBlocked);
 		ReactToBlows(Events, EventsBefore, Step);
+	}
+	// The boss goes after the enemies: its events are its own to answer.
+	if (UCenizaBossSubsystem* Boss = GetWorld()->GetSubsystem<UCenizaBossSubsystem>())
+	{
+		Hits += Boss->ResolveSwing(AttackerFeet, FacingYaw, Swing, SwingId, Step, Events, IsBlocked);
 	}
 	return Hits;
 }

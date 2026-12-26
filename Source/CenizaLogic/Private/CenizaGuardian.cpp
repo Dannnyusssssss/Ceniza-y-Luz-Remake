@@ -56,12 +56,14 @@ namespace Ceniza
 			return;
 		}
 		Position = Home;
+		PreviousPosition = Home;
 		Yaw = HomeYaw;
 		PreviousYaw = HomeYaw;
 		Health = Params.MaxHealth;
 		Stage = 1;
 		PatternIndex = 0;
-		LastHit = 0;
+		LastSwing = 0;
+		LastShot = 0;
 		ArmorDown = 0.0;
 		bArmored = false;
 		bStruck = false;
@@ -130,6 +132,7 @@ namespace Ceniza
 			return;
 		}
 		PreviousYaw = Yaw;
+		PreviousPosition = Position;
 		Time += Dt;
 		const bool bInside = !IsUsableBox(Room) || Room.IsInsideOrOn(PlayerPos);
 
@@ -151,8 +154,9 @@ namespace Ceniza
 			}
 			return;
 		}
-		// Leaving the room sends it back: it cannot be worn down from outside or by going in and out.
-		if (!bInside && bPlayerAlive)
+		// Leaving the room sends it back: it cannot be worn down from outside or by going in and out. A step or a push over the
+		// threshold is not leaving yet.
+		if (!bInside && bPlayerAlive && !Room.ExpandBy(Params.LeaveMargin).IsInsideOrOn(PlayerPos))
 		{
 			Reset();
 			Emit(ELogicEventType::BossReset, StepIndex, Events);
@@ -335,11 +339,12 @@ namespace Ceniza
 
 	double FGuardian::ReceiveHit(int32 HitId, double Damage, FRng& Rng, int64 StepIndex, TArray<FLogicEvent>& Events)
 	{
-		if (!IsHittable() || HitId == LastHit || !(Damage > 0.0) || !FMath::IsFinite(Damage))
+		int32& Last = HitId < 0 ? LastShot : LastSwing;
+		if (!IsHittable() || HitId == Last || !(Damage > 0.0) || !FMath::IsFinite(Damage))
 		{
 			return 0.0;
 		}
-		LastHit = HitId;
+		Last = HitId;
 		if (bArmored)
 		{
 			Emit(ELogicEventType::BossBlocked, StepIndex, Events);

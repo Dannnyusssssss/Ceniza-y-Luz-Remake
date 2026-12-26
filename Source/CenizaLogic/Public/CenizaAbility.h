@@ -45,6 +45,10 @@ namespace Ceniza
 		double Damage = 0.0;
 		/** Half angle of the soft aim help, in radians. */
 		double AimHalfAngle = 0.0;
+		/** Radius of a torch or a prism as a target, in cm: a little wider than what is seen, so aim is not the test. */
+		double PieceRadius = 0.0;
+		/** Height of a shot over the ground, about where the hand is (only for what is seen and for low obstacles), in cm. */
+		double ShotHeight = 0.0;
 	};
 
 	/** Numbers of the Dash (Data/Balance.csv, group Dash). */

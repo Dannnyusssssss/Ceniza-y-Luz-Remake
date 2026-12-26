@@ -1,4 +1,5 @@
 #include "CenizaArenaSubsystem.h"
+#include "CenizaBossSubsystem.h"
 #include "CenizaEnemyActor.h"
 #include "CenizaEnemyAssets.h"
 #include "CenizaFeedbackSubsystem.h"
@@ -34,6 +35,43 @@ namespace
 ACenizaEnemy* ACenizaPlayerCharacter::GetLockedEnemy() const
 {
 	return (ArenaSubsystem && Lock.HasTarget()) ? ArenaSubsystem->FindEnemy(Lock.GetTargetId()) : nullptr;
+}
+
+void ACenizaPlayerCharacter::GatherLockCandidates()
+{
+	if (ArenaSubsystem)
+	{
+		ArenaSubsystem->GatherLockCandidates(LockCandidates);
+	}
+	else
+	{
+		LockCandidates.Reset();
+	}
+	if (BossSubsystem)
+	{
+		BossSubsystem->GatherLockCandidates(LockCandidates);
+	}
+}
+
+bool ACenizaPlayerCharacter::GetLockedSpot(FVector& OutMark, FName& OutNameKey) const
+{
+	if (!Lock.HasTarget())
+	{
+		return false;
+	}
+	if (BossSubsystem && BossSubsystem->GetLockSpot(Lock.GetTargetId(), OutMark, OutNameKey))
+	{
+		return true;
+	}
+	const ACenizaEnemy* Enemy = GetLockedEnemy();
+	if (!Enemy)
+	{
+		return false;
+	}
+	OutMark =
+		Enemy->GetActorLocation() + FVector(0.0, 0.0, Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + LockMarkerTuning.Height);
+	OutNameKey = Enemy->GetDef().NameKey;
+	return true;
 }
 
 void ACenizaPlayerCharacter::LoadLockMarker()
@@ -77,7 +115,7 @@ void ACenizaPlayerCharacter::OnLockPressed()
 		return;
 	}
 	const FVector Location = GetActorLocation();
-	ArenaSubsystem->GatherLockCandidates(LockCandidates);
+	GatherLockCandidates();
 	SideEvents.Reset();
 	const bool bHolds = Lock.Toggle(FVector2D(Location.X, Location.Y), Rig.Yaw, LockCandidates, LockParams, StepCounter, SideEvents);
 	UE_LOG(
@@ -116,7 +154,7 @@ void ACenizaPlayerCharacter::TrySwitchLock(double StickX)
 	}
 	bStickSwitchArmed = false;
 	const FVector Location = GetActorLocation();
-	ArenaSubsystem->GatherLockCandidates(LockCandidates);
+	GatherLockCandidates();
 	SideEvents.Reset();
 	if (Lock.Switch(StickX > 0.0 ? 1 : -1, FVector2D(Location.X, Location.Y), LockCandidates, LockParams, StepCounter, SideEvents))
 	{
@@ -132,14 +170,7 @@ void ACenizaPlayerCharacter::StepLock(FPlayerIntent& Intent)
 	}
 	const FVector Location = GetActorLocation();
 	const FVector2D Position(Location.X, Location.Y);
-	if (ArenaSubsystem)
-	{
-		ArenaSubsystem->GatherLockCandidates(LockCandidates);
-	}
-	else
-	{
-		LockCandidates.Reset();
-	}
+	GatherLockCandidates();
 	SideEvents.Reset();
 	Lock.Update(FixedStepSeconds, Position, LockCandidates, LockParams, StepCounter, SideEvents);
 	double Yaw = 0.0;
@@ -153,8 +184,9 @@ void ACenizaPlayerCharacter::StepLock(FPlayerIntent& Intent)
 
 void ACenizaPlayerCharacter::UpdateLockMarker(float DeltaSeconds)
 {
-	const ACenizaEnemy* Target = GetLockedEnemy();
-	if (!Target || !LockMarker->GetStaticMesh())
+	FVector Spot = FVector::ZeroVector;
+	FName NameKey;
+	if (!GetLockedSpot(Spot, NameKey) || !LockMarker->GetStaticMesh())
 	{
 		if (LockMarker->IsVisible())
 		{
@@ -166,8 +198,7 @@ void ACenizaPlayerCharacter::UpdateLockMarker(float DeltaSeconds)
 	const bool bStill = (FeedbackSubsystem && FeedbackSubsystem->IsReduceMotion()) || !(LockMarkerTuning.BobAmplitude > 0.0);
 	LockMarkerClock += DeltaSeconds;
 	const double Bob = bStill ? 0.0 : FMath::Sin(LockMarkerClock * LockMarkerTuning.BobSpeed) * LockMarkerTuning.BobAmplitude;
-	const FVector Where = Target->GetActorLocation() +
-						  FVector(0.0, 0.0, Target->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + LockMarkerTuning.Height + Bob);
+	const FVector Where = Spot + FVector(0.0, 0.0, Bob);
 	LockMarker->SetWorldLocation(Where);
 	// With the camera close the mark would fill the screen: it shrinks with its depth from where the rig puts the camera.
 	const FVector Back = CameraBackDirection(Rig);
@@ -178,6 +209,6 @@ void ACenizaPlayerCharacter::UpdateLockMarker(float DeltaSeconds)
 	if (!LockMarker->IsVisible())
 	{
 		LockMarker->SetVisibility(true);
-		UE_LOG(LogCenizaLock, Verbose, TEXT("Lock mark shown over %s at %s."), *Target->GetKind().ToString(), *Where.ToString());
+		UE_LOG(LogCenizaLock, Verbose, TEXT("Lock mark shown over %s at %s."), *NameKey.ToString(), *Where.ToString());
 	}
 }

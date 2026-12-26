@@ -18,6 +18,8 @@ namespace
 	const FName UnlitState(TEXT("Unlit"));
 	const FName WholeState(TEXT("Whole"));
 	const FName ShardState(TEXT("Shard"));
+	/** The hand the Pulse is cast with (the Blade stays in the other). */
+	const FName CastHandSocket(TEXT("hand_l"));
 	/** The parameter of M_CrystalShatter: 0 whole, 1 gone. */
 	const FName DissolveParameter(TEXT("Dissolve"));
 
@@ -230,8 +232,20 @@ UNiagaraComponent* UCenizaAbilityEffects::Burst(UNiagaraSystem* System, const FV
 						   : nullptr;
 }
 
-void UCenizaAbilityEffects::Cast(const FVector& Where, const FRotator& Facing) const
+void UCenizaAbilityEffects::Cast(USceneComponent& Body, const FVector& Where, const FRotator& Facing) const
 {
+	if (CastSystem && Body.DoesSocketExist(CastHandSocket))
+	{
+		// Attached: the arm is still on its way out at the step that fires.
+		if (UNiagaraComponent* Component = UNiagaraFunctionLibrary::SpawnSystemAttached(
+				CastSystem, &Body, CastHandSocket, FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::SnapToTarget, true))
+		{
+			Component->SetUsingAbsoluteRotation(true);
+			Component->SetUsingAbsoluteScale(true);
+			Component->SetWorldRotation(Facing);
+			return;
+		}
+	}
 	Burst(CastSystem, Where, Facing);
 }
 

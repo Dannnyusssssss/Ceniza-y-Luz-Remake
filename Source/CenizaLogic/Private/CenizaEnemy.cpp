@@ -1,6 +1,7 @@
 #include "CenizaEnemy.h"
 
 #include "CenizaEnemyShared.h"
+#include "CenizaGeometry.h"
 #include "CenizaMovement.h"
 
 namespace Ceniza
@@ -198,8 +199,14 @@ namespace Ceniza
 			return;
 		}
 
+		// The fight with a boss is the player's alone: an attack already under way ends, but no other one starts.
+		const bool bInClosedRoom = IsUsableBox(Context.ClosedRoom) && Context.ClosedRoom.IsInsideOrOn(Context.PlayerPos);
 		if (Phase == EEnemyPhase::Idle)
 		{
+			if (bInClosedRoom)
+			{
+				return;
+			}
 			if (bAlerted || Distance <= Params.DetectRange)
 			{
 				bAlerted = true;
@@ -214,7 +221,7 @@ namespace Ceniza
 		}
 
 		// A roaming enemy loses sight of a player who walks away and stays where it is.
-		if (bRoaming && Distance > Params.DetectRange * Rules.LoseInterestFactor)
+		if (bInClosedRoom || (bRoaming && Distance > Params.DetectRange * Rules.LoseInterestFactor))
 		{
 			bAlerted = false;
 			SetPhase(EEnemyPhase::Idle, 0.0, StepIndex, Events);

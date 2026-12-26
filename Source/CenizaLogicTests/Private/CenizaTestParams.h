@@ -101,7 +101,11 @@ namespace CenizaTest
 		P.BlendAction = 0.08;
 		P.WalkSpeed = 240.0;
 		P.RunSpeed = 600.0;
-		const double Lengths[Ceniza::AnimClipCount] = {2.0, 1.0, 0.6, 0.42, 0.42, 0.42, 0.62, 0.4, 0.5};
+		P.AirLoopFrom = 0.2;
+		P.AirLoopTo = 0.6;
+		P.PulseFadeIn = 0.03;
+		P.PulseFadeOut = 0.1;
+		const double Lengths[Ceniza::AnimClipCount] = {2.0, 1.0, 0.6, 0.42, 0.42, 0.42, 0.62, 0.4, 0.5, 0.8, 0.4};
 		for (int32 Index = 0; Index < Ceniza::AnimClipCount; ++Index)
 		{
 			P.ClipLength[Index] = Lengths[Index];

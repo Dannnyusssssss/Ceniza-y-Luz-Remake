@@ -96,6 +96,7 @@ namespace Ceniza
 		Check.In(TEXT("armorDownTime"), P.ArmorDownTime, 0.0, MaxSeconds);
 		Check.In(TEXT("dissolve"), P.Dissolve, 0.0, MaxSeconds);
 		Check.In(TEXT("dashHitMargin"), P.DashHitMargin, 0.0, MaxMeasure);
+		Check.In(TEXT("leaveMargin"), P.LeaveMargin, 0.0, MaxMeasure);
 		Check.In(TEXT("sparksMin"), P.SparksMin, 0.0, 500.0);
 		Check.In(TEXT("sparksMax"), P.SparksMax, 0.0, 500.0);
 		if (P.SparksMin > P.SparksMax)

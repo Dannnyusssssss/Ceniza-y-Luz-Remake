@@ -68,6 +68,30 @@ bool FEnemyLoseInterestTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEnemyClosedRoomTest, "CenizaYLuz.Logic.Enemy.StaysOutOfABossFight", CENIZA_LOGIC_TEST_FLAGS)
+bool FEnemyClosedRoomTest::RunTest(const FString& Parameters)
+{
+	// A room ahead of the enemy; the player waits before its door, then goes in.
+	FEnemyRun Run(CenizaTest::ChargerParams(), FVector2D::ZeroVector, FVector2D(500.0, 0.0), true);
+	Run.Context.ClosedRoom = FBox2D(FVector2D(600.0, -800.0), FVector2D(2000.0, 800.0));
+	Run.Tick(2);
+	TestEqual(TEXT("Outside the room it is chased as always"), Run.Enemy.GetPhase(), EEnemyPhase::Chase);
+	Run.Context.PlayerPos = FVector2D(700.0, 0.0);
+	Run.Tick();
+	TestEqual(TEXT("Inside it is lost from sight"), Run.Enemy.GetPhase(), EEnemyPhase::Idle);
+	Run.Tick(120);
+	TestEqual(TEXT("And not seen again, however close"), Run.Enemy.GetPhase(), EEnemyPhase::Idle);
+	TestEqual(TEXT("No attack"), Run.Strikes, 0);
+	Run.Context.PlayerPos = FVector2D(500.0, 0.0);
+	Run.Tick(2);
+	TestEqual(TEXT("Back outside, chased again"), Run.Enemy.GetPhase(), EEnemyPhase::Chase);
+	Run.Context.PlayerPos = FVector2D(700.0, 0.0);
+	Run.Context.ClosedRoom = FBox2D(ForceInit);
+	Run.Tick(2);
+	TestEqual(TEXT("With the boss beaten the room is like any other place"), Run.Enemy.GetPhase(), EEnemyPhase::Chase);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEnemyTurnRateTest, "CenizaYLuz.Logic.Enemy.TurnRateLimited", CENIZA_LOGIC_TEST_FLAGS)
 bool FEnemyTurnRateTest::RunTest(const FString& Parameters)
 {

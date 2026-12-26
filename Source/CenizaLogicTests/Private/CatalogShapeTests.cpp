@@ -25,6 +25,9 @@ CENIZA_WORLD_TEST(FShapeAbilityRangesTest, "CenizaYLuz.Logic.Catalog.AbilityNumb
 	TestTrue(TEXT("Dash NaN"), IsRefused([](FGameCatalog& C) { C.Dash.Distance = NaN; }));
 	TestTrue(TEXT("Pulse without wait"), IsRefused([](FGameCatalog& C) { C.Pulse.Cooldown = 0.0; }));
 	TestTrue(TEXT("Wide aim"), IsRefused([](FGameCatalog& C) { C.Pulse.AimHalfAngle = 3.0; }));
+	TestTrue(TEXT("Torches nobody can hit"), IsRefused([](FGameCatalog& C) { C.Pulse.PieceRadius = 0.0; }));
+	TestTrue(TEXT("Shot in the sky"), IsRefused([](FGameCatalog& C) { C.Pulse.ShotHeight = 500.0; }));
+	TestTrue(TEXT("Shot height NaN"), IsRefused([](FGameCatalog& C) { C.Pulse.ShotHeight = NaN; }));
 	TestTrue(TEXT("Player without size"), IsRefused([](FGameCatalog& C) { C.PlayerRadius = 0.0; }));
 	return true;
 }

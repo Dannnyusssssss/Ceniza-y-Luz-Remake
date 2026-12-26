@@ -3,6 +3,7 @@
 #include "CenizaAbilityEffects.h"
 #include "CenizaAdventureSubsystem.h"
 #include "CenizaArenaSubsystem.h"
+#include "CenizaBossSubsystem.h"
 #include "CenizaPlayerCharacter.h"
 #include "CenizaSessionSubsystem.h"
 #include "CenizaWorld.h"
@@ -101,6 +102,10 @@ void UCenizaZoneSubsystem::RespawnHero()
 	if (Result.bResetEnemies && Enemies)
 	{
 		Enemies->ResetRoaming();
+	}
+	if (Boss)
+	{
+		Boss->ResetFight();
 	}
 	for (FExit& Exit : Exits)
 	{

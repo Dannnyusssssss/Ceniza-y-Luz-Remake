@@ -77,4 +77,24 @@ namespace Ceniza
 		}
 		return Hurt;
 	}
+
+	int32 CutProjectiles(const FStrikeSpec& Strike, FProjectileField& Field, TArray<int32, TInlineAllocator<MaxLiveProjectiles>>& OutCut,
+		FIsStrikeBlocked IsBlocked)
+	{
+		const int32 Before = OutCut.Num();
+		for (const FProjectile& Projectile : Field.GetProjectiles())
+		{
+			if (IsInStrikeZone(
+					Strike.AttackerPos, Strike.FacingYaw, Projectile.Position, Projectile.Radius, Strike.Range, Strike.HalfArc) &&
+				IsStrikeLineClear(Strike.AttackerPos, Projectile.Position, Projectile.Radius, IsBlocked))
+			{
+				OutCut.Add(Projectile.Id);
+			}
+		}
+		for (int32 Index = Before; Index < OutCut.Num(); ++Index)
+		{
+			Field.Remove(OutCut[Index]);
+		}
+		return OutCut.Num() - Before;
+	}
 } // namespace Ceniza

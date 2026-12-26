@@ -11,6 +11,7 @@
 #include "CenizaProgress.h"
 #include "CenizaSettingsSubsystem.h"
 #include "CenizaZoneSubsystem.h"
+#include "CenizaBossSubsystem.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -96,6 +97,9 @@ ACenizaPlayerCharacter::ACenizaPlayerCharacter()
 	GetMesh()->SetRelativeRotation(FRotator(0.0f, CenizaInputTuning::CharacterMeshYawDegrees, 0.0f));
 	GetMesh()->SetRenderCustomDepth(true);
 	GetMesh()->SetCustomDepthStencilValue(CharacterStencilValue);
+	// The warnings painted on the ground (the boss) are not painted on the feet.
+	GetMesh()->SetReceivesDecals(false);
+	BladeMesh->SetReceivesDecals(false);
 
 	Events.Reserve(EventReserve);
 }
@@ -151,6 +155,7 @@ void ACenizaPlayerCharacter::BeginPlay()
 	}
 	CombatSubsystem = GetWorld()->GetSubsystem<UCenizaCombatSubsystem>();
 	ZoneSubsystem = GetWorld()->GetSubsystem<UCenizaZoneSubsystem>();
+	BossSubsystem = GetWorld()->GetSubsystem<UCenizaBossSubsystem>();
 	BindToArena();
 	Events.Reserve(EventReserve);
 	SideEvents.Reserve(EventReserve);
@@ -280,6 +285,7 @@ void ACenizaPlayerCharacter::RunLogicStep()
 
 	Events.Reset();
 	++StepCounter;
+	PulseAge += FixedStepSeconds;
 	StepLock(Intent);
 	if (bDashMoving)
 	{

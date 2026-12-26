@@ -62,6 +62,10 @@ namespace Ceniza
 		{
 			return EState::Hurt;
 		}
+		if (Input.bDashing)
+		{
+			return EState::Air;
+		}
 		if (Input.bDodging)
 		{
 			return EState::Dodge;
@@ -90,7 +94,7 @@ namespace Ceniza
 			case EState::Defeated:
 				return EAnimClip::Fall;
 			case EState::Air:
-				return AirStateClip;
+				return EAnimClip::Air;
 			case EState::Locomotion:
 			default:
 				return EAnimClip::Idle;
@@ -127,7 +131,14 @@ namespace Ceniza
 		return AnimSelectorDetail::IsLoopingClip(Clip) ? FMath::Fmod(Safe, Length) : FMath::Min(Safe, Length);
 	}
 
-	void FAnimSelector::BeginTransition(EState Next, const FAnimParams& Params)
+	double FAnimSelector::AirClipTime(double Time, const FAnimParams& Params)
+	{
+		const double Loop = Params.AirLoopTo - Params.AirLoopFrom;
+		const double Safe = AnimSelectorDetail::SafeTime(Time);
+		return Loop > 0.0 && Safe >= Params.AirLoopTo ? Params.AirLoopFrom + FMath::Fmod(Safe - Params.AirLoopFrom, Loop) : Safe;
+	}
+
+	void FAnimSelector::BeginTransition(EState Next, const FAnimInput& Input, const FAnimParams& Params)
 	{
 		if (Pose.Count > 0)
 		{
@@ -136,6 +147,11 @@ namespace Ceniza
 			Outgoing.Clip = Main.Clip;
 			Outgoing.Time = Main.Time;
 			Outgoing.bLooping = Main.bLooping;
+		}
+		if (State == EState::Air && Next == EState::Locomotion)
+		{
+			// The air pose has the right leg forward: the run goes on from that half of its cycle.
+			GaitPhase = 0.5;
 		}
 		State = Next;
 		if (Next == EState::Air)
@@ -146,7 +162,9 @@ namespace Ceniza
 		bFading = Pose.Count > 0;
 		FadeElapsed = 0.0;
 		FadeWeight = 0.0;
-		FadeDuration = (Next == EState::Locomotion || Next == EState::Air) ? Params.BlendLocomotion : Params.BlendAction;
+		// The Dash is quick: it comes in like an action. A plain fall comes in like the walk.
+		const bool bSoft = Next == EState::Locomotion || (Next == EState::Air && !Input.bDashing);
+		FadeDuration = bSoft ? Params.BlendLocomotion : Params.BlendAction;
 	}
 
 	int32 FAnimSelector::LocomotionMix(double Speed, const FAnimParams& Params, FAnimLayer* Out) const
@@ -210,7 +228,7 @@ namespace Ceniza
 		IdleTime = ClipTime(EAnimClip::Idle, IdleTime + Dt, Params);
 		if (State == EState::Air)
 		{
-			AirTime = ClipTime(AirStateClip, AirTime + Dt, Params);
+			AirTime = AirClipTime(AirTime + Dt, Params);
 		}
 
 		// Walk and Run share the phase; its speed is the cadence of the one that weighs more at the current speed.
@@ -247,8 +265,7 @@ namespace Ceniza
 			Wanted[0].bLooping = IsLoopingClip(Clip);
 			if (State == EState::Air)
 			{
-				// While the air state borrows the idle, it keeps the idle's own clock: no second copy of the same clip out of step.
-				Wanted[0].Time = Clip == EAnimClip::Idle ? IdleTime : AirTime;
+				Wanted[0].Time = ClipTime(Clip, AirTime, Params);
 			}
 			else
 			{
@@ -288,6 +305,33 @@ namespace Ceniza
 		Pose = Next;
 	}
 
+	void FAnimSelector::BuildUpper(const FAnimInput& Input, const FAnimParams& Params, double Dt)
+	{
+		using namespace AnimSelectorDetail;
+		const double Length = Params.ClipLength[static_cast<int32>(EAnimClip::Pulse)];
+		const double Time = Input.PulseTime;
+		if (Time < LastPulseTime)
+		{
+			bPulseCut = false;
+		}
+		LastPulseTime = Time;
+		bPulseCut |= Input.bDashing;
+		// A swing begun after the shot takes the arms back.
+		const bool bSwingAfter = Input.bAttacking && Input.AttackTime < Time;
+		if (!(Time >= 0.0) || !(Time < Length) || Input.bHurt || Input.bDefeated || Input.bDodging || bPulseCut || bSwingAfter)
+		{
+			return;
+		}
+		// The logic fires at once, so the gesture is already well in on its first step.
+		const double In = Params.PulseFadeIn > 0.0 ? Saturate((Time + Dt) / Params.PulseFadeIn) : 1.0;
+		const double Out = Params.PulseFadeOut > 0.0 ? Saturate((Length - Time) / Params.PulseFadeOut) : 1.0;
+		Pose.bUpper = true;
+		Pose.Upper.Clip = EAnimClip::Pulse;
+		Pose.Upper.Time = Time;
+		Pose.Upper.Weight = FMath::Min(In, Out);
+		Pose.Upper.bLooping = false;
+	}
+
 	const FAnimPose& FAnimSelector::Step(const FAnimInput& Input, const FAnimParams& Params, double Dt)
 	{
 		using namespace AnimSelectorDetail;
@@ -311,7 +355,7 @@ namespace Ceniza
 		}
 		else if (Wanted != State || bRestart)
 		{
-			BeginTransition(Wanted, Params);
+			BeginTransition(Wanted, Input, Params);
 		}
 
 		if (bFading)
@@ -338,6 +382,7 @@ namespace Ceniza
 
 		AdvanceClocks(Input, Params, SafeDt);
 		BuildPose(Input, Params);
+		BuildUpper(Input, Params, SafeDt);
 		return Pose;
 	}
 } // namespace Ceniza

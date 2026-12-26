@@ -24,7 +24,7 @@ namespace CenizaCharacterAssets
 
 		/** File name of each clip, in the order of Ceniza::EAnimClip. */
 		constexpr const TCHAR* ClipNames[Ceniza::AnimClipCount] = {TEXT("A_Idle"), TEXT("A_Walk"), TEXT("A_Run"), TEXT("A_Dodge"),
-			TEXT("A_Attack1"), TEXT("A_Attack2"), TEXT("A_Attack3"), TEXT("A_Hurt"), TEXT("A_Fall")};
+			TEXT("A_Attack1"), TEXT("A_Attack2"), TEXT("A_Attack3"), TEXT("A_Hurt"), TEXT("A_Fall"), TEXT("A_Air"), TEXT("A_Pulse")};
 	} // namespace
 
 	FCenizaCharacterAssetPaths MakePaths(FName CharacterId)

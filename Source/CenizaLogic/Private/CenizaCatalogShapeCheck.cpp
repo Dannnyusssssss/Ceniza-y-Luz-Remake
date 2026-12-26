@@ -44,6 +44,8 @@ namespace Ceniza
 				InRange(TEXT("Pulse.Radius"), Pulse.Radius, 5.0, 100.0);
 				InRange(TEXT("Pulse.Damage"), Pulse.Damage, 1.0, 200.0);
 				InRange(TEXT("Pulse.AimHalfAngle"), Pulse.AimHalfAngle, 0.0, 0.8);
+				InRange(TEXT("Pulse.PieceRadius"), Pulse.PieceRadius, 20.0, 150.0);
+				InRange(TEXT("Pulse.ShotHeight"), Pulse.ShotHeight, 30.0, 200.0);
 				const FDashParams& Dash = Catalog.Dash;
 				InRange(TEXT("Dash.Cooldown"), Dash.Cooldown, 0.2, 10.0);
 				InRange(TEXT("Dash.Distance"), Dash.Distance, 500.0, 1000.0);

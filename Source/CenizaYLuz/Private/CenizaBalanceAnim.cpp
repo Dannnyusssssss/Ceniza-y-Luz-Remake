@@ -9,6 +9,10 @@ namespace CenizaBalance
 		constexpr const TCHAR* AnimRows[] = {
 			TEXT("Anim.BlendLocomotion"),
 			TEXT("Anim.BlendAction"),
+			TEXT("Anim.AirLoopFrom"),
+			TEXT("Anim.AirLoopTo"),
+			TEXT("Anim.PulseFadeIn"),
+			TEXT("Anim.PulseFadeOut"),
 			TEXT("Player.WalkSpeed"),
 			TEXT("Player.RunSpeed"),
 			TEXT("Face.BlinkIntervalMin"),
@@ -32,6 +36,10 @@ namespace CenizaBalance
 		FRowReader Read(*Table, OutMissing);
 		Out.Anim.BlendLocomotion = Read.Get(TEXT("Anim.BlendLocomotion"));
 		Out.Anim.BlendAction = Read.Get(TEXT("Anim.BlendAction"));
+		Out.Anim.AirLoopFrom = Read.Get(TEXT("Anim.AirLoopFrom"));
+		Out.Anim.AirLoopTo = Read.Get(TEXT("Anim.AirLoopTo"));
+		Out.Anim.PulseFadeIn = Read.Get(TEXT("Anim.PulseFadeIn"));
+		Out.Anim.PulseFadeOut = Read.Get(TEXT("Anim.PulseFadeOut"));
 		Out.Anim.WalkSpeed = Read.Get(TEXT("Player.WalkSpeed"));
 		Out.Anim.RunSpeed = Read.Get(TEXT("Player.RunSpeed"));
 		Out.Face.BlinkIntervalMin = Read.Get(TEXT("Face.BlinkIntervalMin"));
