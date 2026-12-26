@@ -97,6 +97,9 @@ MODELS["Forest"] = {"blend": "Art/source/forest.blend", "fbx": "Art/export", "ki
 MODELS["Puzzles"] = {"blend": "Art/source/puzzles.blend", "fbx": "Art/export", "kind": "props", "kit": "puzzles"}
 MODELS["Trees"] = {"blend": "Art/source/trees.blend", "fbx": "Art/export", "kind": "props", "kit": "trees"}
 MODELS["Houses"] = {"blend": "Art/source/houses.blend", "fbx": "Art/export", "kind": "props", "kit": "houses"}
+# --- Hito 5 D: entorno de la Ciénaga y de la Cueva (props/zone_kit.py) ---
+MODELS["Swamp"] = {"blend": "Art/source/swamp.blend", "fbx": "Art/export", "kind": "props", "kit": "swamp"}
+MODELS["Cave"] = {"blend": "Art/source/cave.blend", "fbx": "Art/export", "kind": "props", "kit": "cave"}
 MODELS["NpcAnims"] = {"blend": "Art/source/npc_anims.blend", "fbx": "Art/export", "kind": "props", "kit": "npc_anims"}
 
 

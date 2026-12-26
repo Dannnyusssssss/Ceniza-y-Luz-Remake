@@ -331,7 +331,8 @@ def lod_match(objs, budget, cells=170):
     out = {}
     for name, tris in budget.items():
         co = nat.arrays(objs[name])["co"]
-        lo, hi = co.min(axis=0) - 12, co.max(axis=0) + 12
+        edge = 12 if np.ptp(co, axis=0).max() < 1300 else 40   # en las piezas muy grandes, tres casillas de margen
+        lo, hi = co.min(axis=0) - edge, co.max(axis=0) + edge
         cell = max(0.5, float((hi - lo).max()) / cells)
         for lod in range(1, len(tris)):
             row = []

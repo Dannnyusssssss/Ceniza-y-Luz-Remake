@@ -15,14 +15,16 @@
 #                                         push block, fixed stone) | Trees (B and C) | Houses (B, C, D) |
 #                                         NpcAnims (A_NpcIdle; needs alba.blend) (previews\hito45\D2\). These export only the
 #                                         FBX whose geometry changed, and so does Nature
+#   ./Scripts/art.ps1 -Only Swamp         Hito 5 D: Swamp (trees, roots, reeds, lily pads, shore, puzzle torch, ability shrine) |
+#                                         Cave (walls, ceiling, cracks, prism, crystals, barrier, shadow gate) (previews\hito5\D\)
 #   ./Scripts/art.ps1 -PreviewsOnly       only renders the previews from the existing .blend files
 #   ./Scripts/art.ps1 -NoPreviews         builds and exports without rendering previews
 #   ./Scripts/art.ps1 -OutRoot <dir>      writes .blend/FBX/textures under <dir>\Art\... instead of the repo (trials)
 # Models listed in $HandEdited were retouched by hand: their .blend is exported as is, never regenerated.
 # Fails with a non-zero exit code if Blender fails or a model breaks its budget or checks.
 param(
-	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'NpcAnims')]
-	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'NpcAnims'),
+	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'NpcAnims')]
+	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'NpcAnims'),
 	[switch]$PreviewsOnly,
 	[switch]$NoPreviews,
 	[string]$PreviewDir = '',
@@ -40,6 +42,7 @@ $logDir = Get-OutputDir 'Logs'
 $enemyModels = @('Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile')
 $lumbreModels = @('Oren', 'Villager', 'LumbreProps')  # Hito 4 D
 $sceneryModels = @('Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'NpcAnims')  # Hito 4.5 D2
+$zoneModels = @('Swamp', 'Cave')  # Hito 5 D
 $customPreviewDir = -not [string]::IsNullOrWhiteSpace($PreviewDir)
 if ($customPreviewDir) { New-Item -ItemType Directory -Force -Path $PreviewDir | Out-Null }
 
@@ -48,7 +51,7 @@ foreach ($model in $Only)
 {
 	if (-not $customPreviewDir)
 	{
-		$PreviewDir = if ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } elseif ($lumbreModels -contains $model) { Get-OutputDir 'previews\hito4\D' } elseif ($model -eq 'Nature') { Get-OutputDir 'previews\hito45\C' } elseif ($model -eq 'Village') { Get-OutputDir 'previews\hito45\D1' } elseif ($sceneryModels -contains $model) { Get-OutputDir 'previews\hito45\D2' } else { Get-OutputDir 'previews\hito2\B' }
+		$PreviewDir = if ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } elseif ($lumbreModels -contains $model) { Get-OutputDir 'previews\hito4\D' } elseif ($model -eq 'Nature') { Get-OutputDir 'previews\hito45\C' } elseif ($model -eq 'Village') { Get-OutputDir 'previews\hito45\D1' } elseif ($sceneryModels -contains $model) { Get-OutputDir 'previews\hito45\D2' } elseif ($zoneModels -contains $model) { Get-OutputDir 'previews\hito5\D' } else { Get-OutputDir 'previews\hito2\B' }
 	}
 	$mode = if ($PreviewsOnly) { 'previews' } elseif ($HandEdited -contains $model) { 'export' } else { 'generate' }
 	$log = Join-Path $logDir "art_$($model.ToLower()).log"
@@ -113,7 +116,7 @@ foreach ($model in $Only)
 				(@($v.materials) -join ', '), ($v.size_cm -join ' x '))
 		}
 	}
-	if (@('Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses') -contains $model -and $props -contains 'props')  # Hito 4.5 C y D
+	if (@('Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave') -contains $model -and $props -contains 'props')  # Hito 4.5 C y D
 	{
 		foreach ($q in $r.props.PSObject.Properties)
 		{
