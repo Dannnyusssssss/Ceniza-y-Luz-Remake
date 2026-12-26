@@ -1,7 +1,8 @@
 """Imports the pieces of the Swamp of Echoes and the Prism Cave (Art/export) to /Game/Props/Swamp and /Game/Props/Cave,
 with their materials (build_zone_materials.py), LODs, LOD distances and collision. No Nanite, no engine reduction.
   ./Scripts/import.ps1 -Script import_zone_props.py
-CENIZA_MESHES=a,b reimports only those meshes, keeping the materials they have.
+Only the meshes that are missing, or whose FBX (or one of its LODs) is newer than the asset, are imported: importing an
+unchanged mesh still rewrites its file. CENIZA_MESHES=a,b reimports those meshes, keeping the materials they have.
 
 Collision (the walls, ruins, shores and cracks collide through the blocks of the zone data):
   trees                 one capsule around the trunk
@@ -46,6 +47,9 @@ CAVE_MESHES = dict({"SM_CaveWall" + n: WALL for n in ("A", "B", "Corner", "End")
     "SM_CrackEdgeA": MID, "SM_CrackEdgeB": MID, "SM_CrackCorner": MID, "SM_PuzzlePrism": BIG,
     "SM_CaveCrystalS": (), "SM_CaveCrystalM": MID, "SM_CaveCrystalL": BIG, "SM_CrystalBarrier": (5000,),
     "SM_ShadowGate": BIG}, **{"SM_CrystalBarrierP%d" % i: () for i in range(1, 9)})
+# Extra pieces of the walls and the floor of the cave.
+CAVE_EXTRA = {"SM_CaveWallC": WALL, "SM_CaveWallD": WALL, "SM_CaveBoulder": MID, "SM_CaveFloorSlabA": (2500,),
+              "SM_CaveFloorSlabB": (2500,), "SM_CaveFloorSlabC": (2500,)}
 CAPSULES = {"SM_CaveColumn": (95.0, 900.0), "SM_PuzzleTorch": (48.0, 250.0), "SM_PuzzlePrism": (48.0, 260.0),
             "SM_AbilityShrine": (80.0, 200.0)}  # radius, height
 HULLS = ("SM_StalagmitesA", "SM_CaveCrystalM", "SM_CaveCrystalL")
@@ -126,18 +130,32 @@ def import_one(name, folder, distances, used, lod_tool):
     eal.save_loaded_asset(mesh, only_if_is_dirty=False)
 
 
+def outdated(name, folder):
+    """True if the mesh is missing or older than its FBX files."""
+    asset = project_path(*("Content" + folder[len("/Game"):]).split("/"), name + ".uasset")
+    if not os.path.isfile(asset):
+        return True
+    sources = [project_path("Art", "export", name + ".fbx")]
+    lod = 1
+    while os.path.isfile(project_path("Art", "export", "%s_LOD%d.fbx" % (name, lod))):
+        sources.append(project_path("Art", "export", "%s_LOD%d.fbx" % (name, lod)))
+        lod += 1
+    return any(os.path.getmtime(f) > os.path.getmtime(asset) for f in sources)
+
+
 def run():
     only = os.environ.get("CENIZA_MESHES")
     only = only.split(",") if only else None
     materials = None
     if not only:  # CENIZA_ZONE_MATERIALS=0: the materials must already exist and are rebuilt byte for byte otherwise
         materials = zm.run()
+    CAVE_MESHES.update({n: d for n, d in CAVE_EXTRA.items() if os.path.isfile(project_path("Art", "export", n + ".fbx"))})
     lod_tool = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
     count = 0
     for folder, table in ((SWAMP, SWAMP_MESHES), (CAVE, CAVE_MESHES)):
         eal.make_directory(folder)
         for name, distances in table.items():
-            if only and name not in only:
+            if (name not in only) if only else not outdated(name, folder):
                 continue
             used = village.current_materials(folder + "/" + name) if only else slots_of(name, materials)
             import_one(name, folder, distances, used, lod_tool)

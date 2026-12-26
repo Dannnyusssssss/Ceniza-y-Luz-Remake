@@ -15,7 +15,9 @@ from lumbre_common import eal, mel, project_path
 TEX = "/Game/Materials/Env/Textures"
 GROUND_MAPS = ("T_GroundPave", "T_GroundSoil", "T_GroundGrass")  # only M_EnvGround uses them
 TILING = ("T_EnvNoise", "T_EnvStone", "T_EnvBuild") + GROUND_MAPS
-GROUND = {"Lumbre": "/Game/Materials/Env/MI_Env_Grass", "Bosque": "/Game/Materials/Env/MI_Env_GrassForest"}
+GROUND = {"Lumbre": "/Game/Materials/Env/MI_Env_Grass", "Bosque": "/Game/Materials/Env/MI_Env_GrassForest",
+          # made by build_zone_materials.py, which also gives them their colours
+          "Cienaga": "/Game/Materials/Env/MI_Env_GroundCienaga", "Cueva": "/Game/Materials/Env/MI_Env_GroundCueva"}
 MARGIN = 1200.0  # same as build_zones.py and env_maps.py
 
 
@@ -69,7 +71,7 @@ def same_source(name, png):
         return hashlib.md5(f.read()).hexdigest() in info.lower()
 
 
-def set_zone_ground():
+def set_zone_ground(only=None):
     """Mask, extent of the ground and grid of the block puzzle of each zone, on the grass instance of the zone."""
     def read(name):
         with open(project_path("Data", name), encoding="utf-8") as f:
@@ -78,7 +80,11 @@ def set_zone_ground():
     zones = {z["id"]: z for z in read("Zones.json")["zones"]}
     puzzles = read("Puzzles.json")["puzzles"]
     for zone_id, path in GROUND.items():
+        if only and zone_id not in only:
+            continue
         mi = unreal.load_asset(path)
+        if mi is None:  # the zone materials are not built yet
+            continue
         z = zones[zone_id]
         hx, hy = z["halfX"] + MARGIN, z["halfY"] + MARGIN
         grid = next((p for p in puzzles if p["zone"] == zone_id and p["kind"] == "blocks"), None)

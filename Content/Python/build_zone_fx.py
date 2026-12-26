@@ -3,8 +3,9 @@ NS_DashTrail, NS_DashTrail_Reduced (for Reduce Motion) and NS_BarrierBreak. Need
 full editor, started like build_fireflies.py:
   UnrealEditor <project> -nullrhi -unattended -EnablePlugins=CascadeToNiagaraConverter -ExecCmds="py .../build_zone_fx.py"
 
-Safety: nothing loops its brightness or blinks. Each action is one soft, translucent puff that only fades; the game still
-passes the action through its flash limiter and leaves the burst out with Reduce Flicker.
+Safety: nothing loops its brightness or blinks. Each action is one translucent shape that only grows and fades; the game
+still passes Cast and Impact through its flash limiter and leaves them out with Reduce Flicker, where the steady head and
+trail of NS_PulseFlight are what shows the Pulse.
 """
 import traceback
 
@@ -14,6 +15,10 @@ eal = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 VFX = "/Game/VFX"
 MATERIAL = "/Game/Materials/Env/M_ZoneFx"
+# Shaped looks of the Light Pulse (instances of M_ZoneFx, build_zone_materials.py).
+STAR = "/Game/Materials/Env/MI_Fx_Star"
+RING = "/Game/Materials/Env/MI_Fx_Ring"
+RIBBON = "/Game/Materials/Env/MI_Fx_Ribbon"
 
 GOLD = (0.80, 0.55, 0.16)
 CREAM = (0.85, 0.74, 0.42)
@@ -26,8 +31,12 @@ def build_system(name, emitters):
     fx = unreal.FXConverterUtilitiesLibrary
     path = VFX + "/" + name
     if eal.does_asset_exist(path):
-        eal.delete_asset(path)  # made only by this script
+        if not eal.delete_asset(path):  # made only by this script
+            raise RuntimeError("No se pudo rehacer " + path)
+        unreal.SystemLibrary.collect_garbage()
     system = tools.create_asset(name, VFX, unreal.NiagaraSystem, unreal.NiagaraSystemFactoryNew())
+    if system is None:
+        raise RuntimeError("No se pudo crear %s (borra su .uasset y repite)" % path)
     ctx = fx.create_system_conversion_context(system)
     for spec in emitters:
         add_emitter(fx, ctx, **spec)
@@ -40,10 +49,12 @@ def build_system(name, emitters):
 
 
 def add_emitter(fx, ctx, label, colour, alpha, life, size, grow, burst=0, rate=0.0, radius=0.0, box=None, speed=0.0,
-                drag=0.0, gravity=0.0, local=False):
-    """One sprite emitter. burst = particles spawned once; rate = per second while active. size grows from 1 to `grow` of
+                drag=0.0, gravity=0.0, local=False, material=MATERIAL, ribbon=0.0):
+    """One sprite emitter, or a ribbon of the given width through the particles (ribbon > 0). burst = particles spawned once; rate = per second while active. size grows from 1 to `grow` of
     itself and the alpha falls to 0 along the life of each particle."""
     emitter = ctx.add_empty_emitter(label)
+    if local:
+        emitter.set_local_space(True)
     cat = unreal.ScriptExecutionCategory
 
     def module(name, asset, category, version=None):
@@ -93,6 +104,9 @@ def add_emitter(fx, ctx, label, colour, alpha, life, size, grow, burst=0, rate=0
     put(init, "Color", fx.create_script_input_linear_color(unreal.LinearColor(colour[0], colour[1], colour[2], alpha)))
     put(init, "Sprite Size Mode", enum("ENiagara_SizeScaleMode.ENiagara_SizeScaleMode", "Uniform"))
     put(init, "Uniform Sprite Size", fx.create_script_input_float(size), True, True)
+    if ribbon:
+        put(init, "Ribbon Width Mode", enum("Ribbons/ENiagara_UnsetDirectSet.ENiagara_UnsetDirectSet", "Direct Set"))
+        put(init, "Ribbon Width", fx.create_script_input_float(ribbon), True, True)
 
     if radius or box:
         shape = module("ShapeLocation", "/Niagara/Modules/Spawn/Location/V2/ShapeLocation.ShapeLocation", cat.PARTICLE_SPAWN)
@@ -112,6 +126,8 @@ def add_emitter(fx, ctx, label, colour, alpha, life, size, grow, burst=0, rate=0
     fade = module("ScaleColor", "/Niagara/Modules/Update/Color/ScaleColor.ScaleColor", cat.PARTICLE_UPDATE)
     put(fade, "Scale Alpha", over_life(1.0, 0.0))
     scale = module("ScaleSpriteSize", "/Niagara/Modules/Update/Size/ScaleSpriteSize.ScaleSpriteSize", cat.PARTICLE_UPDATE)
+    # Without the mode the module takes its default curve, which grows every sprite from nothing.
+    put(scale, "Scale Sprite Size Mode", enum("SpriteRenderer/ENiagara_ScaleSpriteSize.ENiagara_ScaleSpriteSize", "Uniform"))
     put(scale, "Uniform Scale Factor", over_life(1.0, grow))
     if speed or gravity:
         if gravity:
@@ -123,29 +139,35 @@ def add_emitter(fx, ctx, label, colour, alpha, life, size, grow, burst=0, rate=0
         module("SolveForcesAndVelocity", "/Niagara/Modules/Solvers/SolveForcesAndVelocity.SolveForcesAndVelocity",
                cat.PARTICLE_UPDATE)
 
-    renderer = unreal.NiagaraSpriteRendererProperties()
-    renderer.set_editor_property("material", unreal.load_asset(MATERIAL))
-    emitter.add_renderer("SpriteRenderer", renderer)
+    kind = "Ribbon" if ribbon else "Sprite"
+    renderer = unreal.NiagaraRibbonRendererProperties() if ribbon else unreal.NiagaraSpriteRendererProperties()
+    renderer.set_editor_property("material", unreal.load_asset(material))
+    emitter.add_renderer(kind + "Renderer", renderer)
     emitter.set_enabled(True)
 
 
 SYSTEMS = {
-    # A small gathering at the hand.
+    # An opening ring and a star at the hand.
     "NS_PulseCast": [
-        dict(label="Glow", colour=GOLD, alpha=0.6, life=(0.28, 0.3), size=90.0, grow=1.5, burst=1),
-        dict(label="Motes", colour=CREAM, alpha=0.8, life=(0.22, 0.38), size=16.0, grow=0.3, burst=10, radius=14.0,
-             speed=110.0, drag=3.0),
+        dict(label="Ring", colour=GOLD, alpha=0.9, life=(0.3, 0.32), size=60.0, grow=3.4, burst=1, material=RING),
+        dict(label="Star", colour=GOLD, alpha=1.0, life=(0.24, 0.26), size=140.0, grow=0.45, burst=1, material=STAR),
+        dict(label="Motes", colour=CREAM, alpha=1.0, life=(0.22, 0.38), size=20.0, grow=0.3, burst=10, radius=14.0,
+             speed=200.0, drag=3.0, material=STAR),
     ],
-    # Carried by the projectile: a soft head and a short tail left behind in the world.
+    # Carried by the projectile: a comet. A bright star as head and a ribbon along the whole way, left in the world.
     "NS_PulseFlight": [
-        dict(label="Head", colour=CREAM, alpha=0.85, life=(0.06, 0.07), size=52.0, grow=0.9, rate=90.0),
-        dict(label="Halo", colour=GOLD, alpha=0.3, life=(0.1, 0.12), size=105.0, grow=0.9, rate=40.0),
-        dict(label="Tail", colour=GOLD, alpha=0.65, life=(0.22, 0.34), size=26.0, grow=0.15, rate=70.0, radius=6.0),
+        dict(label="Trail", colour=GOLD, alpha=1.0, life=(0.8, 0.8), size=1.0, grow=1.0, rate=90.0, ribbon=46.0,
+             material=RIBBON),
+        # The head stays with the projectile (local space): one clean star, not a row of them along the way.
+        dict(label="Head", colour=GOLD, alpha=1.0, life=(0.06, 0.06), size=115.0, grow=0.85, rate=90.0, material=STAR,
+             local=True),
     ],
+    # A ring and a star where it hits, with sparks.
     "NS_PulseImpact": [
-        dict(label="Puff", colour=GOLD, alpha=0.55, life=(0.36, 0.4), size=110.0, grow=1.9, burst=1),
-        dict(label="Sparks", colour=CREAM, alpha=0.8, life=(0.3, 0.55), size=16.0, grow=0.2, burst=14, radius=10.0,
-             speed=330.0, drag=4.0),
+        dict(label="Ring", colour=GOLD, alpha=0.95, life=(0.4, 0.42), size=80.0, grow=3.8, burst=1, material=RING),
+        dict(label="Star", colour=GOLD, alpha=1.0, life=(0.34, 0.36), size=200.0, grow=0.4, burst=1, material=STAR),
+        dict(label="Sparks", colour=CREAM, alpha=1.0, life=(0.3, 0.55), size=28.0, grow=0.2, burst=14, radius=10.0,
+             speed=420.0, drag=4.0, material=STAR),
     ],
     "NS_DashTrail": [
         dict(label="Streak", colour=AIR, alpha=0.55, life=(0.24, 0.34), size=48.0, grow=0.3, rate=110.0, box=(30.0, 30.0, 120.0)),
@@ -157,9 +179,9 @@ SYSTEMS = {
     ],
     # The pieces of the barrier are meshes (M_CrystalShatter); this is their splinters and dust.
     "NS_BarrierBreak": [
-        dict(label="Dust", colour=PALE, alpha=0.32, life=(0.8, 1.1), size=130.0, grow=1.6, burst=14, box=(520.0, 60.0, 220.0),
+        dict(label="Dust", colour=PALE, alpha=0.2, life=(0.8, 1.1), size=90.0, grow=1.6, burst=10, box=(520.0, 60.0, 220.0),
              speed=60.0, drag=2.0),
-        dict(label="Splinters", colour=PALE, alpha=0.85, life=(0.7, 1.2), size=18.0, grow=0.3, burst=60,
+        dict(label="Splinters", colour=PALE, alpha=0.85, material=STAR, life=(0.7, 1.2), size=22.0, grow=0.3, burst=44,
              box=(560.0, 60.0, 260.0), speed=260.0, drag=1.5, gravity=600.0),
     ],
 }

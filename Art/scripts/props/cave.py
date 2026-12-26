@@ -5,6 +5,9 @@ Mallas fijas que se repiten por instancias, sin texturas. El importador invierte
 - SM_CaveWallA, SM_CaveWallB: tramos de 400 x 1 440 a lo largo de X. El origen está en la línea de la pared y el interior queda hacia +Y
   (en Unreal). Las peñas de los extremos se meten en el tramo vecino: no hay junta que casar.
 - SM_CaveWallCorner: rincón (el interior, hacia +X +Y); ocupa 200 cm de cada pared. SM_CaveWallEnd: remate suelto, visible por todos lados.
+- SM_CaveWallC (planchas diagonales y hendiduras) y SM_CaveWallD (contrafuerte con repisas): se alternan con A y B y rompen sus hiladas.
+  SM_CaveBoulder: rocas para el pie del muro.
+- SM_CaveFloorSlabA, SM_CaveFloorSlabB, SM_CaveFloorSlabC: corros de losas gastadas; giran en cualquier ángulo y se pueden solapar.
 - SM_CaveRidge: muro bajo de 400 x 120 x 300 entre salas, de dos caras.
 - SM_CaveArch: dos tramos (800) con una boca de 640 x 400 y un túnel ciego detrás.
 - SM_CaveCeilingA, SM_CaveCeilingB: losetas de 800 x 800 con el origen en el plano del techo; giran de 90 en 90.
@@ -28,7 +31,8 @@ from sanctuary import plate, post
 from village_kit import Frame, X, Y, Z
 from zone_kit import Wild, far
 
-BUDGET = {"SM_CaveWallA": (2000, 500), "SM_CaveWallB": (2100, 600), "SM_CaveWallCorner": (2400, 620), "SM_CaveWallEnd": (1800, 420), "SM_CaveArch": (3800, 1000), "SM_CaveRidge": (1700, 400),
+BUDGET = {"SM_CaveWallA": (2000, 500), "SM_CaveWallB": (2100, 600), "SM_CaveWallC": (2100, 640), "SM_CaveWallD": (2300, 680), "SM_CaveBoulder": (1000, 280),
+          "SM_CaveFloorSlabA": (800, 220), "SM_CaveFloorSlabB": (420, 110), "SM_CaveFloorSlabC": (400, 110), "SM_CaveWallCorner": (2400, 620), "SM_CaveWallEnd": (1800, 420), "SM_CaveArch": (3800, 1000), "SM_CaveRidge": (1700, 400),
           "SM_CaveCeilingA": (1400, 380), "SM_CaveCeilingB": (1400, 380), "SM_CaveColumn": (2000, 520), "SM_StalagmitesA": (1200,),
           "SM_StalagmitesB": (1000,), "SM_StalactitesA": (1000,), "SM_StalactitesB": (1100,), "SM_CrackEdgeA": (1200, 320),
           "SM_CrackEdgeB": (1600, 480), "SM_CrackCorner": (1650, 440), "SM_PuzzlePrism": (2700, 700), "SM_CaveCrystalS": (640,), "SM_CaveCrystalM": (1100, 380),
@@ -96,6 +100,156 @@ def wall(kind, lod=0):
     k.ground_moss(low=-30.0, high=150.0, amount=0.5)
     k.bake(reach=130.0)
     return far(k, name, lambda lo: wall(kind, lo), looks=ROOM)
+
+
+def sheet(k, r, poly, reach, bevel=6.0, tone=None, tilt=0.07, fold=None, chips=2, back=-80.0):
+    """Plancha de roca pegada a la pared: contorno convexo en (x, z), cara inclinada, un quiebro a lo largo (`fold`) y esquinas saltadas."""
+    poly = np.array(poly, float)
+    mid = poly.mean(axis=0)
+    span = np.ptp(poly, axis=0)
+    planes = [(Y, -back), (-Z, mid[1] + 95.0)]
+    t = r.uniform(-tilt, tilt, 2)
+    planes.append((unit(np.array([t[0], -1.0, t[1]])), reach / math.hypot(1.0, *t)))
+    side = fold if fold is not None else r.choice([-1.0, 1.0])
+    along = unit(poly[2] - poly[0])
+    n = np.array([along[1], -along[0]]) * side                 # quiebro paralelo al largo de la plancha
+    n3 = unit(np.array([n[0] * 0.62, -1.0, n[1] * 0.62 + r.uniform(-0.08, 0.08)]))
+    planes.append((n3, float(n3 @ np.array([n[0] * span[0] * r.uniform(0.02, 0.16), -reach, 0.0]))))
+    for p, q in zip(poly - mid, np.roll(poly - mid, -1, axis=0)):
+        e = q - p
+        n = unit(np.array([e[1], -r.uniform(0.10, 0.34) * np.linalg.norm(e), -e[0]]))
+        planes.append((n, float(n @ np.array([p[0], -reach * 0.35, p[1]]))))
+    for _ in range(chips):
+        p = (poly - mid)[r.randint(len(poly))]
+        n = unit(np.array([p[0] / span[0] * 2, -r.uniform(0.5, 1.1), p[1] / span[1] * 2]))
+        planes.append((n, float(n @ np.array([p[0], -reach, p[1]])) - r.uniform(14, 34)))
+    k.chisel("Stone", planes, (mid[0], 0, mid[1]), bevel=k.edge(bevel), tone=tone, wear=0.75, hide=Y)
+
+
+def stave(a, b, w0, w1, r):
+    """Contorno de una plancha larga de `a` a `b`, con las puntas partidas al sesgo."""
+    a, b = np.array(a, float), np.array(b, float)
+    d = unit(b - a)
+    n = np.array([d[1], -d[0]])
+    s0, s1 = r.uniform(-0.7, 0.7) * w0, r.uniform(-0.8, 0.8) * w1
+    return [a - n * w0 - d * s0, a + n * w0 + d * s0, b + n * w1 - d * abs(s1), b + n * w1 * 0.1 + d * w1 * 0.55, b - n * w1 + d * min(s1, 0)]
+
+
+# Planchas de la pared C: de dónde a dónde (x, z), media anchura abajo y arriba, saliente y tono.
+STAVES = [((-172, -90), (-92, 610), 74, 58, 26, 0.36), ((112, -90), (212, 700), 60, 66, 20, 0.62), ((-32, -90), (22, 430), 60, 82, 52, 0.72), ((66, 330), (176, 1010), 62, 76, 66, 0.44),
+          ((-70, 520), (52, 1190), 52, 70, 34, 0.30), ((-186, 500), (-116, 1130), 66, 92, 82, 0.66), ((170, 900), (232, 1470), 82, 70, 112, 0.56), ((48, 1090), (92, 1470), 72, 84, 74, 0.38),
+          ((-98, 1010), (-30, 1470), 60, 74, 128, 0.52), ((-214, 1080), (-190, 1470), 66, 60, 70, 0.34)]
+
+
+def wall_slant(lod=0):
+    """Tramo C: planchas enormes, casi de pie y todas vencidas hacia el mismo lado, con hendiduras hondas entre ellas."""
+    k = Wild(8860, lod)
+    r = np.random.RandomState(8866)
+    backing(k, INNER, np.linspace(-200, 200, 5), np.linspace(-70, 1450, 9), shade=0.42, tone=0.05)
+    for a, b, w0, w1, reach, tone in STAVES:
+        sheet(k, r, stave(a, b, w0, w1, r), reach, tone=tone, bevel=6.5)
+    for poly, reach, tone in (([(18, 380), (70, 350), (96, 470), (40, 520)], 78, 0.8), ([(-150, 640), (-70, 600), (-60, 690), (-120, 740)], 56, 0.75),
+                              ([(150, 640), (214, 620), (230, 720), (176, 770)], 50, 0.35)):  # cuñas atascadas en las hendiduras
+        sheet(k, r, poly, reach, tone=tone, bevel=4.0, chips=1)
+    for x, y, s in ((-78, -22, (44, 30, 54)), (70, -18, (30, 26, 34)), (176, -24, (52, 34, 40)), (-200, -20, (36, 28, 26))):
+        k.crag((x, y, -4), s, r, 14, bevel=3.4, tone=r.uniform(0.4, 0.8), floor=-20.0)
+    k.ground_moss(low=-30.0, high=150.0, amount=0.5)
+    k.bake(reach=130.0)
+    return far(k, "SM_CaveWallC", wall_slant, looks=ROOM)
+
+
+# Contrafuerte de la pared D: contorno (x, z), saliente y tono. Donde el bloque de abajo sale más que el de encima queda una repisa.
+STEPS = [([(-92, -90), (108, -90), (98, 232), (-78, 262)], 120, 0.60), ([(-112, 170), (22, 190), (34, 486), (-96, 520)], 88, 0.42), ([(-6, 200), (116, 190), (92, 742), (10, 770)], 96, 0.70),
+         ([(-96, 480), (32, 460), (24, 930), (-66, 900)], 46, 0.56), ([(10, 730), (104, 700), (128, 1010), (22, 1050)], 52, 0.36), ([(-110, 860), (22, 880), (52, 1210), (-84, 1260)], 104, 0.66),
+         ([(-40, 1140), (120, 960), (152, 1470), (-60, 1470)], 138, 0.48)]
+
+
+def wall_buttress(lod=0):
+    """Tramo D: contrafuerte grueso y torcido, con repisas a distintas alturas, entre dos paños hundidos de peñas muy desiguales."""
+    k = Wild(8880, lod)
+    r = np.random.RandomState(8885)
+    backing(k, INNER, np.linspace(-200, 200, 5), np.linspace(-70, 1450, 9), shade=0.45, tone=0.05)
+    for poly, reach, tone in (([(-250, -90), (-96, -90), (-108, 330), (-232, 372)], 22, 0.40), ([(-236, 350), (-150, 330), (-96, 560), (-120, 860), (-226, 800)], 34, 0.62),
+                              ([(-250, 780), (-104, 850), (-96, 1090), (-240, 1130)], 58, 0.34), ([(-244, 1090), (-90, 1060), (-60, 1470), (-250, 1470)], 96, 0.54),
+                              ([(96, -90), (246, -90), (236, 540), (104, 600)], 18, 0.52), ([(104, 560), (240, 520), (248, 690), (110, 720)], 46, 0.74),
+                              ([(110, 690), (244, 660), (250, 1130), (128, 1090)], 28, 0.38), ([(130, 1060), (250, 1090), (250, 1470), (140, 1470)], 104, 0.60)):
+        sheet(k, r, poly, reach, tone=tone, bevel=6.0, tilt=0.10)
+    for poly, reach, tone in STEPS:
+        sheet(k, r, poly, reach, tone=tone, bevel=7.0, tilt=0.05, chips=2, back=-60.0)
+    for x, y, z, s, tone in ((-34, -98, 262, (30, 20, 18), 0.80), (-46, -66, 512, (30, 24, 20), 0.74), (52, -74, 758, (30, 22, 20), 0.58)):  # piedras sueltas en las repisas
+        k.crag((x, y, z), s, r, 13, bevel=2.6, tone=tone)
+    for x, y, s in ((-112, -40, (48, 38, 60)), (132, -34, (56, 40, 42)), (-186, -20, (40, 30, 30)), (92, -76, (28, 24, 24))):
+        k.crag((x, y, -4), s, r, 14, bevel=3.6, tone=r.uniform(0.4, 0.8), floor=-20.0)
+    k.ground_moss(low=-30.0, high=150.0, amount=0.5)
+    k.bake(reach=130.0)
+    return far(k, "SM_CaveWallD", wall_buttress, looks=ROOM)
+
+
+def boulder(lod=0):
+    """Rocas caídas para el pie del muro: tapan la línea entre la pared y el suelo. Lo alto queda contra la pared (y > 0)."""
+    k = Wild(8895, lod)
+    r = np.random.RandomState(8896)
+    for x, y, s, tone in ((-52, 14, (78, 56, 92), 0.46), (54, 22, (64, 48, 60), 0.66), (4, -30, (46, 36, 38), 0.80), (112, -4, (38, 32, 32), 0.40), (-122, -14, (34, 28, 28), 0.70),
+                          (74, -40, (22, 18, 17), 0.55), (-78, -50, (18, 16, 13), 0.62), (34, -68, (12, 11, 9), 0.75)):
+        k.crag((x, y, -2), s, r, 15 if s[0] > 40 else 12, bevel=1.2 + 0.045 * s[0], tone=tone, flat=0.84, rough=0.18, cuts=[(-Z, (0, 0, -24))])
+    k.ground_moss(low=-20.0, high=60.0, amount=0.5)
+    k.bake(reach=60.0)
+    return far(k, "SM_CaveBoulder", boulder)
+
+
+# Corros de losas: medidas del corro, centros de cada losa, las que están rajadas y las que faltan.
+PAVING = {"A": ((122, 98), [(-78, -44), (-22, -62), (44, -50), (92, -8), (-88, 26), (-26, 2), (36, 14), (-34, 62), (26, 72), (82, 56)], (5, 2), ()),
+          "B": ((84, 74), [(-44, -30), (16, -42), (58, -6), (-50, 28), (-2, 14), (36, 48)], (4,), (5,)),
+          "C": ((74, 54), [(-10, -4), (52, -30), (56, 22), (-58, 34)], (0, 0), ())}
+
+
+def clip_poly(poly, n, d):
+    """Trozo de un contorno convexo con p·n <= d."""
+    out = []
+    for p, q in zip(poly, np.roll(poly, -1, axis=0)):
+        a, b = float(p @ n) - d, float(q @ n) - d
+        if a <= 0:
+            out.append(p)
+        if (a < 0 < b) or (b < 0 < a):
+            out.append(p + (q - p) * a / (a - b))
+    return np.array(out)
+
+
+def paving(kind, lod=0):
+    """Losas gastadas, casi a ras: juntas de 3 a 6 cm, contorno roto y alguna rajada en dos."""
+    name = "SM_CaveFloorSlab" + kind
+    k = Wild(8930 + 7 * "ABC".index(kind), lod)
+    r = np.random.RandomState(8934 + 7 * "ABC".index(kind))
+    (hx, hy), seeds, cracked, missing = PAVING[kind]
+    seeds = np.array(seeds, float)
+    rim = [(np.array([math.cos(a), math.sin(a)]), math.hypot(hx * math.cos(a), hy * math.sin(a)) * r.uniform(0.86, 1.04)) for a in np.linspace(0, 2 * math.pi, 9)[:-1] + r.uniform(-0.2, 0.2, 8)]
+    for i, s in enumerate(seeds):
+        poly = np.array([(-300, -300), (300, -300), (300, 300), (-300, 300)], float)
+        for n, d in rim:
+            poly = clip_poly(poly, n, d)
+        for j, q in enumerate(seeds):
+            if j != i:
+                n = unit(q - s)
+                poly = clip_poly(poly, n, float(n @ (s + q)) / 2 - r.uniform(1.3, 2.8))
+        for _ in range(2):                                     # esquinas rotas
+            p = poly[r.randint(len(poly))]
+            n = unit(p - poly.mean(axis=0) + r.uniform(-6, 6, 2))
+            poly = clip_poly(poly, n, float(p @ n) - r.uniform(3, 11))
+        if i in missing or len(poly) < 3:
+            continue
+        pieces, top, tone = [poly], r.uniform(1.6, 3.4), r.uniform(0.35, 0.85)
+        for _ in range(cracked.count(i)):
+            q = pieces.pop(0)
+            a = r.uniform(0, math.pi)
+            n = np.array([math.cos(a), math.sin(a)])
+            d = float(q.mean(axis=0) @ n) + r.uniform(-7, 7)
+            pieces += [clip_poly(q, n, d - 0.7), clip_poly(q, -n, -d - 0.7)]
+        for q in pieces:
+            keep = [p for p, w in zip(q, np.roll(q, 1, axis=0)) if np.linalg.norm(p - w) > 2.2]
+            if len(keep) >= 3:
+                k.slab(keep, -13, top + r.uniform(-0.5, 0.3), r, bevel=1.7, tone=tone + r.uniform(-0.06, 0.06), wear=0.8, tilt=0.006, floor=-9.0)
+    k.bake(reach=30.0)
+    return far(k, name, lambda lo: paving(kind, lo))
 
 
 def wall_corner(lod=0):
@@ -552,21 +706,24 @@ def shadow_gate(lod=0):
     return k
 
 
-BUILDERS = {"SM_CaveWallA": lambda lod: wall(0, lod), "SM_CaveWallB": lambda lod: wall(1, lod), "SM_CaveWallCorner": wall_corner, "SM_CaveWallEnd": wall_end,
+BUILDERS = {"SM_CaveWallA": lambda lod: wall(0, lod), "SM_CaveWallB": lambda lod: wall(1, lod), "SM_CaveWallC": wall_slant, "SM_CaveWallD": wall_buttress,
+            "SM_CaveBoulder": boulder, **{"SM_CaveFloorSlab" + s: (lambda lod, s=s: paving(s, lod)) for s in "ABC"}, "SM_CaveWallCorner": wall_corner, "SM_CaveWallEnd": wall_end,
             "SM_CaveArch": arch, "SM_CaveRidge": ridge, "SM_CaveCeilingA": lambda lod: ceiling(0, lod), "SM_CaveCeilingB": lambda lod: ceiling(1, lod), "SM_CaveColumn": column,
             "SM_StalagmitesA": lambda lod: stalagmites(0, lod), "SM_StalagmitesB": lambda lod: stalagmites(1, lod), "SM_StalactitesA": lambda lod: stalactites(0, lod),
             "SM_StalactitesB": lambda lod: stalactites(1, lod), "SM_CrackEdgeA": lambda lod: crack_edge(0, lod), "SM_CrackEdgeB": lambda lod: crack_edge(1, lod),
             "SM_CrackCorner": crack_corner, "SM_PuzzlePrism": prism, **{"SM_CaveCrystal" + s: (lambda lod, s=s: cluster(s, lod)) for s in "SML"},
             "SM_CrystalBarrier": barrier, **{f"SM_CrystalBarrierP{i + 1}": (lambda lod, i=i: piece(i, lod)) for i in range(8)}, "SM_ShadowGate": shadow_gate}
 BUILDERS = {n: zk.two(make) for n, make in BUILDERS.items()}
-SINKS = {**{n: (-140.0, -60.0) for n in ("SM_CaveWallA", "SM_CaveWallB", "SM_CaveWallCorner", "SM_CaveWallEnd", "SM_CaveArch", "SM_CaveRidge")}, "SM_CaveColumn": (-90.0, -30.0),
+SINKS = {**{n: (-140.0, -60.0) for n in ("SM_CaveWallA", "SM_CaveWallB", "SM_CaveWallC", "SM_CaveWallD", "SM_CaveWallCorner", "SM_CaveWallEnd", "SM_CaveArch", "SM_CaveRidge")},
+         **{"SM_CaveFloorSlab" + s: (-14.5, -9.0) for s in "ABC"}, "SM_CaveBoulder": (-30.0, -5.0), "SM_CaveColumn": (-90.0, -30.0),
          "SM_StalagmitesA": (-45.0, -15.0), "SM_StalagmitesB": (-45.0, -15.0), "SM_CaveCrystalS": (-30.0, -8.0), "SM_CaveCrystalM": (-60.0, -15.0),
          "SM_CaveCrystalL": (-100.0, -20.0), "SM_CrystalBarrier": (-45.0, -15.0), "SM_ShadowGate": (-30.0, -12.0),
          **{n: None for n in BUDGET if n[3:].startswith(("CaveCeiling", "Stalactites", "Crack", "PuzzlePrism", "CrystalBarrierP"))}}
 # Metros de cada cambio de LOD.
-JUMPS = {**{n: (45,) for n in ("SM_CaveWallA", "SM_CaveWallB", "SM_CaveWallCorner", "SM_CaveWallEnd", "SM_CaveArch", "SM_CaveRidge", "SM_CaveCeilingA", "SM_CaveCeilingB")},
+JUMPS = {**{n: (45,) for n in ("SM_CaveWallA", "SM_CaveWallB", "SM_CaveWallC", "SM_CaveWallD", "SM_CaveWallCorner", "SM_CaveWallEnd", "SM_CaveArch", "SM_CaveRidge", "SM_CaveCeilingA", "SM_CaveCeilingB")},
          **{n: (40,) for n in ("SM_CaveColumn", "SM_PuzzlePrism", "SM_CrystalBarrier", "SM_ShadowGate", "SM_CaveCrystalL")},
-         **{n: (35,) for n in ("SM_CrackEdgeA", "SM_CrackEdgeB", "SM_CrackCorner", "SM_CaveCrystalM")}}
+         **{n: (35,) for n in ("SM_CrackEdgeA", "SM_CrackEdgeB", "SM_CrackCorner", "SM_CaveCrystalM", "SM_CaveBoulder")},
+         **{"SM_CaveFloorSlab" + s: (25,) for s in "ABC"}}
 
 
 # ---------------------------------------------------------------------------
@@ -667,16 +824,19 @@ def check(bld, out_root, report):
                 low = HEIGHT + float(points(name)[:, 2].min())
                 out[name] = {"clear_cm": round(low, 1)}
                 bad = low < CLEAR
-            elif base in ("SM_CaveWallA", "SM_CaveWallB", "SM_CaveArch", "SM_CaveWallCorner"):
+            elif base in ("SM_CaveWallA", "SM_CaveWallB", "SM_CaveWallC", "SM_CaveWallD", "SM_CaveArch", "SM_CaveWallCorner"):
                 co = points(name)
                 inward = -co[:, 1] if base != "SM_CaveWallCorner" else np.minimum(-co[:, 1], co[:, 0])
                 body = (co[:, 2] > 0) & (co[:, 2] < 200)
                 out[name] = {"reach_low_cm": round(float(inward[body].max()), 1), "reach_cm": round(float(inward.max()), 1)}
-                bad = out[name]["reach_low_cm"] > (60 if base != "SM_CaveWallCorner" else 120) or out[name]["reach_cm"] > 170
+                bad = out[name]["reach_low_cm"] > {"SM_CaveWallCorner": 120, "SM_CaveWallD": 125}.get(base, 65) or out[name]["reach_cm"] > 170
                 if base == "SM_CaveArch":
                     hole = (np.abs(co[:, 0]) < 310) & (co[:, 2] > 2) & (co[:, 2] < 355) & (co[:, 1] < 110)  # el túnel del fondo sí se estrecha
                     out[name]["inside_mouth"] = int(hole.sum())
                     bad = bad or hole.any()
+            elif base.startswith("SM_CaveFloorSlab"):
+                out[name] = {"above_cm": round(float(points(name)[:, 2].max()), 1)}
+                bad = out[name]["above_cm"] > 4.0
             elif base == "SM_CaveRidge":
                 co = points(name)
                 out[name] = {"reach_low_cm": round(float(np.abs(co[(co[:, 2] > 0) & (co[:, 2] < 200), 1]).max()), 1), "long_cm": round(float(np.abs(co[:, 0]).max() * 2), 1)}

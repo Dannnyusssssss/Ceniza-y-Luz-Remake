@@ -25,6 +25,7 @@ MARGIN = 1200.0  # ground beyond the playable area (build_zones.py)
 RANGE = 200.0  # cm of signed distance stored on each side of an edge
 MASK_SIZE = 1024
 PLAZA = "Lumbre.Path04"  # paved with cobbles instead of dirt
+PAVED = ("Cueva",)  # zones whose ways are all paved
 GROUND_SIZE = 1024
 PAVE_CM, SOIL_CM, GRASS_CM = 480.0, 600.0, 320.0  # ground covered by one repetition
 
@@ -339,7 +340,7 @@ def zone_mask(zone):
     dirt, stone, moss = far.copy(), far.copy(), far.copy()
     for p in zone["paths"]:
         d = capsule(px, py, p["AX"], p["AY"], p["BX"], p["BY"], p["width"] / 2.0)
-        if p["id"] == PLAZA:
+        if p["id"] == PLAZA or zone["id"] in PAVED:
             stone = np.minimum(stone, d)
         else:
             dirt = np.minimum(dirt, d)
@@ -366,7 +367,7 @@ def main():
     with open(os.path.join(data, "Zones.json"), encoding="utf-8") as f:
         zones = json.load(f)["zones"]
     for zone in zones:
-        if zone["id"] in ("Lumbre", "Bosque"):
+        if zone["id"] in ("Lumbre", "Bosque", "Cienaga", "Cueva"):
             save_png(os.path.join(out, "T_EnvMask_%s.png" % zone["id"]), zone_mask(zone))
     print("ENV_MAPS done " + out)
 

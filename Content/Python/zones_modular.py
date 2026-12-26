@@ -10,7 +10,63 @@ from zones_common import ELL, eal, load, rot, screen_colour
 
 ENV = zones_common.ENV
 MAT = zones_common.MAT
-GROUND_MESHES = "/Game/Developers/H5E/SM_Ground_"
+GROUND_MESHES = "/Game/Maps/Meshes/SM_Ground_"  # + zone id; the test corners keep their own in Developers
+# Made by build_zone_materials.py: the faceted gem, the floating halo and the shaft of light of prisms and shrines.
+GEM = "/Game/Props/Zones/SM_ZoneGem"
+HALO = "/Game/Props/Zones/SM_ZoneHalo"
+BEAM = "/Game/Props/Zones/SM_ZoneBeam"
+INK = "/Game/Materials/MI_OutlineProp_Ink"
+
+
+def solid(lv, path, x, y, z=0.0, yaw=0.0, ident="", kind="Scenery", skin=None, outline=True):
+    """A single blocking actor (the root of an element the game talks to), with a dark ink contour."""
+    a = lv.mesh(path, (x, y, z), rotation=rot(yaw=yaw), ident=ident, kind=kind)
+    c = a.static_mesh_component
+    c.set_collision_profile_name("BlockAll")
+    for name, material in sorted((skin or {}).items()):
+        index = c.get_material_index(name)
+        if index >= 0:
+            c.set_material(index, load(material))
+    if outline:
+        c.set_editor_property("overlay_material", load(INK))
+    return a
+
+
+def piece(lv, parent, ident, state, path, loc, yaw=0.0, scale=1.0, skin=None, hidden=None):
+    """An extra piece of an element, without collision or shadow, tagged [Part, ident] plus the state ("Lit", "Unlit",
+    "Whole", "Shard" or None). hidden = saved hidden in game (by default, the "Lit" pieces): the game only changes the
+    visibility."""
+    s = scale if isinstance(scale, (tuple, list)) else (scale, scale, scale)
+    a = lv.mesh(path, loc, s, rotation=rot(yaw=yaw), ident=ident, parent=parent, collide=False, shadow=False)
+    c = a.static_mesh_component
+    for name, material in sorted((skin or {}).items()):
+        index = c.get_material_index(name)
+        if index >= 0:
+            c.set_material(index, load(material))
+    mark(a, state, hidden)
+    return a
+
+
+def mark(actor, state, hidden=None):
+    if state:
+        actor.tags = list(actor.tags) + [unreal.Name(state)]
+    if state == "Lit" if hidden is None else hidden:
+        actor.set_actor_hidden_in_game(True)
+
+
+def lamp(lv, parent, ident, state, loc, colour, candelas, radius, hidden=None):
+    """A small light that belongs to a part: same tags and visibility as its pieces."""
+    lv.light(loc, colour, candelas, radius, ident=ident, parent=parent)
+    lights = [a for a in parent.get_attached_actors() if isinstance(a, unreal.PointLight)]
+    mark(max(lights, key=lambda a: int(a.get_actor_label().rsplit("__", 1)[1])), state, hidden)
+
+
+def light_up(root):
+    """Shows a torch or a prism as lit (test corners only: in the maps the game does it)."""
+    for a in root.get_attached_actors():
+        tags = [str(t) for t in a.tags]
+        if "Lit" in tags or "Unlit" in tags:
+            a.set_actor_hidden_in_game("Unlit" in tags)
 
 
 class Batch:
@@ -162,9 +218,11 @@ MOODS = {
         "dome": "MI_Sky_Cienaga", "fog": (0.07, 600.0, "5e918c", 0.17, 0.9), "low_fog": (0.45, 3.0, -100.0), "bloom": 1.6,
     },
     "Cueva": {
-        "sun": ((-55.0, -112.0), (232, 218, 245), 7.0, 4.0), "fill": ((-30.0, 60.0), (214, 206, 226), 1.2),
-        "sky": (2.6, (232, 228, 236)), "dome": "MI_Sky_Cueva", "fog": (0.012, 1500.0, "2c2250", 0.02, 0.85),
+        "sun": ((-55.0, -112.0), (236, 234, 228), 8.5, 4.0), "fill": ((-30.0, 60.0), (208, 214, 222), 2.9),
+        "sky": (4.1, (222, 224, 226)), "dome": "MI_Sky_Cueva", "fog": (0.012, 1500.0, "1a1e24", 0.02, 0.85),
         "low_fog": None, "bloom": 1.7,
+        # neutral shadows instead of the violet ones, and the light on the characters
+        "post": ("/MI_PP_Anime_Cueva", "/M_PP_CharLight"),
     },
 }
 
@@ -252,7 +310,8 @@ def light_and_post(zone_id):
     put("bloom_intensity", mood["bloom"])
     put("bloom_threshold", 0.2)
     put("bloom_size_scale", 6.0)
-    wb = unreal.WeightedBlendables(array=[unreal.WeightedBlendable(weight=1.0, object=load(MAT + "/M_PP_Anime"))])
+    wb = unreal.WeightedBlendables(array=[unreal.WeightedBlendable(weight=1.0, object=load(MAT + name))
+                                          for name in mood.get("post", ("/M_PP_Anime",))])
     s.set_editor_property("weighted_blendables", wb)
     ppv.set_editor_property("settings", s)
     ppv.set_actor_label("PostProcess_" + zone_id)
