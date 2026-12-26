@@ -18,6 +18,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 import common as c
+import lod_kit
 import nature as nat
 import village as vil
 import village_kit
@@ -131,11 +132,11 @@ class Scenery(Kit):
         tone = r.rand() if tone is None else tone
         ax = np.eye(3) if axes is None else unit(np.array(axes, float))
         center = np.array(center, float)
-        if self.lod == 2 and keep:
+        if self.lod == 2 and keep and not self.fine:
             planes = planes[:keep]
         bm = convex(planes, weld=max(0.8, 0.8 * bevel))
         bevels = set()
-        if self.lod == 0 and bevel > 0:
+        if self.lod <= self.fine and bevel > 0:
             res = bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bevel, offset_type="OFFSET", segments=1, profile=0.5, affect="EDGES",
                                   clamp_overlap=True)
             bevels = set(res["faces"])
@@ -203,15 +204,17 @@ class Scenery(Kit):
 
         `drop` = cuánto puede subir o bajar la piedra respecto a `center`; más allá (un escalón), la mata se encoge.
         """
-        r = self.seed(until)
+        r = self.seed(2 if self.fine else until)
         if r is None:
             return
         rad = np.broadcast_to(np.asarray(radius, float), (2,))
         rng = np.random.RandomState(seed)
         phase = rng.uniform(0, 6.28, 3)
         spokes, rings = {0: (14, (0.0, 0.42, 0.78, 0.95, 1.0)), 1: (9, (0.0, 0.62, 1.0)), 2: (6, (0.0, 1.0))}[self.lod]
+        if self.lod and self.fine:                             # mismo contorno que el LOD 0
+            spokes, rings = 14 if self.lod == 1 else 9, (0.0, 0.78, 1.03)
         tree = self.tree()
-        lift = {0.0: 1.0, 0.42: 0.94, 0.62: 0.86, 0.78: 0.66, 0.95: 0.26, 1.0: -0.30}
+        lift = {0.0: 1.0, 0.42: 0.94, 0.62: 0.86, 0.78: 0.66, 0.95: 0.26, 1.0: -0.30, 1.03: -0.30}
         center = np.array(center, float)
         first = None
         grid = []
@@ -271,14 +274,17 @@ class Scenery(Kit):
         else:
             turn = r.uniform(0, 6.28)
             normals = np.array([[math.cos(turn + i * 0.7), math.sin(turn + i * 0.7), 0.15] for i in range(len(path))])
-        self.tube("Leaves", path, np.linspace(stem, stem * 0.45, len(path)), sides=4 if self.lod == 0 else 3, tone=0.05, shade=0.7, until=1)
+        if self.lod and self.fine:
+            self.ribbon(path, normals, stem)
+        else:
+            self.tube("Leaves", path, np.linspace(stem, stem * 0.45, len(path)), sides=4 if self.lod == 0 else 3, tone=0.05, shade=0.7, until=1)
         dist = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
         count = max(2, int(dist[-1] / gap))
         if self.seed(until) is None:
             return
         for i in range(count):
             q = r.rand(6)
-            if self.lod and i % (2 * self.lod):
+            if self.lod and not self.fine and i % (2 * self.lod):
                 continue
             s = dist[-1] * (i + 0.5 + 0.5 * (q[0] - 0.5)) / count
             p = np.array([np.interp(s, dist, path[:, a]) for a in range(3)])
@@ -286,10 +292,24 @@ class Scenery(Kit):
             n, along = unit(normals[j]), unit(path[j] - path[j - 1])
             side = np.cross(n, along) * (1 if i % 2 else -1)
             face = unit(n + side * (q[1] - 0.5) * 0.7 + Z * 0.25)
-            size = (leaf[0] + (leaf[1] - leaf[0]) * q[2]) * (1.0 - 0.35 * s / dist[-1]) * (1.0, 1.42, 1.95)[self.lod]
+            size = (leaf[0] + (leaf[1] - leaf[0]) * q[2]) * (1.0 - 0.35 * s / dist[-1]) * ((1.0, 1.03, 1.03) if self.fine else (1.0, 1.42, 1.95))[self.lod]
             head = unit(side * (0.7 + 0.5 * q[3]) - Z * (0.55 + 0.4 * q[4]) + n * 0.30)
             self.leaf(p + n * 0.6, head, face, size, size * 0.82, q[5], wind=(0.0, wind if not hang else 0.35 * s / dist[-1] + 0.1), shade=0.95,
                       droop=0.22)
+
+    def ribbon(self, path, normals, stem):
+        """Tallo de los LOD lejanos: una cinta pegada a la piedra, en el sitio del tubo."""
+        if self.seed(1) is None:
+            return
+        keep = sorted({*range(0, len(path), 3), len(path) - 1})
+        co, no, uv = [], [], []
+        for i in keep:
+            along = unit(path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)])
+            side = unit(np.cross(normals[i], along)) * stem * (1.0 - 0.55 * i / (len(path) - 1))
+            co += [path[i] - side - normals[i] * 0.4, path[i] + side - normals[i] * 0.4]
+            no += [normals[i]] * 2
+            uv += [(i / 10, 0.0), (i / 10, 0.03)]
+        self.put("Leaves", co, no, uv, [t for i in range(0, 2 * len(keep) - 2, 2) for t in ((i, i + 1, i + 3), (i, i + 3, i + 2))], 0.05, 0.0, 0.7)
 
     def ground_moss(self, low=-10.0, high=38.0, amount=0.75):
         """Musgo pintado que sube desde el suelo por la piedra."""
@@ -350,7 +370,8 @@ def run(args, spec, repo, out_root, report, bld, budget, builders, sheets, sinks
                 kits[vil.lod_name(n, lod)] = k
                 if checks and not getattr(k, "free", False):
                     report["parts"][vil.lod_name(n, lod)], errs = vil.check_parts(vil.lod_name(n, lod), k)
-                    errors += errs
+                    errors += errs + lod_kit.check(vil.lod_name(n, lod), k)
+        report["far_lods"] = {n: k.report for n, k in kits.items() if hasattr(k, "report")}
         whole = {n: kits[n].finish(n).to_object(n) for n in names if "_LOD" not in n}
         c.save_blend(blend)                                    # solo el LOD 0: los demás los rehace siempre el guion
         objs = {n: whole[n] if n in whole else kits[n].finish(n).to_object(n) for n in names}

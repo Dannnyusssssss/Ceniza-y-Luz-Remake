@@ -17,18 +17,20 @@ import bpy
 import numpy as np
 
 import common as c
+import lod_kit
 import nature as nat
 from nature import smooth, unit
 from village_house import house
 from village_kit import Frame, Kit, X, Y, Z
 from village_stall import goods, lantern, stall
 
-BUDGET = {"SM_WallA": (3500, 900, 150), "SM_WallB": (3500, 900, 150), "SM_WallEnd": (3500, 900, 150), "SM_HouseA": (16000, 5000, 1200),
+BUDGET = {"SM_WallA": (3500, 1950, 750), "SM_WallB": (3500, 1950, 750), "SM_WallEnd": (3500, 950, 420), "SM_HouseA": (16000, 5000, 1200),
           "SM_Stall": (8000, 2000, 400), "SM_StallGoods": (5000, 1200), "SM_Lantern": (2500, 600), "SM_CurbA": (120, 40),
           "SM_CurbB": (120, 40),
           "SM_CurbC": (120, 40), "SM_ShrubA": (900, 250), "SM_FlowersA": (260, 80), "SM_FlowersB": (260, 80)}
 FOLIAGE_MESHES = ("SM_ShrubA", "SM_FlowersA", "SM_FlowersB")
 SEGMENT = 320.0
+TIGHT = 2.4                             # lo que se abre cada junta del pilar en el LOD 2, sin biseles
 
 
 def lod_name(name, lod):
@@ -104,7 +106,7 @@ def stone(k, fr, sign, line, i, j, x0, x1, s0, s1, r):
         pts = [(-sign * x, z) for x, z in part]
         if sign > 0:
             pts = pts[::-1]
-        k.pillow("Stone", fr, pts, 26.0, proud + r.uniform(-1, 1), bevel=5.0, tilt=0.09, until=1)
+        k.pillow("Stone", fr, pts, 26.0, proud + r.uniform(-1, 1), bevel=5.0, tilt=0.09, thin=True)
 
 
 def coping(k, r, low):
@@ -121,7 +123,7 @@ def coping(k, r, low):
               (0, 0, 1)]
         if i == low:                                           # falta una losa: dos cantos sueltos en su sitio
             k.cobble("Stone", ((x0 * 2 + x1) / 3 - 2, 12, 162), (26, 40, 24), bump=0.2)
-            k.cobble("Stone", ((x0 + 2 * x1) / 3 + 1, -16, 160), (24, 34, 18), bump=0.2, until=0)
+            k.cobble("Stone", ((x0 + 2 * x1) / 3 + 1, -16, 160), (24, 34, 18), bump=0.2)
             continue
         k.box("Stone", ((x0 + x1) / 2, r.uniform(-2, 2), 155 + h / 2), (x1 - x0 - 2.4, 93 + r.uniform(-4, 5), h), axes=ax, bevel=7.0,
               jitter=2.6, skip="z", wear=0.8)
@@ -130,23 +132,21 @@ def coping(k, r, low):
 def wall(variant, lod):
     seed = 4600 + variant * 50
     k = Kit(seed, lod)
-    k.box("Stone", (0, 0, 72), (SEGMENT, 62, 170), bevel=0, tone=0.2, shade=0.45 if lod < 2 else 0.9, skip="z")
+    k.fine = 2 if lod else 0                                   # las mismas losas y piedras en todos los LOD
+    k.box("Stone", (0, 0, 72), (SEGMENT, 62, 170), bevel=0, tone=0.2, shade=0.45, skip="z")
     for sign in (-1, 1):
         k.rng.seed(seed + 5 + sign)
         wall_side(k, sign, seed + 10 + sign)
-        if lod == 2:
-            r = np.random.RandomState(seed + sign)
-            grid = [[(x, sign * 42.0, z) for z in (-13, 74, 158)] for x in np.linspace(-SEGMENT / 2, SEGMENT / 2, 5)]
-            tone = r.uniform(0.2, 0.8, (5, 3))
-            tone[-1] = tone[0] = 0.5
-            k.sheet("Stone", grid, Y * sign, tones=tone, shade=0.88)
     k.rng.seed(seed + 9)
     coping(k, np.random.RandomState(seed + 9), 3 if variant else -1)
     if variant:                                                # la losa caída, al pie del muro
         k.cobble("Stone", (38, -61, 6), (46, 30, 26), axes=[(0.93, 0.33, 0.10), (-0.33, 0.93, 0.12), (0, 0, 1)], bump=0.18, rings=7,
-                 arc=9, until=0)
-        k.cobble("Stone", (84, -54, 3), (22, 17, 15), axes=[(0.6, -0.8, 0), (0.8, 0.6, 0), (0, 0, 1)], bump=0.18, until=0)
+                 arc=9)
+        k.cobble("Stone", (84, -54, 3), (22, 17, 15), axes=[(0.6, -0.8, 0), (0.8, 0.6, 0), (0, 0, 1)], bump=0.18)
     k.bake(reach=45.0, extra=Shifted(k), only=("Stone",))
+    if lod:
+        lod_kit.prune(k)
+        lod_kit.match(k, wall(variant, 0), tone_of=(0,), beside=Shifted(k))
     return k
 
 
@@ -154,7 +154,10 @@ def wall_end(lod):
     """Pilar de remate: sillares grandes alternados, base ancha y tapa a cuatro aguas."""
     k = Kit(4720, lod)
     r = np.random.RandomState(4721)
-    k.box("Stone", (0, 0, 92), (90, 90, 196), bevel=0, tone=0.25, shade=0.55 if lod < 2 else 0.95, skip="zZ")
+    k.fine = 2 if lod else 0
+    k.box("Stone", (0, 0, 92), (90, 90, 196), bevel=0, tone=0.25, shade=0.55, skip="zZ")
+    joints = (0, *(lod_kit.backing(k, ((0, 0, 9), (106, 102, 46))) if lod == 2 else ()))
+    tight = TIGHT if lod == 2 else 0.0                           # sin biseles, la junta se abre lo que ellos ocupaban
     zs = (-14, 34, 66, 100, 132, 164, 186)
     for i, (z0, z1) in enumerate(zip(zs, zs[1:])):
         size = (124.0, 120.0) if i == 0 else (106.0 + r.uniform(-2, 2), 106.0 + r.uniform(-2, 2))
@@ -163,17 +166,20 @@ def wall_end(lod):
         for sx, sy, wx, wy in ((-1, -1, a, b), (1, -1, b, a), (1, 1, a, b), (-1, 1, b, a)):  # molinete: juntas nunca alineadas
             w = (size[0] * wx - 1.6, size[1] * wy - 1.6)
             grow = r.uniform(-1.5, 2.5)
-            k.box("Stone", (sx * (size[0] / 2 - w[0] / 2 + grow), sy * (size[1] / 2 - w[1] / 2 + grow), (z0 + z1) / 2),
-                  (*w, z1 - z0 - 1.8), bevel=5.0, jitter=1.8,
-                  skip="z" if i == 0 else "", wear=0.8, until=1)
+            k.box("Stone", (sx * (size[0] / 2 - w[0] / 2 + grow + tight / 2), sy * (size[1] / 2 - w[1] / 2 + grow + tight / 2), (z0 + z1) / 2),
+                  (w[0] - tight, w[1] - tight, z1 - z0 - 1.8 - 2 * tight), bevel=5.0 if lod < 2 else 0.0, jitter=1.8,
+                  skip="z" if i == 0 else "", wear=0.8)
     k.box("Stone", (0, 0, 194), (130, 128, 18), bevel=5.5, jitter=1.8, wear=0.9)
     root2 = math.sqrt(2)
     k.lathe("Stone", [(57 * root2, 202), (54 * root2, 209), (20 * root2, 226), (0, 230)], 4, (0, 0, 0), phase=math.pi / 4, facet=True,
             reduce=False,
             wear=(0, 0.7, 0.3, 0.3))
-    k.lathe("Stone", [(13, 220), (15, 228), (20, 236), (20.5, 246), (15, 255), (0, 260)], 10, (0, 0, 0), crease=70,
-            wear=(0, 0.2, 0.2, 0.2, 0.2, 0.2), until=1)
+    k.lathe("Stone", [(13, 220), (15, 228), (20, 236), (20.5, 246), (15, 255), (0, 260)], 10 if lod < 2 else 7, (0, 0, 0), crease=70,
+            wear=(0, 0.2, 0.2, 0.2, 0.2, 0.2))
     k.bake(reach=45.0)
+    if lod:
+        lod_kit.prune(k)
+        lod_kit.match(k, wall_end(0), tone_of=joints)
     return k
 
 
@@ -442,13 +448,16 @@ def run(args, spec, repo, out_root, report, bld):
     export_dir = os.path.join(out_root, "Art", "export")
     errors = []
     report["parts"] = {}
+    before = {}
     if args.mode == "generate":
+        before = nat.exported(bld, export_dir, NAMES)
         c.reset_scene()
         meshes = build()
+        report["far_lods"] = {n: k.report for n, k in meshes.items() if hasattr(k, "report")}
         for n, k in meshes.items():
             if not n.startswith(FOLIAGE_MESHES):
                 report["parts"][n], errs = check_parts(n, k)
-                errors += errs
+                errors += errs + lod_kit.check(n, k)
         objs = {n: k.finish(n).to_object(n) for n, k in meshes.items()}
         c.save_blend(blend)
     else:
@@ -459,9 +468,8 @@ def run(args, spec, repo, out_root, report, bld):
         nat.SLOTS.update({n: tuple(m.name for m in o.data.materials) for n, o in objs.items()})
     source = {n: nat.arrays(o) for n, o in objs.items()}
     if args.mode != "previews":
-        report["faces"] = {}
+        report["written"], report["faces"] = nat.export_changed(export_dir, objs, before), {}
         for n, o in objs.items():
-            c.export_fbx(os.path.join(export_dir, f"{n}.fbx"), [o])
             back, thin = check_faces(o)
             report["faces"][n] = {"reversed": back, "degenerate": thin}
             if back or thin:

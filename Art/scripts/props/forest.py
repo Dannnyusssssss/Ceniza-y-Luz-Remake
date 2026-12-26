@@ -11,6 +11,7 @@ import math
 
 import numpy as np
 
+import lod_kit
 import scenery_kit as sk
 from nature import smooth, unit
 from sanctuary import lods, spike
@@ -18,8 +19,8 @@ from scenery_kit import Scenery, block_planes, rock_planes
 from village import stem
 from village_kit import Frame, X, Y, Z
 
-BUDGET = {"SM_RockA": (360, 130), "SM_RockB": (800, 260, 110), "SM_RockC": (1300, 420, 140), "SM_RuinWallA": (2400, 760, 200),
-          "SM_RuinWallB": (2400, 760, 200), "SM_RuinEnd": (1500, 420, 130), "SM_RuinPillar": (2400, 720, 200), "SM_StandingStone": (900, 260, 90),
+BUDGET = {"SM_RockA": (360, 130), "SM_RockB": (800, 260, 110), "SM_RockC": (1300, 420, 140), "SM_RuinWallA": (2400, 1050, 430),
+          "SM_RuinWallB": (2400, 1050, 430), "SM_RuinEnd": (1500, 600, 250), "SM_RuinPillar": (2400, 720, 200), "SM_StandingStone": (900, 260, 90),
           "SM_MushroomsA": (960, 240), "SM_FlowersC": (300, 90)}
 MODULE = 250.0
 
@@ -70,6 +71,21 @@ class Beside:
         self.faces = list(k.faces) + [tuple(i + len(co) for i in f) for f in k.faces]
 
 
+def tight(k, planes, sides):
+    """LOD 2 sin biseles: la junta se abre lo que ellos ocupaban, y se ve el fondo. `sides` = planos que retroceden (4, el asiento)."""
+    if k.fine and k.lod == 2:
+        for i in sides:
+            planes[i] = (planes[i][0], planes[i][1] - (3.2 if i == 4 else 1.8))
+    return planes
+
+
+def finer(k, base, tone_of=(), beside=None):
+    """Remate de los LOD 1 y 2: sin caras tapadas y con el color del LOD 0."""
+    if k.lod:
+        lod_kit.prune(k)
+        lod_kit.match(k, base(), tone_of=tone_of, beside=beside)
+
+
 def sill(k, x0, x1, z0, z1, r, seam=(False, False), chips=2, thick=106.0, cut=None):
     """Sillar que cruza todo el muro. `seam` = extremos que casan con el módulo vecino; `cut` = plano de rotura."""
     half = np.array([(x1 - x0) / 2 - 0.5, thick / 2 + r.uniform(-1.5, 3.0), (z1 - z0) / 2 - 0.4])
@@ -79,7 +95,8 @@ def sill(k, x0, x1, z0, z1, r, seam=(False, False), chips=2, thick=106.0, cut=No
             planes[0 if s < 0 else 1] = (X * s, float(half[0]))
     if cut is not None:
         planes.append(cut)
-    k.chisel("Stone", planes, ((x0 + x1) / 2, r.uniform(-1.5, 1.5), (z0 + z1) / 2), bevel=4.2, floor=-20.0, keep=7 if cut else 6, wear=0.85)
+    tight(k, planes, (0, 1, 4) if z0 in COURSES[:-1] and z1 in COURSES else (0, 1))
+    k.chisel("Stone", planes, ((x0 + x1) / 2, r.uniform(-1.5, 1.5), (z0 + z1) / 2), bevel=4.2 if k.lod < 2 else 0.0, floor=-20.0, keep=7 if cut else 6, wear=0.85)
 
 
 # Cortes interiores de cada hilada y lo que queda de la cuarta: (x0, x1, alto, inclinación de la rotura).
@@ -92,14 +109,20 @@ def ruin_wall(variant, lod=0):
     k = Scenery(seed, lod)
     r = np.random.RandomState(seed + 1)
     inner, crown = RUINS[variant]
-    k.box("Stone", (0, 0, 44), (MODULE, 86, 144), bevel=0, tone=0.2, shade=0.5 if lod < 2 else 0.9, skip="xXzZ" if lod < 2 else "xXz")
+    k.fine = 2 if lod else 0
+    k.box("Stone", (0, 0, 44), (MODULE, 86, 144), bevel=0, tone=0.2, shade=0.5, skip="xXzZ")
+    joints = (0,)
+    if lod:                                                    # detrás de la última hilada no hay nada: sin caras interiores se vería el otro lado
+        upper = [((0, 0, 148), (MODULE, 90, 60))] if variant == 0 else [((-96, 0, 122), (50, 90, 8)), ((78, 0, 122), (92, 90, 8))]
+        joints += lod_kit.backing(k, *([((0, 0, 46), (MODULE, 90, 148))] if lod == 2 else []), *upper)
     for i, (z0, z1) in enumerate(zip(COURSES, COURSES[1:])):
         cuts = [-MODULE / 2 + BORDER[i], *inner[i], MODULE / 2 + BORDER[i]]
         for j, (x0, x1) in enumerate(zip(cuts, cuts[1:])):
             if variant == 1 and i == 2 and j == 1:             # el hueco: un trozo de sillar y cascotes
                 sill(k, x0, x0 + 46, z0, z0 + 40, r, chips=1, cut=(unit(np.array([0.75, 0.1, 1.0])), 14.0))
                 for n, (x, y, z, size) in enumerate(((8, 22, 128, 24), (2, -24, 127, 22), (18, -2, 131, 17))):
-                    k.chisel("Stone", rock_planes((size, size * 0.8, size * 0.62), r, 11) + [(-Z, z - 114.0)], (x, y, z), bevel=2.2, until=1)
+                    k.chisel("Stone", rock_planes((size, size * 0.8, size * 0.62), r, 11) + [(-Z, z - 114.0)], (x, y, z), bevel=2.2 if lod < 2 else 0.0,
+                             until=2 if lod else 1)
                 continue
             cut = None
             if variant == 1 and i == 2 and j == 0:
@@ -125,6 +148,7 @@ def ruin_wall(variant, lod=0):
     k.ground_moss(high=34.0, amount=0.85)
     k.bake(reach=55.0, extra=Beside(k))
     trim(k, 64.5)
+    finer(k, lambda: ruin_wall(variant, 0), joints, Beside(k))
     return k
 
 
@@ -144,21 +168,25 @@ def stack(k, r, levels, sizes, chips=2):
             size[axis] = whole * share - 0.8
             at = [r.uniform(-1, 1), r.uniform(-1, 1), (z0 + z1) / 2]
             at[axis] = s * (whole / 2 - size[axis] / 2)
-            k.chisel("Stone", block_planes(size, r, chips, 0.15, lean=0.02), at, bevel=4.4, floor=-20.0, keep=6, wear=0.85)
+            k.chisel("Stone", tight(k, block_planes(size, r, chips, 0.15, lean=0.02), (2 * axis + (s < 0), 4)), at,
+                     bevel=4.4 if k.lod < 2 or not k.fine else 0.0, floor=-20.0, keep=6, wear=0.85)
 
 
 def ruin_end(lod=0):
     k = Scenery(6200, lod)
     r = np.random.RandomState(6201)
+    k.fine = 2 if lod else 0
+    joints = lod_kit.backing(k, ((0, 0, 75), (109, 109, 206)), ((0, 0, 7), (119, 119, 72))) if lod == 2 else ()
     stack(k, r, (-28, 46, 106, 164), ((134, 134), (125, 125), (122, 122)))
     k.chisel("Stone", block_planes((122, 122, 58), r, 1, 0.2) + [(unit(np.array([0.55, 0.30, 1.0])), 20.0), (unit(np.array([-0.5, 0.8, 0.7])), 48.0)],
-             (0, 0, 193), bevel=4.6, keep=8)
+             (0, 0, 193), bevel=4.6 if lod < 2 else 0.0, keep=8)
     k.cushion((-18, -30, 214), (30, 26), 6.0, 61, drop=22.0, until=2)
     k.cushion((58, -58, 47), (10, 12), 3.0, 62)
     k.creeper([(-40, -58, 200), (-46, -64, 168), (-34, -64, 128), (-42, -65, 88), (-30, -66, 50)], 63, leaf=(11, 16), gap=7.0)
     k.ground_moss(high=34.0, amount=0.85)
     k.bake(reach=55.0)
     trim(k, 69.5)
+    finer(k, lambda: ruin_end(0), joints)
     return k
 
 

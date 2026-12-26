@@ -31,7 +31,7 @@ TEMP = "/Game/Developers/VillageImport"
 ENV = env.ENV
 F3 = env.F3
 # name -> distances in cm where each following LOD takes over. Far enough not to be noticed: LOD1 of the flowers changes
-# their silhouette and LOD2 of the wall is almost smooth (but steadier than its joints seen from farther than 40 m).
+# their silhouette. The LODs of the wall keep its stones and joints with less bevel; they differ at the edges of the joints.
 MESHES = {
     "SM_WallA": (2500, 4200), "SM_WallB": (2500, 4200), "SM_WallEnd": (2500, 4200),
     "SM_HouseA": (3500, 7500), "SM_Stall": (2800, 6000), "SM_StallGoods": (2200,), "SM_Lantern": (2500,),
@@ -245,11 +245,25 @@ def build_materials():
 # Meshes
 # ---------------------------------------------------------------------------
 
-def import_meshes(materials):
+def current_materials(path):
+    """Slot name -> material of a mesh already imported, to reimport it without rebuilding any material."""
+    mesh = unreal.load_asset(path)
+    if mesh is None:
+        raise RuntimeError("Falta " + path)
+    return {str(s.material_slot_name): s.material_interface for s in mesh.static_materials}
+
+
+def import_meshes(materials, only=None):
+    """only: names to reimport, each keeping the materials it has."""
     eal.make_directory(DEST)
     lod_tool = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
     for name, distances in MESHES.items():
-        used = dict(materials, Leaves=materials["ShrubLeaves"]) if name == "SM_ShrubA" else materials
+        if only is not None:
+            if name not in only:
+                continue
+            used = current_materials(DEST + "/" + name)
+        else:
+            used = dict(materials, Leaves=materials["ShrubLeaves"]) if name == "SM_ShrubA" else materials
         mesh = nature.import_fbx(name, DEST)
         nature.assign(mesh, used)
         nanite = mesh.get_editor_property("nanite_settings")
@@ -289,6 +303,11 @@ def set_lods():
 
 
 def run():
+    if os.environ.get("CENIZA_MESHES"):  # only these meshes (comma separated), with the materials they already have
+        import_meshes(None, os.environ["CENIZA_MESHES"].split(","))
+        finish_compilation()
+        unreal.log("VILLAGE meshes done")
+        return
     if os.environ.get("CENIZA_LODS_ONLY"):
         set_lods()
         unreal.log("VILLAGE LODs done")

@@ -20,6 +20,7 @@ from nature import smooth, unit
 
 CANON = ("Stone", "Wood", "WoodDark", "Plaster", "Roof", "Metal", "Cloth", "Glow", "Glass", "Leaves", "Petals")
 FOLIAGE = ("Leaves", "Petals")
+FAR_RIM = (1.0, 0.20)                   # piedra de una pared en el LOD 2: cuánto encoge (cm) y cuánto abre la normal del borde
 X, Y, Z = np.eye(3)
 
 
@@ -44,7 +45,9 @@ class Kit(nat.Mesh):
         super().__init__()
         self.rng = np.random.RandomState(seed)
         self.lod = lod
+        self.fine = 0                                          # último LOD en el que las piezas conservan sus biseles
         self.part, self.part_of = -1, []
+        self.hidden = []                                       # caras que solo sujetan la pieza en los LOD lejanos
 
     # --- Base ---------------------------------------------------------------------------------------------------
 
@@ -86,7 +89,7 @@ class Kit(nat.Mesh):
         at = lambda c: c[0] * 4 + c[1] * 2 + c[2]
         grain = int(np.argmax(half))
         shift = r.uniform(0, 4, 2)
-        b = 0.0 if self.lod else min(bevel, 0.42 * float(half.min()) * 2)
+        b = 0.0 if self.lod > self.fine else min(bevel, 0.42 * float(half.min()) * 2)
         gone = {("xyz".index(ch.lower()), int(ch.isupper())) for ch in skip}
         verts, normals = {}, {}
         for a in range(3):
@@ -207,8 +210,13 @@ class Kit(nat.Mesh):
                 self.put(slot, ring, [alongs[i] * sign] * len(ring), uv, [(0, j, j + 1) for j in range(1, len(ring) - 1)], tone, 0.0,
                          shade)
 
-    def pillow(self, slot, fr, quad, d0, d1, bevel=4.0, tilt=0.07, tone=None, shade=1.0, wear=0.8, until=2, cut=0.24, plain=False):
-        """Piedra de una pared: cuadrilátero en el plano `fr` con esquinas gastadas, cantos redondos y cara algo inclinada (`plain`: sin gastar)"""
+    def pillow(self, slot, fr, quad, d0, d1, bevel=4.0, tilt=0.07, tone=None, shade=1.0, wear=0.8, until=2, cut=0.24, plain=False,
+               thin=False):
+        """Piedra de una pared: cuadrilátero en el plano `fr` con esquinas gastadas, cantos redondos y cara algo inclinada (`plain`: sin gastar).
+
+        `thin` = los LOD 1 y 2 conservan el contorno y el sitio del LOD 0: el 1 pierde los costados (los quita `lod_kit.prune`, ya
+        comprobado el apoyo) y el 2, además, el canto redondo.
+        """
         r = self.seed(until)
         if r is None:
             return
@@ -219,7 +227,7 @@ class Kit(nat.Mesh):
         turn = r.uniform(-tilt, tilt, 2)
         turn = np.clip(turn, -5.0 / span, 5.0 / span)
         n = unit(fr.n - fr.u * turn[0] - fr.v * turn[1])
-        full = self.lod == 0 and not plain
+        full = (self.lod == 0 or thin) and not plain
         if full:
             outline = []
             for i in range(4):
@@ -240,7 +248,15 @@ class Kit(nat.Mesh):
         lift = lambda q: d1 + (q - mid) @ turn
         inner = outline - away * np.minimum(bevel * 1.25, 0.45 * np.linalg.norm(rel, axis=1))[:, None]
         side = fr.u * away[:, :1] + fr.v * away[:, 1:]
-        if full:
+        if full and self.lod:
+            rings = [(outline, lift(outline) - bevel, side * 0.72 + n * 0.62, wear, 0.92),
+                     (inner, lift(inner), side * 0.20 + n, 0.12, 1.0)] if self.lod == 1 else [
+                         (outline - away * FAR_RIM[0], lift(outline), side * FAR_RIM[1] + n, 0.12, 1.0)]
+            rim = [fr.p(q[0], q[1], h) for h in (d0, rings[0][1]) for q, h in zip(rings[0][0], np.broadcast_to(h, (m,)))]
+            self.hidden += range(len(self.faces), len(self.faces) + 2 * m)
+            self.put(slot, rim, [fr.n] * (2 * m), [(0, 0)] * (2 * m),
+                     [t for i in range(m) for t in ((i, (i + 1) % m, m + (i + 1) % m), (i, m + (i + 1) % m, m + i))], tone, 0.0, 0.62 * shade)
+        elif full:
             rings = [(outline, np.full(m, d0), side * 1.0 + fr.n * 0.15, 0.0, 0.62),
                      (outline, lift(outline) - bevel, side * 0.72 + n * 0.62, wear, 0.92),
                      (inner, lift(inner), side * 0.20 + n, 0.12, 1.0)]
@@ -252,7 +268,7 @@ class Kit(nat.Mesh):
             for q, h, nv, aw in zip(pts, dd, nn, away):
                 co.append(fr.p(q[0], q[1], h))
                 no.append(nv)
-                spread = q + aw * (len(rings) - 1 - k) * 3.0
+                spread = q + aw * (max(len(rings), 2) - 1 - k) * 3.0
                 uv.append(spread / 100 + shift)
                 g.append(wr)
                 b.append(sh)
@@ -273,7 +289,9 @@ class Kit(nat.Mesh):
         tone = r.rand() if tone is None else tone
         ax = np.eye(3) if axes is None else unit(np.array(axes, float))
         half = np.array(size, float) / 2
-        if self.lod:
+        if self.lod and self.fine:                             # se reconoce la misma piedra
+            rings, arc = (max(4, rings - 2), max(6, arc - 2)) if self.lod == 1 else (4, 5)
+        elif self.lod:
             rings, arc = (3, 5) if self.lod == 1 else (2, 4)
         span = math.radians(196) if open_bottom else 2 * math.pi * (1 - 1 / arc)
         th0 = math.radians(-8) if open_bottom else 0.0
@@ -322,7 +340,7 @@ class Kit(nat.Mesh):
         if r is None:
             return
         tone = r.rand() if tone is None else tone
-        if self.lod and reduce:
+        if self.lod > self.fine and reduce:
             sides = max(4, int(round(sides * (0.55 if self.lod == 1 else 0.4))))
         axis = unit(np.array(axis, float))
         e1, e2 = nat.tangents(axis)
@@ -591,8 +609,9 @@ class Kit(nat.Mesh):
 
     def loose(self, support=None, near=1.2):
         """Piezas que no tocan a ninguna otra ni al suelo (o a `support`): no debe haber ninguna."""
-        co = [tuple(p) for p in self.co]
-        faces, owner = list(self.faces), list(self.part_of)
+        whole = getattr(self, "whole", self)                   # antes de quitar las caras tapadas
+        co = [tuple(p) for p in whole.co]
+        faces, owner = list(whole.faces), list(whole.part_of)
         rest = max(owner) + 1
         if support is not None:
             base = len(co)

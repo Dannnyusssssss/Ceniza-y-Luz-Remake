@@ -149,13 +149,19 @@ def mushroom_instance(master):
 # Meshes
 # ---------------------------------------------------------------------------
 
-def import_meshes(lumbre, forest):
+def import_meshes(lumbre, forest, only=None):
+    """only: names to reimport, each keeping the materials it has."""
     lod_tool = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
     for name, (folder, distances) in MESHES.items():
-        eal.make_directory(folder)
-        used = dict(forest if folder == FOREST else lumbre)
-        if name in ("SM_HouseB", "SM_HouseD"):
-            used["Roof"] = lumbre["Roof" + name[-1]]
+        if only is not None:
+            if name not in only:
+                continue
+            used = village.current_materials(folder + "/" + name)
+        else:
+            eal.make_directory(folder)
+            used = dict(forest if folder == FOREST else lumbre)
+            if name in ("SM_HouseB", "SM_HouseD"):
+                used["Roof"] = lumbre["Roof" + name[-1]]
         mesh = nature.import_fbx(name, folder)
         nature.assign(mesh, used)
         nanite = mesh.get_editor_property("nanite_settings")
@@ -224,6 +230,11 @@ def import_clip():
 
 
 def run():
+    if os.environ.get("CENIZA_MESHES"):  # only these meshes (comma separated), with the materials they already have
+        import_meshes(None, None, os.environ["CENIZA_MESHES"].split(","))
+        finish_compilation()
+        unreal.log("SCENERY meshes done")
+        return
     if os.environ.get("CENIZA_LODS_ONLY"):
         lod_tool = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
         for name, (folder, distances) in MESHES.items():
