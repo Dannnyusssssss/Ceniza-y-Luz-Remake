@@ -14,6 +14,7 @@ Requisitos: Blender (versión fija del proyecto) y la variable de entorno `BLEND
 | `./Scripts/art.ps1` | Todo, en orden: Alba, Ciro, Blade, Dummy, Anims, Brumilla, Acechador, Coloso, Tirador, Projectile |
 | `./Scripts/art.ps1 -Only Ciro` | Un modelo (`Alba`, `Ciro`, `Blade`, `Dummy`, `Anims`, `Brumilla`, `Acechador`, `Coloso`, `Tirador`, `Projectile`) |
 | `./Scripts/art.ps1 -Only Sanctuary` | Escenario: `Nature`, `Village`, `Sanctuary`, `Forest`, `Puzzles`, `Trees`, `Houses`; y `NpcAnims`, el reposo de los vecinos |
+| `./Scripts/art.ps1 -Only Swamp` | Entorno por zonas: `Swamp` (Ciénaga de Ecos) y `Cave` (Cueva de Prisma) |
 | `./Scripts/art.ps1 -NoPreviews` | Sin vistas previas (más rápido) |
 | `./Scripts/art.ps1 -PreviewsOnly` | Solo las vistas previas, desde los `.blend` existentes |
 | `./Scripts/art.ps1 -OutRoot <carpeta>` | Escribe `.blend`, FBX y texturas en `<carpeta>\Art\...` (pruebas) |
@@ -621,6 +622,108 @@ pilares y piedra hincada).
 - **Colisión:** solo las rocas (una envolvente convexa ceñida; la malla sobresale como mucho 4 cm) y los troncos. El resto
   no tiene: la dan los `blocks`.
 - **`A_NpcIdle`:** en `/Game/Characters/Shared/Anims/`, sobre `SKEL_Twins`, en bucle y sin movimiento de raíz.
+
+## Ciénaga y Cueva
+
+Mismas reglas que las ruinas: geometría opaca con normales propias, UV0 en metros, sin texturas. Piezas comunes en `props/zone_kit.py`
+(madera viva, pieles de terreno, peñas, símbolos y LOD lejanos) y vistas previas en `props/zone_preview.py`. El `.blend` guarda el
+LOD 0. El importador invierte el eje Y: aquí las orientaciones son ya las de Unreal.
+
+| Orden | Malla | Triángulos por LOD | Medidas (cm: X × Y y alturas) | Ranuras |
+|---|---|---|---|---|
+| `Swamp` | `SM_SwampTreeA` | 9 853 / 5 959 / 2 819 / 1 400 | 713 × 766, z −19 a 740 | `Bark`, `Leaves` |
+| | `SM_SwampTreeB` | 6 804 / 3 716 / 1 767 / 835 | 651 × 610, z −16 a 1052 | `Bark`, `Leaves` |
+| | `SM_SwampRootsA` | 632 / 304 | 240 × 171, z −28 a 91 | `Bark` |
+| | `SM_SwampRootsB` | 732 / 344 | 138 × 137, z −21 a 64 | `Bark` |
+| | `SM_ReedsA` | 452 / 220 | 172 × 141, z −12 a 158 | `Leaves`, `Petals` |
+| | `SM_ReedsB` | 168 | 124 × 132, z −12 a 52 | `Leaves` |
+| | `SM_LilyPadsA` | 266 | 171 × 134, z 1 a 14 | `Leaves`, `Petals` |
+| | `SM_LilyPadsB` | 156 | 126 × 108, z 0 a 6 | `Leaves` |
+| | `SM_SwampShoreA` | 1 084 / 286 | 200 × 124, z −56 a 16 | `Stone`, `Bark`, `Mud` |
+| | `SM_SwampShoreB` | 1 057 / 299 | 200 × 117, z −56 a 14 | `Stone`, `Mud` |
+| | `SM_SwampShoreCorner` | 953 / 248 | 182 × 182, z −56 a 14 | `Stone`, `Bark`, `Mud` |
+| | `SM_SwampWater` | 18 | 800 × 1400, z 0 | `Water` |
+| | `SM_PuzzleTorch` | 3 314 / 718 | 161 × 144, z −74 a 252 | `Stone`, `Metal` |
+| | `SM_TorchFlame` | 360 | 48 × 45, z 191 a 266 | `Glow` |
+| | `SM_MarkSun` | 220 | 64 × 7, z −32 a 32 | `Glow` |
+| | `SM_MarkMoon` | 148 | 51 × 7, z −32 a 32 | `Glow` |
+| | `SM_MarkStar` | 80 | 64 × 7, z −32 a 32 | `Glow` |
+| | `SM_AbilityShrine` | 2 424 / 604 | 193 × 194, z −29 a 217 | `Stone`, `Glow`, `Crystal` |
+| `Cave` | `SM_CaveWallA` | 1 823 / 464 | 506 × 185, z −103 a 1490 | `Stone` |
+| | `SM_CaveWallB` | 1 995 / 580 | 507 × 181, z −124 a 1472 | `Stone`, `Crystal` |
+| | `SM_CaveWallCorner` | 2 307 / 596 | 358 × 361, z −119 a 1518 | `Stone` |
+| | `SM_CaveWallEnd` | 1 594 / 362 | 298 × 278, z −94 a 1515 | `Stone` |
+| | `SM_CaveArch` | 3 621 / 965 | 980 × 435, z −98 a 1524 | `Stone` |
+| | `SM_CaveRidge` | 1 330 / 319 | 412 × 140, z −107 a 328 | `Stone` |
+| | `SM_CaveCeilingA` | 1 268 / 360 | 872 × 846, z −110 a 14 | `Stone` |
+| | `SM_CaveCeilingB` | 1 269 / 355 | 875 × 866, z −110 a 14 | `Stone` |
+| | `SM_CaveColumn` | 1 844 / 431 | 324 × 344, z −66 a 1448 | `Stone` |
+| | `SM_StalagmitesA` | 1 115 | 170 × 144, z −29 a 292 | `Stone` |
+| | `SM_StalagmitesB` | 975 | 152 × 127, z −29 a 98 | `Stone` |
+| | `SM_StalactitesA` | 905 | 170 × 158, z −186 a 14 | `Stone` |
+| | `SM_StalactitesB` | 1 060 | 225 × 153, z −140 a 14 | `Stone` |
+| | `SM_CrackEdgeA` | 1 082 / 302 | 265 × 129, z −473 a 4 | `Stone` |
+| | `SM_CrackEdgeB` | 1 512 / 456 | 268 × 137, z −475 a 4 | `Stone`, `Crystal` |
+| | `SM_CrackCorner` | 1 527 / 390 | 235 × 234, z −476 a 5 | `Stone` |
+| | `SM_PuzzlePrism` | 2 616 / 672 | 246 × 227, z −488 a 300 | `Stone`, `Metal`, `Crystal` |
+| | `SM_CaveCrystalS` | 606 | 53 × 47, z −21 a 61 | `Stone`, `Glow`, `Crystal` |
+| | `SM_CaveCrystalM` | 1 097 / 359 | 158 × 128, z −48 a 182 | `Stone`, `Glow`, `Crystal` |
+| | `SM_CaveCrystalL` | 1 363 / 432 | 288 × 262, z −84 a 336 | `Stone`, `Glow`, `Crystal` |
+| | `SM_CrystalBarrier` | 1 794 / 662 | 630 × 182, z −31 a 325 | `Glow`, `Crystal` |
+| | `SM_CrystalBarrierP1` a `P8` | 120 a 390 | 70 a 210 de ancho | `Crystal` |
+| | `SM_ShadowGate` | 2 576 / 740 | 609 × 76, z −22 a 310 | `Glow`, `Shadow` |
+
+- **Ranuras nuevas**, con el contrato de `Stone` salvo lo que se indica:
+
+| Ranura | R | G | B | A |
+|---|---|---|---|---|
+| `Bark` (árboles y raíces) | viento (0 en raíces) | 0,5 | oclusión | 1 |
+| `Mud` (orilla) | tono | 0 | oclusión | 1 − musgo |
+| `Shadow` (puerta de sombra) | altura en la lengua: 0 pie, 1 punta | 0 | oclusión | 1 |
+| `Glow` (llama, símbolos, sello, corazón de los racimos, fisuras de la barrera) | altura o claridad | canto | oclusión | 1 |
+
+Las hojas de los dos árboles siguen el contrato de los demás árboles; las de juncos y nenúfares, el de las flores (R tono, G viento).
+
+- **Orilla y grieta:** tramos de 200 cm a lo largo de X con el origen en el límite del rectángulo y el agua o el vacío hacia +Y. Giro:
+  0° en el lado de Y mínima, 90° en el de X máxima, 180° en el de Y máxima y −90° en el de X mínima. Las esquinas ocupan 100 cm de
+  cada lado, con el origen en el vértice: 0° en (X mín., Y mín.), 90° en (X máx., Y mín.), 180° en (X máx., Y máx.) y 270° en (X mín., Y máx.).
+  Entre esquinas van los tramos que quepan, estirados a lo largo de X. El hueco del suelo llega hasta el rectángulo, con un margen de
+  0 a 12 cm hacia fuera, y ahí el terreno es llano. El agua (`SM_SwampWater`) va en z −28; el fondo de las grietas, en z −440, negro y sin luz.
+- **Extremos de la orilla:** los tres perfiles coinciden en todos los LOD (0,0 cm). Las losas de la grieta asoman como mucho 10 cm
+  sobre el vacío y 6 cm sobre el suelo.
+- **Símbolos:** `SM_MarkSun`, `SM_MarkMoon` y `SM_MarkStar` son relieves de 64 cm que se reconocen por la forma. Valen para la antorcha y
+  el prisma: cuatro copias en z 122, a 40 cm del eje, una por cara (en (0, 40) con giro 0, (40, 0) con −90, (0, −40) con 180 y (−40, 0)
+  con 90). Apagado y encendido son dos materiales de la ranura `Glow`; la llama, otra malla con el origen de la antorcha.
+- **Pared de la Cueva:** tramos de 400 cm; la sala queda hacia +Y y la esquina ocupa 200 cm de cada pared (sala hacia +X +Y). `SM_CaveArch`
+  sustituye a dos tramos y deja una boca de 640 × 385 con un túnel ciego: es para las salidas del perímetro. `SM_CaveRidge` (400 × 120 × 300) separa salas
+  y se ve por las dos caras. `SM_CaveWallEnd` remata una pared suelta.
+- **Techo:** losetas de 800 × 800 con el origen en z 1 400, giradas de 90 en 90. Lo más bajo queda a 1 290 (losetas) y a 1 213 (estalactitas).
+- **Barrera:** al romperse se cambia `SM_CrystalBarrier` por sus ocho trozos, cada uno con el origen en su centro y sin giro. Posición respecto a la barrera
+  (X, Y, Z en Unreal): `P1` (−210, 3, 80); `P2` (−76, −13, 80); `P3` (36, 0, 88); `P4` (206, 0, 79); `P5` (−222, 1, 203); `P6` (−46, −2, 218); `P7` (97, −13, 195); `P8` (221, −1, 204).
+- **Cambio de LOD** (cámara del juego, 100°): árboles 20, 38 y 60 m; juncos altos 22 m; raíces 25 m; orilla, grieta y racimo mediano 35 m;
+  antorcha, altar, prisma, columna, barrera, puerta y racimo grande 40 m; paredes y techo 45 m. Las láminas de vista previa miden la diferencia de cada cambio.
+
+La comprobación añade: encaje de los extremos de la orilla, altura libre bajo el techo, saliente de paredes y losas, boca del arco despejada y
+que los trozos rehagan la barrera (3 cm).
+
+### Ciénaga y Cueva en Unreal
+
+Se construyen con scripts, en este orden: `build_zone_materials.py`, `import_zone_props.py` y `build_zone_corners.py` (mapas de
+prueba en `Content/Developers`, sin versionar). Los efectos se crean con `build_zone_fx.py` (editor completo, con el complemento
+oficial de conversión de partículas activado solo en esa sesión). `zones_modular.py`, `zones_swamp.py` y `zones_cave.py` tienen
+las piezas reutilizables para montar los mapas.
+
+- **Materiales:** instancias de los maestros del pueblo y del bosque (piedra, corteza, barro, hojas, pétalos, metal, agua y
+  cristal). Nuevos: `M_ZoneGlow` (brillo fijo), `M_CrystalShatter` (la barrera se deshace una sola vez) y `M_ZoneFx` (partículas
+  translúcidas, no aditivas).
+- **Ciénaga:** sol bajo y pálido con relleno sin sombras, niebla exponencial en dos capas y bancos de bruma quietos (niebla
+  local). Sin niebla volumétrica: no mejoraba el aspecto y costaba más.
+- **Cueva:** sin sol visible ni Lumen; dos luces direccionales suaves (una sin sombras), luz de cielo violeta y pocas luces
+  puntuales sin sombra junto a los cristales. El brillo de los cristales es constante. Techo a 14 m.
+- **Instancias:** todo lo repetido va en ISM o HISM; la hierba se reduce en las calidades bajas.
+- **Efectos:** `NS_PulseCast`, `NS_PulseFlight`, `NS_PulseImpact`, `NS_DashTrail`, `NS_DashTrail_Reduced` (para «Reducir
+  movimiento») y `NS_BarrierBreak`. Cada acción es un destello suave que solo se apaga; el juego debe pasarlo por el limitador de
+  destellos y quitarlo con «Reducir parpadeo».
 
 ## Lectura de los FBX en Unreal
 Las mallas con esqueleto se importan con el lector `ufbx` de Interchange (`Content/Python/fbx_reader.py`). El lector por
