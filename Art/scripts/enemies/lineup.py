@@ -6,6 +6,7 @@ Dos filas con la misma cámara ortográfica (3/4 arriba, de frente abajo) y una 
 """
 
 import argparse
+import importlib
 import math
 import os
 import sys
@@ -19,7 +20,9 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402  (incluido con Blender)
 from mathutils import Vector  # noqa: E402
 
+import beast_rig  # noqa: E402
 import brumilla_variants as bv  # noqa: E402
+import coloso_rig  # noqa: E402
 import common as c  # noqa: E402
 import enemy_kit as ek  # noqa: E402
 import preview as pv  # noqa: E402
@@ -90,9 +93,15 @@ def main():
     bv.make_shadow("previewHumanShadow", (0.22, 0.30)).location = (0.0, HUMAN_Y, 0.0)
     bv.make_label("previewHumanLabel", "170 cm", (60.0, HUMAN_Y, top + 16.0), 14.0)
     movers = []
+    textures = os.path.join(repo, "Art", "export")
     for blend, mesh_name, row, y, z, outline, label in CAST:
         arm, mesh = append(os.path.join(repo, "Art", "source", blend), mesh_name)
-        ek.prepare_preview(mesh, ek.enemy_palette(rows[row]), outline)
+        if arm is None:                                        # el proyectil: colores por región
+            ek.prepare_preview(mesh, ek.enemy_palette(rows[row]), outline)
+        elif row == "Coloso":
+            coloso_rig.dress(mesh, textures)
+        else:
+            beast_rig.dress(importlib.import_module(row.lower()), mesh, textures, outline)
         holder = arm or mesh
         holder.location = (0.0, y, z)
         movers.append(holder)
