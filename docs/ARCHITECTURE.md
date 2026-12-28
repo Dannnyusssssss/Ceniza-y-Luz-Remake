@@ -48,7 +48,7 @@ Los binarios (`.uasset`, `.umap`, `.fbx`, `.blend` y texturas) se guardan con Gi
 
 | Módulo | Depende de | Responsabilidad |
 |---|---|---|
-| `CenizaLogic` | solo `Core` | Las reglas: combo, daño, esquiva, Pulso, Impulso, enemigos, Guardián, oleadas, inventario, tienda, puzzles, diálogos, progreso, cámara, formato de la partida y de los ajustes |
+| `CenizaLogic` | solo `Core` | Las reglas: combo, daño, esquiva, Pulso, Impulso, enemigos, Guardián, oleadas, inventario, tienda, puzzles, diálogos, progreso, cámara, viaje entre zonas, orden de las pantallas, cuándo se ve el HUD y formato de la partida y de los ajustes |
 | `CenizaYLuz` | `CenizaLogic` y el motor | El juego: personaje, enemigos en el mundo, controles, interfaz, lectura de datos y disco |
 | `CenizaLogicTests` | `CenizaLogic` | Pruebas de las reglas; solo existe en el editor |
 
@@ -74,13 +74,22 @@ La dependencia va siempre en la misma dirección: `CenizaLogic` no conoce al jue
 | `UCenizaZoneSubsystem` | Da comportamiento a lo que hay en el mapa: vecinos, cofres, faros, portones, puzzles y salidas; también las habilidades, los altares donde se aprenden y las grietas |
 | `UCenizaBossSubsystem` | Lleva el combate contra el Guardián de Cristal: avisos, golpes, fragmentos, coraza y barra de vida |
 | `UCenizaArenaSubsystem` | Dirige a los enemigos activos, sus proyectiles y las oleadas de la arena de práctica |
+| `UCenizaTravelSubsystem` | Único que cambia de nivel: salidas, partidas nuevas y guardadas, regreso tras caer, arena y vuelta al inicio |
 | `UCenizaCombatSubsystem` | Reparte los golpes del jugador entre los objetivos registrados y decide si un muro cubre de un golpe, venga de quien venga |
 | `UCenizaFeedbackSubsystem` | Único paso para destellos, sacudidas y pausas de golpe: aplica los límites de seguridad visual y los ajustes de accesibilidad |
 | `UCenizaAmbientSubsystem` | Transmite «Reducir parpadeo» y «Reducir movimiento» a los materiales del escenario |
 | `UCenizaInputSubsystem` | Controles y su reasignación |
 
-La interfaz se construye en C++ con Slate (`Source/CenizaYLuz/Private/UI/`). La animación mezcla los clips en clases nativas
+La interfaz se construye en C++ con Slate (ver [Interfaz](#interfaz)). La animación mezcla los clips en clases nativas
 (`UCenizaAnimInstance`, `UCenizaEnemyAnimInstance` y `UCenizaGuardianAnimInstance`), sin grafos de animación.
+
+### Viaje entre zonas
+
+`Ceniza::FTravelTimeline` es la línea de tiempo del viaje, sin motor: el personaje sale andando, la pantalla se cierra a tinta,
+una tarjeta nombra el destino mientras cambia el nivel y la zona nueva se abre con el personaje ya en marcha y su nombre. La
+tarjeta se puede saltar cuando lleva un momento legible y el destino está listo. `UCenizaTravelSubsystem` le da el reloj,
+sujeta al personaje y los controles mientras dura y, si el destino no se abre, lo dice y devuelve al jugador a donde estaba.
+Con «Reducir movimiento» las transiciones son solo fundidos.
 
 ### Habilidades y Guardián
 
@@ -97,6 +106,37 @@ La interfaz se construye en C++ con Slate (`Source/CenizaYLuz/Private/UI/`). La 
   vista a quien esté dentro.
 - **Reintentar.** Tras una derrota se vuelve al último faro encendido o, si no hay ninguno, a la entrada por la que se llegó a la zona.
 - **Destellos.** Los de las habilidades y los del Guardián piden permiso a `UCenizaFeedbackSubsystem`, igual que los demás.
+
+## Interfaz
+
+Todo lo que no es el escenario se dibuja con Slate desde `Source/CenizaYLuz/Private/UI/`. Qué pantalla sigue a cuál lo decide
+`Ceniza::FScreenFlow`; `FCenizaScreenHost` pone la que toca y alterna los controles entre menú y juego.
+
+| Carpeta o archivo | Contenido |
+|---|---|
+| `CenizaUiStyle` | Colores, medidas, tipografías y tiempos. Las pantallas no llevan colores propios |
+| `Kit/` | Piezas comunes: página, pila de páginas, fila, selector, lista con barra, panel, modal, barra de acciones y lector de entrada |
+| `Front/` | Intro, tarjeta «Antes de empezar», portada, selección y créditos |
+| `Pause/` | Pausa, panel de controles y derrota |
+| `Settings/` | Ajustes en cuatro pestañas y reasignación de teclas y botones |
+| `Panels/` | Diálogos y letreros, tienda e inventario |
+| `Travel/` | Tarjeta de viaje y nombre de la zona |
+| `CenizaHud*`, `SCenizaHearts`, `SCenizaAbilityDial`, `SCenizaBossBar` | HUD |
+
+- **Foco y entrada.** Solo la página de arriba recibe órdenes y siempre hay un elemento con el foco. Las teclas, los botones y
+  las palancas se traducen en órdenes de menú (`Ceniza::EUiCommand`), y los avisos de la barra de acciones cambian con el último
+  dispositivo usado.
+- **Intro.** Cada arranque empieza con el logotipo sobre tinta, que se puede saltar (`Ceniza::FBootIntro`). La tarjeta «Antes de
+  empezar» aparece completa la primera vez y se puede volver a abrir desde Accesibilidad.
+- **Portada y selección.** Son escenas de Lumbre: `ACenizaMenuStage` coloca a los gemelos y usa las cámaras y marcas que pone
+  `Content/Python/zones_menu.py`. La portada está en el Santuario de la Hoja de Luz.
+- **HUD.** `Ceniza::FHudVisibility` decide qué se ve: la vida se atenúa sin peligro y las chispas y el objetivo aparecen al
+  cambiar, salvo con «HUD siempre visible».
+- **Diálogos, tienda e inventario.** El texto se corta en páginas que aparecen letra a letra y nunca avanzan solas; las cuentas de
+  la tienda y las casillas del inventario son reglas de `CenizaLogic`.
+- **Pausa y derrota.** El juego se pausa también si la ventana pierde el foco o se desconecta el mando en uso, y la pausa dice por
+  qué. La derrota ignora la confirmación durante el primer momento, para que un ataque pulsado al caer no reintente solo.
+- **Ajustes.** Se aplican y se guardan al cambiarlos.
 
 ## Datos
 
@@ -192,9 +232,10 @@ Un comportamiento nuevo es una regla: va en `CenizaLogic`, con sus pruebas.
 1. Describirla en `Data/Zones.json`, con sus cofres, vecinos, diálogos y puzzles en los archivos correspondientes.
 2. Añadirla a `ZONES`, `DEFAULT_ENTRY` y las cámaras de captura en `Content/Python/build_zones.py`, y a `MOODS`, que
    define su luz, en `Content/Python/zones_common.py`.
-3. Importar los datos, ejecutar `./Scripts/import.ps1 -Script build_zones.py` y añadir el mapa `L_<Zona>` a `MapsToCook` en
+3. Añadir a `Data/Texts.csv` sus nombres (`Zone.<Id>.Name`, `.To`, `.The` y `.Subtitle`), que usan el viaje y la pausa.
+4. Importar los datos, ejecutar `./Scripts/import.ps1 -Script build_zones.py` y añadir el mapa `L_<Zona>` a `MapsToCook` en
    `Config/DefaultGame.ini`.
-4. Pasar las pruebas, que comparan el mapa con los datos.
+5. Pasar las pruebas, que comparan el mapa con los datos.
 
 Los identificadores de zonas, cofres, portones y puzzles quedan escritos en las partidas: cambiarlos exige una migración.
 

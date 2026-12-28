@@ -44,8 +44,25 @@ Ejemplo: `UnrealEditor.exe CenizaYLuz.uproject -game -Character=Ciro -windowed -
 | `Ceniza.Solve <Puzzle>` | Resuelve un puzzle de la zona en la que está el personaje. |
 | `Ceniza.Boss [damage <puntos>]` | Escribe en el registro el estado del combate con el Guardián; con `damage`, le quita vida. |
 | `Ceniza.DefeatEnemies`, `Ceniza.DefeatPlayer` | Vence a los enemigos activos o deja al personaje sin vida. |
+| `Ceniza.Give <Objeto> <cantidad>` | Mete objetos en la bolsa (dentro de una zona), por ejemplo `Ceniza.Give Sparks 400`. |
 | `Ceniza.State` | Escribe en el registro el progreso de la aventura. |
-| `Ceniza.Shot <nombre>` | Captura con la interfaz. |
+| `Ceniza.Shot <nombre>` | Captura con la interfaz en `%LOCALAPPDATA%\CenizaYLuz-Dev\Captures\`. |
+| `Ceniza.GamepadLost` | Actúa como si se desconectara el mando en uso, para ver la pausa que abre. |
+
+### Interfaz y viaje
+| Comando | Efecto |
+|---|---|
+| `Ceniza.UiShot <archivo.png>` | Captura con la interfaz en el archivo que se indique. |
+| `Ceniza.UiTest <Pieces\|Modal\|Close> [0\|1\|2] [Keyboard\|Mouse\|Gamepad]` | Pantalla de muestra de las piezas de interfaz, con un tamaño de texto y un dispositivo. |
+| `Ceniza.Front <pantalla> [0\|1\|2]` | Abre una pantalla de inicio con datos inventados: `Notice`, `Brief`, `Menu`, `MenuNoSave`, `MenuBad`, `Credits`, `NewGame`, `Quit`, `Veils`, `Settings` y las de selección (`Select`, `SelectCiro`, `SelectRapid`, `SelectModal`, `SelectArena`, `SelectVeils`, `SelectBack`). Necesita `-userdir`. |
+| `Ceniza.Intro <segundos\|off>` | Deja la intro quieta en un instante. |
+| `Ceniza.TextSize <0\|1\|2>` | Cambia el tamaño del texto (solo con `-userdir`). |
+| `Ceniza.MenuDrift <-1..1\|off>` | Deja quieta la cámara de los menús en un punto de su vaivén. |
+| `Ceniza.Travel.Cross <Salida>` | Lleva al personaje a una salida de la zona para que la cruce. |
+| `Ceniza.Travel.Delay <segundos>` | Alarga los siguientes cambios de nivel (0 lo quita). |
+| `Ceniza.Travel.Fail <0\|1\|2>` | Hace que el siguiente destino no se abra: 1 se detecta antes de abrirlo, 2 lo rechaza el motor. |
+| `Ceniza.Travel.Show <Card\|Failed\|Banner\|Off> [Origen\|-] [Destino] [tamaño]` | Deja quieta en pantalla una pieza del viaje. |
+| `Ceniza.Travel.Walk` | Recorre todos los tipos de viaje, los comprueba y cierra el juego. Necesita `-userdir`. |
 
 Los comandos cambian el progreso y el juego lo guarda: para probar sin tocar la partida propia, arranca con `-userdir=<carpeta>`.
 
