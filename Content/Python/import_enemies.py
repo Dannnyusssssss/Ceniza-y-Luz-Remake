@@ -6,15 +6,18 @@ Result (all under /Game/Characters so it is always cooked):
   /Game/Characters/Enemies/<Name>/Anims/A_<Name>_<Clip>         Idle, Move, Windup, Attack, Stagger, Spawn (30 fps, no root motion)
   /Game/Characters/Enemies/Tirador/SM_TiradorProjectile         static mesh of the projectile (origin at its centre)
   /Game/Characters/Enemies/ANs/AN_EnemyImpact, AN_EnemyActiveEnd  Blueprints of data deriving from AnimNotify
+  /Game/Characters/Enemies/<Name>/T_<Name>_Color, _Masks, _Normal  painted textures (enemies of PAINTED only)
+An enemy whose skeleton changed (other bone count than ENEMIES) has its mesh, skeleton and clips replaced by new ones.
 
 Notifies of the Attack clips (generated from Data/Enemies.csv, never by hand; the clip starts when Active starts):
-  track "Impact"     -> AN_EnemyImpact     at 0.0 s            (the blow lands)
+  track "Impact"     -> AN_EnemyImpact     at round(ImpactDelay * 30) / 30 s (the blow lands)
   track "ActiveEnd"  -> AN_EnemyActiveEnd  at round(Active * 30) / 30 s (end of the damaging window)
 Read them in C++ from UAnimSequenceBase::Notifies: the event whose track is "Impact" / "ActiveEnd" (or whose
 NotifyName is AN_EnemyImpact / AN_EnemyActiveEnd) and GetTriggerTime().
 SK_Tirador gets a socket "muzzle" on the bone of the same name (mouth of the cannon, where the projectile leaves).
 Environment variable CENIZA_ENEMIES (comma separated names; "Projectile" for the projectile mesh) limits the import to
-those; without it everything is imported. CENIZA_LODS_ONLY=1 rebuilds only the LODs of the meshes already imported
+those; without it everything is imported. CENIZA_CLIPS (comma separated clip names) reimports only those clips of the
+named enemies and leaves mesh, textures and the other clips as they are. CENIZA_LODS_ONLY=1 rebuilds only the LODs of the meshes already imported
 (same names filter; no FBX is read and no clip is touched).
 Checks (the script fails if one breaks): bone count per enemy, no `Armature` bone, slots Body and Glow, clip length
 against the CSV, notifies present.
@@ -23,16 +26,19 @@ import csv
 import os
 import fbx_reader
 import unreal
+from lumbre_common import beside_assets
 
 ROOT = "/Game/Characters/Enemies"
 NOTIFY_DIR = ROOT + "/ANs"
-ENEMIES = {"Brumilla": 7, "Acechador": 16, "Coloso": 16, "Tirador": 10}
+ENEMIES = {"Brumilla": 36, "Acechador": 37, "Coloso": 26, "Tirador": 39}
+PAINTED = ("Brumilla", "Acechador", "Coloso", "Tirador")  # enemies with painted textures instead of region colours
+TEXTURES = (("Color", True, "TC_DEFAULT"), ("Masks", False, "TC_MASKS"), ("Normal", False, "TC_NORMALMAP"))
 CLIPS = ("Idle", "Move", "Windup", "Attack", "Stagger", "Spawn")
 FPS = 30.0
 LOD_COUNT = 3
 # LOD levels that need more than the default reduction of the engine to keep the face (pupils, brows, cracks):
 # enemy -> {level: (share of the LOD 0 triangles, screen size at which the level takes over)}
-LOD_OVERRIDES = {"Acechador": {2: (0.25, 0.25)}, "Coloso": {1: (0.9, 0.5), 2: (0.75, 0.25)}, "Tirador": {2: (0.25, 0.25)}}
+LOD_OVERRIDES = {"Brumilla": {2: (0.25, 0.25)}, "Acechador": {2: (0.25, 0.25)}, "Coloso": {1: (0.45, 0.5), 2: (0.25, 0.25)}, "Tirador": {2: (0.25, 0.25)}}
 
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 eal = unreal.EditorAssetLibrary
@@ -191,9 +197,52 @@ def notify_class(name):
     return cls
 
 
+def import_textures(name):
+    """Classic importer with the source copied beside the assets, so they keep no folder of this computer."""
+    folder = "%s/%s" % (ROOT, name)
+    sources = [os.path.join(export_dir(), "T_%s_%s.png" % (name, kind)) for kind, _, _ in TEXTURES]
+    with beside_assets(folder, sources) as copies:
+        tasks = []
+        for source in copies:
+            task = unreal.AssetImportTask()
+            for key, value in (("filename", source), ("destination_path", folder), ("automated", True),
+                               ("replace_existing", True), ("save", False), ("factory", unreal.TextureFactory())):
+                task.set_editor_property(key, value)
+            tasks.append(task)
+        tools.import_asset_tasks(tasks)
+    for kind, srgb, compression in TEXTURES:
+        texture = unreal.load_asset("%s/T_%s_%s" % (folder, name, kind))
+        if texture is None:
+            raise RuntimeError("No se importo T_%s_%s" % (name, kind))
+        texture.set_editor_property("srgb", srgb)
+        texture.set_editor_property("compression_settings", getattr(unreal.TextureCompressionSettings, compression))
+        if kind == "Normal":
+            texture.set_editor_property("flip_green_channel", False)  # already painted for the engine
+        eal.save_loaded_asset(texture, only_if_is_dirty=False)
+        unreal.log("ART_TEX T_%s_%s %dx%d" % (name, kind, texture.blueprint_get_size_x(), texture.blueprint_get_size_y()))
+
+
+def drop_old_skeleton(name):
+    """A skeleton with other bones cannot take the new hierarchy: the generated assets of that enemy are made again."""
+    folder = "%s/%s" % (ROOT, name)
+    path = "%s/SK_%s" % (folder, name)
+    if not eal.does_asset_exist(path):
+        return
+    count = len(bone_names(unreal.load_asset(path)))
+    if count == ENEMIES[name]:
+        return
+    unreal.log("ART_SKELETON %s: %d huesos en el asset y %d en el modelo; se crea de nuevo" % (name, count, ENEMIES[name]))
+    for asset in ["%s/Anims/A_%s_%s" % (folder, name, clip) for clip in CLIPS] + [path, skel_path(name)]:
+        if eal.does_asset_exist(asset) and not eal.delete_asset(asset):
+            raise RuntimeError("No se pudo sustituir " + asset)
+
+
 def import_mesh(name, rows):
     folder = "%s/%s" % (ROOT, name)
     eal.make_directory(folder)
+    drop_old_skeleton(name)
+    if name in PAINTED:
+        import_textures(name)
     skel = unreal.load_asset(skel_path(name)) if eal.does_asset_exist(skel_path(name)) else None
     import_file(os.path.join(export_dir(), "SK_%s.fbx" % name), folder, make_pipeline("skeletal", skel))
     mesh = unreal.load_asset("%s/SK_%s" % (folder, name))
@@ -217,7 +266,7 @@ def import_mesh(name, rows):
     eal.save_loaded_asset(mesh, only_if_is_dirty=False)
 
 
-def import_clips(name, row, bal, cls_impact, cls_end):
+def import_clips(name, row, bal, cls_impact, cls_end, clips=CLIPS):
     anim_dir = "%s/%s/Anims" % (ROOT, name)
     eal.make_directory(anim_dir)
     skel = unreal.load_asset(skel_path(name))
@@ -227,9 +276,12 @@ def import_clips(name, row, bal, cls_impact, cls_end):
         "Stagger": bal["Enemy.Stagger"],
         "Spawn": bal["Enemy.SpawnTime"],
     }
-    for clip in CLIPS:
+    for clip in clips:
         asset = "A_%s_%s" % (name, clip)
-        import_file(os.path.join(export_dir(), asset + ".fbx"), anim_dir, make_pipeline("anim", skel))
+        pipeline = make_pipeline("anim", skel)
+        if name in PAINTED:  # armature-only files carry no bind pose: take frame 0 on purpose instead of warning
+            pipeline.common_skeletal_meshes_and_animations_properties.set_editor_property("use_t0_as_ref_pose", True)
+        import_file(os.path.join(export_dir(), asset + ".fbx"), anim_dir, pipeline)
         anim = unreal.load_asset("%s/%s" % (anim_dir, asset))
         if not isinstance(anim, unreal.AnimSequence):
             raise RuntimeError("Interchange no creo " + asset)
@@ -245,18 +297,19 @@ def import_clips(name, row, bal, cls_impact, cls_end):
             raise RuntimeError("%s dura %.3f s y los datos piden %.3f s" % (asset, length, expect[clip]))
         al.remove_all_animation_notify_tracks(anim)
         if clip == "Attack":
+            t_hit = round(float(row["ImpactDelay"]) * FPS) / FPS
             t_end = round(float(row["Active"]) * FPS) / FPS
-            if not 0.0 < t_end <= length:
-                raise RuntimeError("%s: ActiveEnd %.3f fuera del clip (%.3f s)" % (asset, t_end, length))
+            if not 0.0 <= t_hit < t_end <= length:
+                raise RuntimeError("%s: Impact %.3f y ActiveEnd %.3f no caben en el clip (%.3f s)" % (asset, t_hit, t_end, length))
             al.add_animation_notify_track(anim, "Impact")
-            al.add_animation_notify_event(anim, "Impact", 0.0, cls_impact)
+            al.add_animation_notify_event(anim, "Impact", t_hit, cls_impact)
             al.add_animation_notify_track(anim, "ActiveEnd")
             al.add_animation_notify_event(anim, "ActiveEnd", t_end, cls_end)
             got = sorted((str(e.notify_name), round(al.get_anim_notify_event_trigger_time(e), 4))
                          for e in al.get_animation_notify_events(anim))
-            unreal.log("ART_NOTIFY %s expected=(0.0, %.4f) got=%s" % (asset, t_end, got))
+            unreal.log("ART_NOTIFY %s expected=(%.4f, %.4f) got=%s" % (asset, t_hit, t_end, got))
             times = sorted(t for _, t in got)
-            if len(got) != 2 or abs(times[0]) > 1e-3 or abs(times[1] - t_end) > 1e-3:
+            if len(got) != 2 or abs(times[0] - t_hit) > 1e-3 or abs(times[1] - t_end) > 1e-3:
                 raise RuntimeError("%s: notificaciones incorrectas %s" % (asset, got))
         eal.save_loaded_asset(anim, only_if_is_dirty=False)
 
@@ -282,6 +335,13 @@ def run():
     if unknown:
         raise RuntimeError("CENIZA_ENEMIES: nombres desconocidos %s" % unknown)
     names = [n for n in ENEMIES if not wanted or n in wanted]
+    clips = [c.strip() for c in os.environ.get("CENIZA_CLIPS", "").split(",") if c.strip()]
+    if clips:
+        if not wanted or "Projectile" in wanted or any(c not in CLIPS for c in clips):
+            raise RuntimeError("CENIZA_CLIPS necesita CENIZA_ENEMIES con enemigos y clips conocidos: %s" % clips)
+        for name in names:
+            import_clips(name, rows[name], bal, cls_impact, cls_end, clips)
+        return
     if os.environ.get("CENIZA_LODS_ONLY") == "1":
         for name in names:
             mesh = unreal.load_asset("%s/%s/SK_%s" % (ROOT, name, name))

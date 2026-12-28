@@ -55,18 +55,15 @@ def camera(tag, loc, pitch, yaw, fov):
     cc.set_editor_property("constrain_aspect_ratio", False)
 
 
-def npc(name, kind, y, scale):
+def npc(name, y, scale):
     a = ELL.spawn_actor_from_class(unreal.SkeletalMeshActor, unreal.Vector(0, y, 0), rot())
     c = a.skeletal_mesh_component
-    c.set_skeletal_mesh_asset(load("/Game/Characters/%s/SK_%s" % (kind, kind)))
-    clip = load("/Game/Characters/Shared/Anims/A_Idle")
+    c.set_skeletal_mesh_asset(load("/Game/Characters/%s/SK_%s" % (name, name)))
+    clip = load("/Game/Characters/Shared/Anims/A_NpcIdle")
     c.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
     c.set_animation(clip)
     c.set_editor_property("animation_data", unreal.SingleAnimationPlayData(anim_to_play=clip, saved_looping=True,
                                                                            saved_playing=True))
-    if kind == "Villager":
-        for slot in ("Body", "Hair", "Face"):
-            c.set_material(c.get_material_index(slot), load("%s/MI_%s_%s" % (MAT, name, slot)))
     a.set_actor_scale3d(unreal.Vector(scale, scale, scale))
     stencil(c)
 
@@ -91,9 +88,8 @@ def run():
 
     # NPCs on a stone floor (Y = 0).
     shape("Cube", (0, 0, -4), (5, 8, 0.1), "MI_Env_Stone")
-    for name, kind, y, scale in (("Oren", "Oren", 195, 1.03), ("Ilse", "Villager", 65, 0.98),
-                                 ("Teo", "Villager", -65, 0.82), ("Mara", "Villager", -195, 0.94)):
-        npc(name, kind, y, scale)
+    for name, y, scale in (("Oren", 195, 1.03), ("Ilse", 65, 0.98), ("Teo", -65, 0.82), ("Mara", -195, 0.94)):
+        npc(name, y, scale)
     camera("Cam_Npcs", (560, 0, 120), -2, 180, 46.0)
     camera("Cam_Faces", (210, 65, 148), -2, 180, 60.0)
 

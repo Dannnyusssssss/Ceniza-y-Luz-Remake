@@ -135,9 +135,6 @@ def person(lv, n, row):
     c.set_editor_property("animation_data", unreal.SingleAnimationPlayData(anim_to_play=clip, saved_looping=True,
                                                                            saved_playing=True, saved_position=start,
                                                                            saved_play_rate=speed))
-    if model == "Villager":
-        for slot in ("Body", "Hair", "Face"):
-            c.set_material(c.get_material_index(slot), load("%s/MI_%s_%s" % (MAT, ident, slot)))
     a.set_actor_scale3d(unreal.Vector(scale, scale, scale))
     c.set_editor_property("render_custom_depth", True)
     c.set_editor_property("custom_depth_stencil_value", 1)

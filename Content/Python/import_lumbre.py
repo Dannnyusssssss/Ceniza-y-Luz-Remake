@@ -3,12 +3,11 @@
 Run: ./Scripts/import.ps1 -Lumbre  (also part of import_all.py). Needs the master materials (build_materials.py) and the
 twins already imported (SKEL_Twins, M_CharPainted, M_FaceAtlas, M_OutlineChar); it never touches the assets of the twins.
 
-Result:
-  /Game/Characters/Oren/SK_Oren, T_Oren_Body/Hair/Face           + /Game/Materials/MI_Oren_Body/Hair/Face/Outline
-  /Game/Characters/Villager/SK_Villager, T_Villager_Face_<Name>  + /Game/Materials/MI_<Name>_Body/Hair/Face (rows of
-                                                                   Data/Npcs.csv with Model = Villager), MI_Villager_Outline
+Result (one folder per row of Data/Npcs.csv, N = the row name):
+  /Game/Characters/<N>/SK_<N>, T_<N>_Body/Hair/Face              + /Game/Materials/MI_<N>_Body/Hair/Face/Outline
   /Game/Props/Lumbre/SM_*                                        + MI_Lumbre_Body, MI_Lumbre_GlowOn, MI_Lumbre_GlowOff
-The villager mesh carries the materials of the first villager row; the others are set on the component by the game or map.
+Environment variable CENIZA_LUMBRE (comma separated names, e.g. "Ilse,Teo,Mara") imports only those neighbours; the props and
+the other neighbours are not touched.
 HeightScale of Npcs.csv is applied by the game on the component, not here.
 """
 import os
@@ -18,17 +17,24 @@ import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fbx_reader  # noqa: E402
-from lumbre_common import (MAT_DIR, csv_rows, custom, eal, finish_compilation, get_material, hex_to_linear,  # noqa: E402
+from lumbre_common import (MAT_DIR, beside_assets, csv_rows, custom, eal, finish_compilation, get_material, hex_to_linear,  # noqa: E402
                            link, make_instance, mel, node, project_path, scalar, tools, vector)
 
 SKEL_PATH = "/Game/Characters/Shared/SKEL_Twins"
-OREN_DIR = "/Game/Characters/Oren"
-VILLAGER_DIR = "/Game/Characters/Villager"
 PROP_DIR = "/Game/Props/Lumbre"
 EXPECTED_BONES = 79
+# Low draws the last LOD: the engine default (an eighth) pulls hair strands of Oren over the forehead.
+# name -> {level: share of the LOD 0 triangles}
+LOD_SHARES = {n: {2: 0.22} for n in ("Oren", "Ilse", "Teo", "Mara")}
+# Rim light and contour (hair, cloth) of each neighbour, in the family of his or her own palette.
+LOOKS = {
+    "Oren": ((0.55, 0.22, 0.05), (0.035, 0.016, 0.008), (0.06, 0.022, 0.008)),
+    "Ilse": ((0.30, 0.24, 0.55), (0.10, 0.085, 0.14), (0.030, 0.018, 0.070)),
+    "Teo": ((0.45, 0.40, 0.10), (0.07, 0.025, 0.006), (0.012, 0.045, 0.014)),
+    "Mara": ((0.55, 0.20, 0.16), (0.022, 0.010, 0.008), (0.065, 0.010, 0.022)),
+}
 PROPS = ("SM_Chest", "SM_ChestLid", "SM_Beacon", "SM_Spark", "SM_Key", "SM_Switch", "SM_PressurePlate")
 SOLID_PROPS = ("SM_Chest", "SM_Beacon", "SM_Switch")  # one box over the bounds so the player does not walk through them
-NPC_REGIONS = ("Skin", "Hair", "Eyes", "Iris", "Outfit", "OutfitDark", "Accent", "Pants", "Boots")
 # Prop palette by region index (docs/ART.md) written into the region parameters of M_CharBody.
 PROP_HEX = {"Skin": "fff4d6", "Hair": "8a5a3b", "Eyes": "ffad4a", "Iris": "2b2228", "Outfit": "a8744a",
             "OutfitDark": "5e3b27", "Accent": "d4a24c", "Cloth": "9a958f", "Pants": "6b6670", "Boots": "4d4852"}
@@ -80,7 +86,16 @@ def import_file(name, ext, folder, pipeline=None):
 
 
 def import_texture(name, folder, painted):
-    tex = import_file(name, ".png", folder)
+    # Classic importer with the source beside the asset: no folder of this computer is kept in it.
+    with beside_assets(folder, [project_path("Art", "export", name + ".png")]) as copies:
+        task = unreal.AssetImportTask()
+        for key, value in (("filename", copies[0]), ("destination_path", folder), ("automated", True),
+                           ("replace_existing", True), ("save", False), ("factory", unreal.TextureFactory())):
+            task.set_editor_property(key, value)
+        tools.import_asset_tasks([task])
+    tex = unreal.load_asset(folder + "/" + name)
+    if tex is None:
+        raise RuntimeError("No se importo " + name)
     tex.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP)
     tex.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
     tex.set_editor_property("srgb", True)
@@ -116,6 +131,18 @@ def import_npc_mesh(name, folder):
     sub = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
     if not sub.regenerate_lod(mesh, 3):
         unreal.log_warning("ART_LOD fallo en SK_" + name)
+    shares = LOD_SHARES.get(name)
+    if shares:
+        models = mesh.get_editor_property("source_models")
+        for level, share in shares.items():
+            model = models[level]
+            reduction = model.get_editor_property("reduction_settings")
+            reduction.set_editor_property("num_of_triangles_percentage", share)
+            model.set_editor_property("reduction_settings", reduction)
+            models[level] = model
+        mesh.set_editor_property("source_models", models)
+        if not sub.regenerate_lod(mesh, 0):  # 0 keeps the number of levels
+            raise RuntimeError("No se pudieron rehacer los LOD de SK_" + name)
     eal.save_loaded_asset(mesh, only_if_is_dirty=False)
     return mesh
 
@@ -138,40 +165,24 @@ def face_instance(name, row, tex):
                          {"SkinColor": hex_to_linear(row["SkinColor"])}, {"FaceTexture": tex})
 
 
-def build_oren(row):
-    mesh = import_npc_mesh("Oren", OREN_DIR)
-    face_tex = import_texture("T_Oren_Face", OREN_DIR, painted=False)
-    body_tex = import_texture("T_Oren_Body", OREN_DIR, painted=True)
-    hair_tex = import_texture("T_Oren_Hair", OREN_DIR, painted=True)
-    rim = {"RimColor": (0.55, 0.22, 0.05, 1.0)}
-    body = make_instance("MI_Oren_Body", MAT_DIR + "/M_CharPainted",
+def build_npc(row):
+    name = row["Name"]
+    folder = "/Game/Characters/" + name
+    mesh = import_npc_mesh(name, folder)
+    face_tex = import_texture("T_%s_Face" % name, folder, painted=False)
+    body_tex = import_texture("T_%s_Body" % name, folder, painted=True)
+    hair_tex = import_texture("T_%s_Hair" % name, folder, painted=True)
+    rim_color, out_hair, out_cloth = LOOKS[name]
+    rim = {"RimColor": rim_color + (1.0,)}
+    body = make_instance("MI_%s_Body" % name, MAT_DIR + "/M_CharPainted",
                          {"Lift": 0.35, "ToneAmount": 0.85, "RimAmount": 0.25, "EdgeAmount": 0.25}, rim,
                          {"PaintTexture": body_tex})
-    hair = make_instance("MI_Oren_Hair", MAT_DIR + "/M_CharPainted",
+    hair = make_instance("MI_%s_Hair" % name, MAT_DIR + "/M_CharPainted",
                          {"Lift": 0.80, "ToneAmount": 0.65, "RimAmount": 0.45, "EdgeAmount": 0.35}, rim,
                          {"PaintTexture": hair_tex})
-    outline = make_instance("MI_Oren_Outline", MAT_DIR + "/M_OutlineChar", vectors={
-        "OutHair": (0.035, 0.016, 0.008, 1.0), "OutCloth": (0.06, 0.022, 0.008, 1.0)})
-    assign_skeletal(mesh, {"Body": body, "Hair": hair, "Face": face_instance("Oren", row, face_tex)}, outline)
-
-
-def build_villagers(rows):
-    mesh = import_npc_mesh("Villager", VILLAGER_DIR)
-    outline = make_instance("MI_Villager_Outline", MAT_DIR + "/M_OutlineChar", vectors={
-        "OutHair": (0.05, 0.025, 0.035, 1.0), "OutCloth": (0.04, 0.018, 0.03, 1.0)})
-    default = None
-    for row in rows:
-        name = row["Name"]
-        colors = {r: hex_to_linear(row[r + "Color"]) for r in NPC_REGIONS}
-        colors["Cloth"] = colors["Accent"]
-        tex = import_texture("T_Villager_Face_" + name, VILLAGER_DIR, painted=False)
-        slots = {
-            "Body": make_instance("MI_%s_Body" % name, MAT_DIR + "/M_CharBody", {"Lift": 0.35, "ToneAmount": 0.6}, colors),
-            "Hair": make_instance("MI_%s_Hair" % name, MAT_DIR + "/M_CharBody", {"Lift": 0.80, "ToneAmount": 0.35}, colors),
-            "Face": face_instance(name, row, tex),
-        }
-        default = default or slots
-    assign_skeletal(mesh, default, outline)
+    outline = make_instance("MI_%s_Outline" % name, MAT_DIR + "/M_OutlineChar", vectors={
+        "OutHair": out_hair + (1.0,), "OutCloth": out_cloth + (1.0,)})
+    assign_skeletal(mesh, {"Body": body, "Hair": hair, "Face": face_instance(name, row, face_tex)}, outline)
 
 
 def build_glow_master():
@@ -238,9 +249,15 @@ def build_props():
 
 def run():
     rows = csv_rows("Npcs.csv")
-    build_oren(next(r for r in rows if r["Model"] == "Oren"))
-    build_villagers([r for r in rows if r["Model"] == "Villager"])
-    build_props()
+    wanted = [n for n in os.environ.get("CENIZA_LUMBRE", "").split(",") if n]
+    unknown = set(wanted) - {r["Name"] for r in rows}
+    if unknown:
+        raise RuntimeError("CENIZA_LUMBRE: no estan en Npcs.csv: " + ", ".join(sorted(unknown)))
+    for row in rows:
+        if not wanted or row["Name"] in wanted:
+            build_npc(row)
+    if not wanted:
+        build_props()
     finish_compilation()
     unreal.log("LUMBRE_IMPORT done")
 

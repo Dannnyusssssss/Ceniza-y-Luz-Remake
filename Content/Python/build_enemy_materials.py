@@ -11,12 +11,16 @@ Masters in /Game/Materials:
                     Dissolve   0..1  0 = whole, 1 = gone. Dissolves into ash from the feet upwards with a noise edge (grey ash and
                                      amber embers, no red). Run 1 -> 0 to rise out of the mist when spawning.
                     HitFlash   0..1  soft light tint (capped at 45 %); the code limits its frequency.
+  M_EnemyPainted  the same route and parameters for the enemies with painted textures (import_enemies.PAINTED). Color (sRGB),
+                  Masks (linear: R glow at rest, G glow added by the warning, B polish) and Normal (green down).
   M_OutlineEnemy  inverted-hull contour (overlay material), dark tint of the body colour. It has the same Dissolve parameter and the
                   same mask, so the contour disappears with the body (the code needs a MID for the overlay too).
   M_LockOn        unlit marker of the locked target.
 Instances: MI_<Enemy>_Body, MI_<Enemy>_Glow, MI_<Enemy>_Outline (assigned to SK_<Enemy>: slots Body and Glow plus the overlay),
 MI_Projectile_Body, MI_Projectile_Glow (assigned to SM_TiradorProjectile), MI_LockOn.
 Static mesh /Game/Props/LockOn/SM_LockOnMarker (downward pointing triangular pyramid, origin at the tip, 24 cm tall).
+Environment variable CENIZA_ENEMIES (comma separated names) limits the instances to those enemies and leaves M_Enemy and
+everything else as it is.
 Stencil: characters, enemies and the projectile share CustomDepth stencil 1 (set by the game code on the component).
 """
 import csv
@@ -44,8 +48,16 @@ RIM_REST_EXPONENT = 3.0  # higher = thinner rim
 RIM_REST_WHITE = 0.7    # how far the rim tint goes from the body colour towards white
 # Warm tint of the body during the warning. Raised with the rest rim so the warning still stands out over the lighter rest.
 BODY_WARN = 0.8
-# Named exceptions to the region colours of a body instance: the moss of the Coloso lives in region 12 (blush elsewhere).
-BODY_REGION_OVERRIDES = {"Coloso": {12: "#5a9a60"}}
+# Enemies with painted textures (the same list as import_enemies.py).
+PAINTED = ("Brumilla", "Acechador", "Coloso", "Tirador")
+PAINTED_GLOW_PEAK = 4.5    # emission added by the warning where the mask says so
+PAINTED_BODY_WARN = 0.55   # warm tint of the painted body during the warning
+PAINTED_ASH = (0.13, 0.12, 0.15)  # ash of the dissolve on the painted bodies (linear)
+PAINTED_EMBER = 2.4        # emission of the burning front
+# Low quality has no dynamic GI: the sky light is not occluded, so the rim at rest and the paint turn almost white. These
+# factors apply only to the Low material quality level (Low effects group); the other levels do not change.
+PAINTED_LOW_RIM = 0.5      # share of RimRest
+PAINTED_LOW_PAINT = 0.85   # share of the albedo
 # The projectile keeps its amber colour whatever WindupGlow does: constant emission, no white mix, no body tint or rim.
 PROJECTILE_FIXED = {"GlowPeak": PROJECTILE_GLOW, "WarnWhite": 0.0, "BodyWarn": 0.0, "RimWarn": 0.0}
 
@@ -304,6 +316,131 @@ def build_enemy():
     return m
 
 
+def build_painted(default_of):
+    """Painted enemies. default_of is the enemy whose textures are the defaults of the master (instances replace them)."""
+    m = get_material("M_EnemyPainted")
+    m.set_editor_property("used_with_skeletal_mesh", True)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property("opacity_mask_clip_value", 0.5)
+
+    def tex(kind, sampler, y):
+        default = unreal.load_asset("%s/%s/T_%s_%s" % (ENEMY_DIR, default_of, default_of, kind))
+        return node(m, unreal.MaterialExpressionTextureSampleParameter2D, -1900, y, parameter_name=kind,
+                    sampler_type=sampler, texture=default)
+
+    colour = tex("Color", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -200)
+    masks = tex("Masks", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, 100)
+    normal = tex("Normal", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, 400)
+    mel.connect_material_property(normal, "", unreal.MaterialProperty.MP_NORMAL)
+
+    dis = dissolve_nodes(m, -1300, 2200)
+    mask_d = node(m, unreal.MaterialExpressionComponentMask, -700, 2200, r=True, g=False, b=False, a=False)
+    mask_e = node(m, unreal.MaterialExpressionComponentMask, -700, 2350, r=False, g=True, b=False, a=False)
+    link(dis, mask_d, "")
+    link(dis, mask_e, "")
+    visible = custom(m, "return D > 0.0 ? 1.0 : 0.0;", ["D"], F1, -500, 2200, "Visible")
+    link(mask_d, visible, "D")
+    mel.connect_material_property(visible, "", unreal.MaterialProperty.MP_OPACITY_MASK)
+    edge = custom(m, "return saturate(E * 0.85);", ["E"], F1, -900, 2500, "EdgeMix")
+    mel.connect_material_expressions(mask_e, "", edge, "E")
+
+    w = sca(m, "WindupGlow", 0.0, -1500, 1260)
+    # Rim at rest, from the vertex normal so the carving does not break it up; it fades out as the warning rises.
+    vertex_normal = node(m, unreal.MaterialExpressionVertexNormalWS, -1500, 450)
+    fres_rest = node(m, unreal.MaterialExpressionFresnel, -1100, 450, base_reflect_fraction=0.0)
+    link(vertex_normal, fres_rest, "Normal")
+    link(sca(m, "RimRestExponent", RIM_REST_EXPONENT, -1300, 520), fres_rest, "ExponentIn")
+    base = custom(m, """
+float3 c = lerp(Color, Ash, Edge);
+return lerp(c, RimColor, saturate(F * S) * (1.0 - saturate(W)));
+""", ["Color", "Ash", "Edge", "F", "S", "W", "RimColor"], F3, -600, 200, "PaintedBase")
+    link(colour, base, "Color")
+    link(vec(m, "AshColor", PAINTED_ASH, -1100, 200), base, "Ash")
+    link(edge, base, "Edge")
+    link(fres_rest, base, "F")
+    def low_only(name, value, x, y):
+        switch = node(m, unreal.MaterialExpressionQualitySwitch, x, y)
+        link(node(m, unreal.MaterialExpressionConstant, x - 200, y, r=1.0), switch, "Default")
+        link(sca(m, name, value, x - 200, y + 70), switch, "Low")
+        return switch
+
+    link(mul(m, sca(m, "RimRest", 2.0, -900, 600), low_only("LowRimShare", PAINTED_LOW_RIM, -900, 780), -700, 650), base, "S")
+    link(w, base, "W")
+    link(vec(m, "RimRestColor", (0.6, 0.55, 0.75), -900, 700), base, "RimColor")
+    albedo = mul(m, base, low_only("LowPaintShare", PAINTED_LOW_PAINT, -600, 380), -300, 250)
+    mel.connect_material_property(albedo, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+    rough = custom(m, "return lerp(0.85, 0.42, Polish);", ["Polish"], F1, -600, 0, "Roughness")
+    mel.connect_material_expressions(masks, "B", rough, "Polish")
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+    fres = node(m, unreal.MaterialExpressionFresnel, -1300, 1950)
+    link(vertex_normal, fres, "Normal")
+    link(sca(m, "RimExponent", 2.0, -1500, 2050), fres, "ExponentIn")
+    # Painted glow: R at rest, G added by the warning. The body takes a warm tint and a rim, both following the paint so
+    # the carving is still read. HitFlash is the soft capped tint of the other enemies. Nothing here depends on time.
+    emissive = custom(m, """
+float warn = saturate(W);
+float3 hot = lerp(Color, float3(1.0, 1.0, 1.0), warn * WarnWhite * G);
+float3 glow = hot * (R * Rest + G * warn * Peak);
+float3 tint = WarnColor * warn * (1.0 - G) * (BodyWarn * (0.25 + Color * 1.5) + Fres * RimWarn);
+float3 hit = HitColor * HitFlash * 0.45;
+// Only the front of the burn glows (amber): the band behind it stays grey ash instead of turning cream.
+float front = Edge * Edge * Edge * Edge;
+return glow + tint + hit + Base * Lift + Ember * front * EmberStrength;
+""", ["Color", "R", "G", "W", "Rest", "Peak", "WarnWhite", "WarnColor", "BodyWarn", "Fres", "RimWarn", "HitColor", "HitFlash",
+          "Base", "Lift", "Ember", "Edge", "EmberStrength"], F3, -200, 1100, "PaintedEmissive")
+    link(colour, emissive, "Color")
+    mel.connect_material_expressions(masks, "R", emissive, "R")
+    mel.connect_material_expressions(masks, "G", emissive, "G")
+    link(w, emissive, "W")
+    for pin, source in (("Rest", sca(m, "GlowRest", GLOW_REST, -900, 1000)),
+                        ("Peak", sca(m, "GlowPeak", PAINTED_GLOW_PEAK, -900, 1080)),
+                        ("WarnWhite", sca(m, "WarnWhite", 0.08, -900, 1160)),
+                        ("WarnColor", vec(m, "WarnColor", (1.0, 0.7, 0.3), -900, 1240)),
+                        ("BodyWarn", sca(m, "BodyWarn", PAINTED_BODY_WARN, -900, 1400)),
+                        ("Fres", fres), ("RimWarn", sca(m, "RimWarn", 2.4, -900, 1480)),
+                        ("HitColor", vec(m, "HitColor", (1.0, 0.93, 0.8), -900, 1560)),
+                        ("HitFlash", sca(m, "HitFlash", 0.0, -900, 1720)), ("Base", base),
+                        ("Lift", sca(m, "Lift", 0.22, -900, 1800)),
+                        ("Ember", vec(m, "EmberColor", (1.0, 0.62, 0.18), -900, 1880)), ("Edge", edge),
+                        ("EmberStrength", sca(m, "EmberStrength", PAINTED_EMBER, -900, 2040))):
+        link(source, emissive, pin)
+    mel.connect_material_property(emissive, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(m)
+    return m
+
+
+def painted_instance(name, row, height):
+    """One instance for the Body and one for the Glow slot; both read the same textures."""
+    scalars = {"ObjectHeight": height, "WindupGlow": 0.0, "Dissolve": 0.0, "HitFlash": 0.0, "RimRest": 2.0}
+    vectors = {"WarnColor": to_linear(mix(srgb(row["GlowColor"]), (1.0, 1.0, 1.0), 0.15)),
+               "RimRestColor": to_linear(mix(srgb(row["BodyColor"]), (1.0, 1.0, 1.0), RIM_REST_WHITE))}
+    out = {}
+    for slot in ("Body", "Glow"):
+        path = "%s/MI_%s_%s" % (MAT_DIR, name, slot)
+        if eal.does_asset_exist(path):
+            mi = unreal.load_asset(path)
+        else:
+            mi = tools.create_asset("MI_%s_%s" % (name, slot), MAT_DIR, unreal.MaterialInstanceConstant,
+                                    unreal.MaterialInstanceConstantFactoryNew())
+        mel.clear_all_material_instance_parameters(mi)
+        mi.set_editor_property("parent", unreal.load_asset(MAT_DIR + "/M_EnemyPainted"))
+        slot_scalars = dict(scalars, **({"RimRest": 0.0, "BodyWarn": 0.0, "RimWarn": 0.0} if slot == "Glow" else {}))
+        for k, v in slot_scalars.items():
+            mel.set_material_instance_scalar_parameter_value(mi, k, v)
+        for k, v in vectors.items():
+            mel.set_material_instance_vector_parameter_value(mi, k, unreal.LinearColor(*v))
+        for kind in ("Color", "Masks", "Normal"):
+            texture = unreal.load_asset("%s/%s/T_%s_%s" % (ENEMY_DIR, name, name, kind))
+            mel.set_material_instance_texture_parameter_value(mi, kind, texture)
+        mel.update_material_instance(mi)
+        eal.save_loaded_asset(mi, only_if_is_dirty=False)
+        out[slot] = mi
+    return out
+
+
 def build_outline():
     """Inverted hull: back faces pushed out along the normal (width grows with distance, clamped) and away from the
     camera. Dark tint of the body colour; same dissolve mask as M_Enemy."""
@@ -451,7 +588,14 @@ def build_marker_mesh():
 
 def run():
     rows = enemy_rows()
-    build_enemy()
+    wanted = [n.strip() for n in os.environ.get("CENIZA_ENEMIES", "").split(",") if n.strip()]
+    if not wanted or not eal.does_asset_exist(MAT_DIR + "/M_Enemy"):
+        build_enemy()
+    if wanted:
+        rows = {name: row for name, row in rows.items() if name in wanted}
+    painted = [name for name in rows if name in PAINTED]
+    if painted:
+        build_painted(painted[0])
     # The contour, the lock-on marker and its mesh do not depend on the data: they are only built when missing (set
     # CENIZA_REBUILD_ALL=1 after changing their code), so a re-import does not rewrite untouched binaries.
     rebuild = os.environ.get("CENIZA_REBUILD_ALL") == "1"
@@ -466,16 +610,18 @@ def run():
         if mesh is None:
             raise RuntimeError("Falta SK_%s: ejecuta import_enemies.py primero" % name)
         height = mesh.get_bounds().box_extent.z * 2.0
-        vb, sb = instance_set(name, row, False, height=height)
-        vg, sg = instance_set(name, row, True, height=height)
-        for index, colour in BODY_REGION_OVERRIDES.get(name, {}).items():
-            vb["C%d" % index] = to_linear(srgb(colour))
-        vb["RimRestColor"] = to_linear(mix(srgb(row["BodyColor"]), (1.0, 1.0, 1.0), RIM_REST_WHITE))
-        sb["RimRest"] = RIM_REST
-        sb["BodyWarn"] = BODY_WARN
-        sb["RimRestExponent"] = RIM_REST_EXPONENT
-        body = make_instance("MI_%s_Body" % name, "M_Enemy", sb, vb)
-        glow = make_instance("MI_%s_Glow" % name, "M_Enemy", sg, vg)
+        if name in PAINTED:
+            made = painted_instance(name, row, height)
+            body, glow = made["Body"], made["Glow"]
+        else:
+            vb, sb = instance_set(name, row, False, height=height)
+            vg, sg = instance_set(name, row, True, height=height)
+            vb["RimRestColor"] = to_linear(mix(srgb(row["BodyColor"]), (1.0, 1.0, 1.0), RIM_REST_WHITE))
+            sb["RimRest"] = RIM_REST
+            sb["BodyWarn"] = BODY_WARN
+            sb["RimRestExponent"] = RIM_REST_EXPONENT
+            body = make_instance("MI_%s_Body" % name, "M_Enemy", sb, vb)
+            glow = make_instance("MI_%s_Glow" % name, "M_Enemy", sg, vg)
         dark = tuple(v * 0.22 for v in srgb(row["BodyColor"]))
         outline = make_instance("MI_%s_Outline" % name, "M_OutlineEnemy", {"ObjectHeight": height},
                                 {"OutlineColor": to_linear(dark)})

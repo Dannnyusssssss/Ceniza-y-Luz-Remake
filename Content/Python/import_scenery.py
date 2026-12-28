@@ -230,6 +230,9 @@ def import_clip():
 
 
 def run():
+    if os.environ.get("CENIZA_CLIP_ONLY"):  # only the idle of the villagers
+        import_clip()
+        return
     if os.environ.get("CENIZA_MESHES"):  # only these meshes (comma separated), with the materials they already have
         import_meshes(None, None, os.environ["CENIZA_MESHES"].split(","))
         finish_compilation()
