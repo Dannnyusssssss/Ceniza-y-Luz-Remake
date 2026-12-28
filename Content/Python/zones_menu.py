@@ -16,15 +16,16 @@ import zones_terrain  # noqa: E402
 PROJECT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 
 # The values were chosen with pictures of both scenes: ./Scripts/capture.ps1 -Menu
+# The title is in the Sanctuary of the Blade of Light: the altar and the twins stay right of the left veil of the menu.
 # name -> location (x, y, height over the ground), yaw, pitch and horizontal field of view.
 CAMERAS = {
-    "Cam_Menu": {"loc": (-724.0, -18.0, 125.0), "yaw": 37.0, "pitch": -1.0, "fov": 42.0},
+    "Cam_Menu": {"loc": (746.0, -1728.0, 270.0), "yaw": 7.7, "pitch": -6.0, "fov": 58.0},
     "Cam_Select": {"loc": (150.0, 0.0, 160.0), "yaw": 0.0, "pitch": -6.0, "fov": 40.0},
 }
 # name -> (x, y, yaw). Alba stands to the left in both pictures; in the selection each one looks towards the other.
 MARKS = {
-    "MenuAlba": (-277.0, 469.0, -122.5),
-    "MenuCiro": (-296.0, 561.0, -136.5),
+    "MenuAlba": (1584.0, -1583.0, 179.8),
+    "MenuCiro": (1472.0, -1290.0, -138.9),
     "SelectAlba": (960.0, -122.0, 132.0),
     "SelectCiro": (960.0, 122.0, -132.0),
 }
