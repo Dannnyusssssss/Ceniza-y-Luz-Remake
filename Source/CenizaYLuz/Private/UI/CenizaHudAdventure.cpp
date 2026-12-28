@@ -2,6 +2,7 @@
 
 #include "CenizaHudParts.h"
 #include "CenizaSettingsSubsystem.h"
+#include "CenizaTravelSubsystem.h"
 #include "CenizaWorld.h"
 #include "SCenizaAbilityDial.h"
 #include "Widgets/Layout/SBox.h"
@@ -61,13 +62,22 @@ FText FCenizaHud::GetPromptText()
 		{
 			Action = FText::Format(Action, Texts->Get(Prompt.ArgKey));
 		}
-		PromptText = FText::Format(Texts->Get(TEXT("Prompt.Press")), Texts->GetWithKeys(TEXT("Prompt.Key")), Action);
+		// Where an exit leads is only said: there is no key to press.
+		PromptText =
+			Prompt.bPlain ? Action : FText::Format(Texts->Get(TEXT("Prompt.Press")), Texts->GetWithKeys(TEXT("Prompt.Key")), Action);
 	}
 	return PromptText;
 }
 
 void FCenizaHud::TakeZoneMessages()
 {
+	// A journey that failed says so as soon as the player is back.
+	UCenizaTravelSubsystem* Journeys = GetJourneys();
+	FText Failure;
+	if (Journeys && Journeys->TakeNotice(Failure))
+	{
+		AddNotice(Failure, ZoneNoticeSeconds);
+	}
 	UCenizaZoneSubsystem* Zone = GetZone();
 	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
 	FZoneMessage Message;

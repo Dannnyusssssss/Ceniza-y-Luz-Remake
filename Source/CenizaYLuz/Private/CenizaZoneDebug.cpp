@@ -136,7 +136,11 @@ bool UCenizaZoneSubsystem::DebugTravel(FName ToZone, FName ToEntry)
 	{
 		return false;
 	}
-	Travel(ToZone, ToEntry.IsNone() ? Zone->Entries[0] : ToEntry);
-	return Phase == EPhase::Leaving;
+	FExitDef Exit;
+	Exit.Zone = ZoneId;
+	Exit.ToZone = ToZone;
+	Exit.ToEntry = ToEntry.IsNone() ? Zone->Entries[0] : ToEntry;
+	Travel(Exit);
+	return IsTravelling();
 }
 #endif

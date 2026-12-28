@@ -13,7 +13,7 @@ using namespace Ceniza;
 bool UCenizaZoneSubsystem::Interact(FCenizaZonePanelRequest& Out)
 {
 	const ACenizaPlayerCharacter* Character = Hero.Get();
-	if (Phase != EPhase::Running || !Character || Character->IsDefeated())
+	if (Phase != EPhase::Running || !Character || Character->IsDefeated() || IsTravelling())
 	{
 		return false;
 	}

@@ -24,6 +24,7 @@ import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import env_textures  # noqa: E402
+import zones_menu  # noqa: E402
 import zones_pieces as pieces  # noqa: E402
 import zones_village as village  # noqa: E402
 import zones_wilds  # noqa: E402
@@ -244,6 +245,8 @@ def build_zone(zone, puzzles, npcs):
     vol.set_actor_label("NavBounds_" + zone["id"])
     for tag, (loc, target) in CAMERAS.get(zone["id"], {}).items():
         lv.camera(tag, loc, target)
+    if zone["id"] == "Lumbre":
+        zones_menu.spawn()
 
 
 def map_path(zone_id):

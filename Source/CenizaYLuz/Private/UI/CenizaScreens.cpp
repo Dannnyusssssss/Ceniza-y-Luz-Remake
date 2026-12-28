@@ -1,10 +1,7 @@
 #include "CenizaScreens.h"
 
-#include "CenizaCharacterAssets.h"
-#include "CenizaDataRows.h"
 #include "CenizaTextSubsystem.h"
 #include "CenizaUiStyle.h"
-#include "Engine/DataTable.h"
 #include "SCenizaButton.h"
 #include "SCenizaScreen.h"
 #include "Widgets/Layout/SBorder.h"
@@ -27,8 +24,6 @@ namespace
 {
 	/** Space between blocks of a screen, in design pixels. */
 	constexpr float ScreensGap = 18.0f;
-	constexpr int32 GameTitleSize = 78;
-	constexpr float CardWidth = 420.0f;
 	constexpr float ControlsWidth = 640.0f;
 	constexpr float MenuButtonWidth = 480.0f;
 
@@ -73,7 +68,7 @@ namespace
 		}
 	}
 
-	/** The one-line list of controls (action and current keys), the same on the start and pause screens. */
+	/** The one-line list of controls (action and current keys), on the pause screen. */
 	TSharedRef<SWidget> MakeControlsPanel(const FCenizaUiContext& Context, const FText& Title)
 	{
 		struct FRow
@@ -115,173 +110,10 @@ namespace
 							SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 8.0f)[MakeText(Title, CenizaUi::BodySize, true)] +
 							SVerticalBox::Slot().AutoHeight()[List]]];
 	}
-
-	TSharedRef<SWidget> MakeNoticeBanner(const FText& Text)
-	{
-		return SNew(SBorder)
-			.BorderImage(CenizaUi::Solid())
-			.BorderBackgroundColor(CenizaUi::NoticeColor)
-			.Padding(FMargin(20.0f, 12.0f))[MakeText(Text, CenizaUi::SmallSize, true)];
-	}
-
-	/** A small colour strip for a character's hair, outfit and accent (the name stays the real information). */
-	TSharedRef<SWidget> MakeSwatch(const FString& Hex)
-	{
-		return SNew(SBox).WidthOverride(56.0f).HeightOverride(
-			16.0f)[SNew(SBorder).BorderImage(CenizaUi::Solid()).BorderBackgroundColor(FLinearColor::FromSRGBColor(FColor::FromHex(Hex)))];
-	}
 } // namespace
 
 namespace CenizaScreens
 {
-	TSharedRef<SCenizaScreen> MakeNotice(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions)
-	{
-		TSharedRef<SCenizaButton> Continue = MakeButton(Context.T("Notice.Continue"), Actions.NoticeAccepted);
-		TSharedRef<SCenizaScreen> Screen =
-			SNew(SCenizaScreen)[SNew(SVerticalBox) +
-								SVerticalBox::Slot().AutoHeight().Padding(
-									0.0f, 0.0f, 0.0f, ScreensGap * 2)[MakeText(Context.T("Notice.Title"), CenizaUi::TitleSize, true)] +
-								SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-									6.0f)[MakeText(Context.T("Notice.ContentTitle"), CenizaUi::HeadingSize, true, CenizaUi::AccentColor)] +
-								SVerticalBox::Slot().AutoHeight().Padding(
-									0.0f, 0.0f, 0.0f, ScreensGap * 1.5f)[MakeText(Context.T("Notice.Content"), CenizaUi::BodySize)] +
-								SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-									6.0f)[MakeText(Context.T("Notice.LightTitle"), CenizaUi::HeadingSize, true, CenizaUi::AccentColor)] +
-								SVerticalBox::Slot().AutoHeight().Padding(
-									0.0f, 0.0f, 0.0f, ScreensGap * 1.5f)[MakeText(Context.T("Notice.Light"), CenizaUi::BodySize)] +
-								SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap * 1.5f)[MakeText(
-									Context.T("Notice.NoTimer"), CenizaUi::SmallSize, false, CenizaUi::TextDimColor)] +
-								SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[SNew(SBox).WidthOverride(MenuButtonWidth)[Continue]]];
-		Screen->SetDefaultFocus(Continue);
-		return Screen;
-	}
-
-	TSharedRef<SCenizaScreen> MakeStart(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions, const FCenizaStartView& View)
-	{
-		TSharedRef<SCenizaButton> Start =
-			MakeButton(Context.T(View.bHasGame ? TEXT("Menu.NewGame") : TEXT("Menu.Start")), Actions.StartPressed);
-		TSharedPtr<SCenizaButton> Continue;
-		const TSharedRef<TWeakPtr<SCenizaScreen>> Owner = MakeShared<TWeakPtr<SCenizaScreen>>();
-		TSharedRef<SVerticalBox> Banner = SNew(SVerticalBox);
-		const auto AddBanner = [&Banner](const FText& Text)
-		{ Banner->AddSlot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[MakeNoticeBanner(Text)]; };
-		if (View.bCorruptSettings)
-		{
-			AddBanner(Context.T("Settings.Corrupt"));
-		}
-		if (!View.SaveWarning.IsNone() && Context.Texts)
-		{
-			AddBanner(Context.Texts->Get(View.SaveWarning));
-		}
-		if (View.bDataCleared)
-		{
-			AddBanner(Context.T("Settings.Cleared"));
-		}
-		TSharedRef<SVerticalBox> Play = SNew(SVerticalBox);
-		if (View.bHasGame)
-		{
-			Continue = MakeButton(Context.T("Menu.Continue"), Actions.ContinuePressed);
-			Play->AddSlot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[Continue.ToSharedRef()];
-		}
-		Play->AddSlot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[Start];
-
-		TSharedRef<SCenizaScreen> Screen =
-			SNew(SCenizaScreen)
-				.MaxWidth(1600.0f)
-					[SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Banner] +
-						SVerticalBox::Slot().AutoHeight().Padding(
-							0.0f, 0.0f, 0.0f, 8.0f)[MakeText(Context.T("Game.Title"), GameTitleSize, true)] +
-						SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-							ScreensGap * 2)[MakeText(Context.T("Menu.Subtitle"), CenizaUi::HeadingSize, false, CenizaUi::TextDimColor)] +
-						SVerticalBox::Slot().AutoHeight()
-							[SNew(SHorizontalBox) +
-								SHorizontalBox::Slot()
-									.AutoWidth()
-									.VAlign(VAlign_Top)
-									.Padding(0.0f, 0.0f, 48.0f, 0.0f)[SNew(SBox).WidthOverride(MenuButtonWidth)
-											[SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Play] +
-												SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-													6.0f)[MakeButton(Context.T("Menu.Arena"), Actions.ArenaPressed)] +
-												SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap)[MakeText(
-													Context.T("Menu.Arena.Hint"), CenizaUi::SmallSize, false, CenizaUi::TextDimColor)] +
-												SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-													ScreensGap)[MakeButton(Context.T("Menu.Settings"), Actions.OpenSettings)] +
-												SVerticalBox::Slot()
-													.AutoHeight()[MakeLastButton(Context.T("Menu.Quit"), Actions.QuitRequested, Owner)]]] +
-								SHorizontalBox::Slot().AutoWidth()[MakeControlsPanel(Context, Context.T("Menu.ControlsTitle"))]]];
-		*Owner = Screen;
-		Screen->SetDefaultFocus(Continue.IsValid() ? Continue : TSharedPtr<SCenizaButton>(Start));
-		return Screen;
-	}
-
-	TSharedRef<SCenizaScreen> MakeSelect(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions, FName CurrentCharacter)
-	{
-		TSharedRef<SHorizontalBox> Cards = SNew(SHorizontalBox);
-		TSharedPtr<SWidget> First;
-		TSharedPtr<SWidget> Current;
-
-		const UDataTable* Table = LoadObject<UDataTable>(nullptr, CenizaCharacterAssets::CharactersTablePath);
-		if (Table && Table->GetRowStruct() == FCenizaCharacterRow::StaticStruct())
-		{
-			for (const FName& RowName : Table->GetRowNames())
-			{
-				const FCenizaCharacterRow* Row = Table->FindRow<FCenizaCharacterRow>(RowName, TEXT("SelectScreen"), false);
-				if (!Row)
-				{
-					continue;
-				}
-				const FText Name = Context.Texts ? Context.Texts->Get(Row->NameKey) : FText::FromName(Row->NameKey);
-				const FText Tagline = Context.Texts ? Context.Texts->Get(Row->TaglineKey) : FText::FromName(Row->TaglineKey);
-				const FText Play = FText::Format(FText::FromString(TEXT("{0} {1}")), Context.T("Select.Confirm"), Name);
-
-				TSharedRef<SCenizaButton> Card =
-					SNew(SCenizaButton)
-						.OnPressed(FSimpleDelegate::CreateLambda([Actions, RowName]() { Actions.CharacterChosen(RowName); }))[SNew(SBox)
-								.WidthOverride(CardWidth)[SNew(SVerticalBox) +
-														  SVerticalBox::Slot().AutoHeight().Padding(
-															  0.0f, 4.0f, 0.0f, 8.0f)[MakeText(Name, CenizaUi::TitleSize, true)] +
-														  SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-															  12.0f)[MakeText(Tagline, CenizaUi::BodySize, false, CenizaUi::TextDimColor)] +
-														  SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-															  12.0f)[SNew(SHorizontalBox) +
-																	 SHorizontalBox::Slot().AutoWidth().Padding(
-																		 0.0f, 0.0f, 8.0f, 0.0f)[MakeSwatch(Row->HairColor)] +
-																	 SHorizontalBox::Slot().AutoWidth().Padding(
-																		 0.0f, 0.0f, 8.0f, 0.0f)[MakeSwatch(Row->OutfitColor)] +
-																	 SHorizontalBox::Slot().AutoWidth()[MakeSwatch(Row->AccentColor)]] +
-														  SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-															  4.0f)[MakeText(Play, CenizaUi::BodySize, true, CenizaUi::AccentColor)]]];
-				Cards->AddSlot().AutoWidth().Padding(0.0f, 0.0f, ScreensGap * 2, 0.0f)[Card];
-				if (!First.IsValid())
-				{
-					First = Card;
-				}
-				if (RowName == CurrentCharacter)
-				{
-					Current = Card;
-				}
-			}
-		}
-
-		TSharedRef<SCenizaScreen> Screen =
-			SNew(SCenizaScreen)
-				.MaxWidth(1400.0f)
-				.OnBack(FSimpleDelegate::CreateLambda(
-					[Actions]()
-					{
-						Call(Actions.SelectBack);
-					}))[SNew(SVerticalBox) +
-						SVerticalBox::Slot().AutoHeight().Padding(
-							0.0f, 0.0f, 0.0f, 8.0f)[MakeText(Context.T("Select.Title"), CenizaUi::TitleSize, true)] +
-						SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f,
-							ScreensGap * 2)[MakeText(Context.T("Select.Hint"), CenizaUi::HeadingSize, false, CenizaUi::TextDimColor)] +
-						SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, ScreensGap * 2)[Cards] +
-						SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[SNew(SBox).WidthOverride(
-							MenuButtonWidth)[MakeButton(Context.T("Select.Back"), Actions.SelectBack)]]];
-		Screen->SetDefaultFocus(Current.IsValid() ? Current : First);
-		return Screen;
-	}
-
 	TSharedRef<SCenizaScreen> MakePause(const FCenizaUiContext& Context, const FCenizaScreenActions& Actions, bool bByFocusLoss)
 	{
 		TSharedRef<SCenizaButton> Resume = MakeButton(Context.T("Pause.Resume"), Actions.Resume);

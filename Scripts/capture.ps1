@@ -10,6 +10,20 @@
 #   ./Scripts/capture.ps1 -Motion -Map Lumbre -Camera Start -Quality High [-Variant 'var=BandStrength:0','flat=1'] [-Frames 40]
 #       temporal stability: consecutive viewport frames with a fixed time step (camera still, then slow turn and advance)
 #       and the change between frames by region. Output: Captures\Motion\<name>\ (options: capture_motion.py).
+#   ./Scripts/capture.ps1 -Interface [-Screen Pieces|Modal] [-TextSize Normal,Large,ExtraLarge] [-Resolution 1920x1080,3840x2160]
+#       [-Device Keyboard|Mouse|Gamepad] [-Gray]
+#       the interface over Lumbre, at the real size of the screen asked for (drawn off screen, so a small monitor does not
+#       limit it): Captures\UI\<Prefix><Screen>_<height>p_<size>.png. -Gray also writes the first one in greys.
+#   ./Scripts/capture.ps1 -Interface -Screen Notice|Brief|Menu|MenuNoSave|MenuBad|Credits|NewGame|Quit|Veils|Select|Settings [-Drift -1..1] [-Profile]
+#       the choice of character also as SelectCiro, SelectRapid (after ten quick changes), SelectModal, SelectArena and
+#       SelectVeils (without its words).
+#       the front of the game with made-up data, always in a throwaway user folder under %TEMP% (-userdir): the player's
+#       saved game and settings are never read or written. -Drift holds the menu camera at one end of its swing, Veils is
+#       the menu without its words (to measure contrast) and -Profile adds the GPU time of the screen (frame limit off).
+#   ./Scripts/capture.ps1 -Menu [-Quality Epic] [-Resolution 1920x1080,2560x1440] [-Profile]
+#       the title and selection scenes of L_Lumbre (zones_menu.py) with the twins and the lights of the selection, spawned at
+#       run time: Captures\UI\<Prefix>Menu|SelectAlba|SelectCiro_<Quality>_<height>p.png, the title also with the left veil of
+#       the menu painted on it (_veil). -Profile adds the GPU time of each scene (frame limit off).
 #   ./Scripts/capture.ps1 -Quality Epic -Enemies -Prefix H3_    enemies, projectile and lock-on marker spawned at run time on L_LookTest (needs ./Scripts/import.ps1 -Script build_enemy_shots.py first; no definitive map is touched): <Prefix>Enemies_<Quality>_lineup|windup|dissolve|hit.png
 param(
 	[ValidateSet('Low', 'Medium', 'High', 'Epic')][string]$Quality = 'Epic',
@@ -30,7 +44,15 @@ param(
 	[switch]$Motion,
 	[ValidateRange(2, 300)][int]$Frames = 40,
 	[ValidatePattern('^[A-Za-z]+=[A-Za-z0-9_.:+=/~-]*$')][string[]]$Variant = @(),
-	[ValidatePattern('^[A-Za-z0-9_]*$')][string]$Name = ''
+	[ValidatePattern('^[A-Za-z0-9_]*$')][string]$Name = '',
+	[switch]$Interface,
+	[ValidateSet('Pieces', 'Modal', 'Notice', 'Brief', 'Menu', 'MenuNoSave', 'MenuBad', 'Credits', 'NewGame', 'Quit', 'Veils', 'Select', 'SelectCiro', 'SelectRapid', 'SelectModal', 'SelectArena', 'SelectVeils', 'SelectBack', 'Settings', 'TravelCard', 'TravelCardStart', 'TravelFailed', 'BannerLumbre', 'BannerBosque', 'BannerCienaga', 'BannerCueva', 'GoTo')][string]$Screen = 'Pieces',
+	[ValidateRange(-1.0, 1.0)][double]$Drift = 0,
+	[ValidateSet('Normal', 'Large', 'ExtraLarge')][string[]]$TextSize = @('Normal', 'Large', 'ExtraLarge'),
+	[ValidatePattern('^\d{3,4}x\d{3,4}$')][string[]]$Resolution = @(),
+	[ValidateSet('Keyboard', 'Mouse', 'Gamepad')][string]$Device = 'Keyboard',
+	[switch]$Gray,
+	[switch]$Menu
 )
 . "$PSScriptRoot/Common.ps1"
 
@@ -108,6 +130,187 @@ public static class Flicker {
 function Assert-NotPaused([string]$Log, [string]$What)
 {
 	if (Select-String -Path $Log -Pattern 'lost the focus' -Quiet) { Fail "$What no vale: el juego se pauso al perder el foco la ventana. Repite sin tocar otras ventanas; revisa $Log" }
+}
+
+# A copy in greys (luma), to check that nothing depends on colour alone.
+function Save-Gray([string]$Source, [string]$Target)
+{
+	Add-Type -AssemblyName System.Drawing
+	$image = [System.Drawing.Bitmap]::new($Source)
+	$copy = [System.Drawing.Bitmap]::new($image.Width, $image.Height)
+	$graphics = [System.Drawing.Graphics]::FromImage($copy)
+	$matrix = [System.Drawing.Imaging.ColorMatrix]::new()
+	foreach ($column in 0..2) { $matrix[0, $column] = 0.299; $matrix[1, $column] = 0.587; $matrix[2, $column] = 0.114 }
+	$attributes = [System.Drawing.Imaging.ImageAttributes]::new()
+	$attributes.SetColorMatrix($matrix)
+	$area = [System.Drawing.Rectangle]::new(0, 0, $image.Width, $image.Height)
+	$graphics.DrawImage($image, $area, 0, 0, $image.Width, $image.Height, [System.Drawing.GraphicsUnit]::Pixel, $attributes)
+	$copy.Save($Target, [System.Drawing.Imaging.ImageFormat]::Png)
+	$graphics.Dispose(); $copy.Dispose(); $image.Dispose()
+}
+
+# The left veil of the menu over a picture: #14101F at 0.80 up to x = 760 of 1920, gone at 920.
+function Save-Veil([string]$Source, [string]$Target)
+{
+	Add-Type -AssemblyName System.Drawing
+	$image = [System.Drawing.Image]::FromFile($Source)
+	$copy = [System.Drawing.Bitmap]::new($image)
+	$graphics = [System.Drawing.Graphics]::FromImage($copy)
+	$solid = [int][math]::Round($image.Width * 760 / 1920)
+	$end = [int][math]::Round($image.Width * 920 / 1920)
+	for ($x = 0; $x -lt $end; $x++)
+	{
+		$share = if ($x -lt $solid) { 1.0 } else { ($end - $x) / ($end - $solid) }
+		$brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb([int](204 * $share), 20, 16, 31))
+		$graphics.FillRectangle($brush, $x, 0, 1, $image.Height)
+		$brush.Dispose()
+	}
+	$copy.Save($Target, [System.Drawing.Imaging.ImageFormat]::Png)
+	$graphics.Dispose(); $copy.Dispose(); $image.Dispose()
+}
+
+# Average and 95th percentile of the time columns of a CSV profile of the engine.
+function Write-ProfileStats([string]$Csv)
+{
+	# The last lines of the file are the header again and a metadata row ([...]), which can hold a number in any column.
+	$rows = Import-Csv $Csv | Where-Object { $d = 0.0; -not ([string]@($_.PSObject.Properties)[0].Value).StartsWith('[') -and [double]::TryParse([string]$_.FrameTime, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$d) }
+	# Skip the first 2 s of the profile (state changes right after starting the capture).
+	$rows = @($rows | Select-Object -Skip 60)
+	foreach ($c in 'FrameTime', 'GameThreadTime', 'RenderThreadTime', 'GPUTime')
+	{
+		if (-not ($rows[0].PSObject.Properties.Name -contains $c)) { continue }
+		$v = @($rows | ForEach-Object { [double]::Parse([string]$_.$c, [Globalization.CultureInfo]::InvariantCulture) } | Sort-Object)
+		$avg = [math]::Round(($v | Measure-Object -Average).Average, 2)
+		$p95 = [math]::Round($v[[int][math]::Floor(($v.Count - 1) * 0.95)], 2)
+		Write-Host ("  {0,-17} media {1,6} ms   p95 {2,6} ms   ({3} cuadros)" -f $c, $avg, $p95, $v.Count)
+	}
+}
+
+if ($Menu)
+{
+	$dir = Get-OutputDir 'Captures\UI'
+	if (-not $Resolution) { $Resolution = @("${Width}x${Height}") }
+	$py = (Join-Path $RepoRoot 'Content\Python\capture_menu.py').Replace('\', '/')
+	foreach ($res in $Resolution)
+	{
+		$w, $h = $res.Split('x')
+		$scenes = @(@{ tag = 'Menu'; scene = 'Menu' }, @{ tag = 'SelectAlba'; scene = 'Select'; focus = 'Alba' }, @{ tag = 'SelectCiro'; scene = 'Select'; focus = 'Ciro' })
+		$shots = @($scenes | ForEach-Object {
+				$shot = @{ name = "$Prefix$($_.tag)_${Quality}_${h}p"; scene = $_.scene; width = [int]$w; height = [int]$h; settle = 5 }
+				if ($_.ContainsKey('focus')) { $shot.focus = $_.focus }
+				# Both selections cost the same: one profile for each scene.
+				if ($Profile -and $_.tag -ne 'SelectCiro') { $shot.profile = $ProfileSeconds }
+				$shot
+			})
+		$job = Join-Path $logDir "capture_menu_$Quality$res.json"
+		$log = Join-Path $logDir "capture_menu_$Quality$res.log"
+		Remove-Item "$job.done" -ErrorAction SilentlyContinue
+		$shots | ForEach-Object { Remove-Item (Join-Path $dir "$($_.name).png") -ErrorAction SilentlyContinue }
+		[IO.File]::WriteAllText($job, (@{ out = $dir.Replace('\', '/'); warmup = $WarmupSeconds; shots = $shots } | ConvertTo-Json -Depth 6))
+		$execCmds = "$quals,sg.ResolutionQuality $resQuality,r.ScreenPercentage $resQuality,py $py $($job.Replace('\','/'))"
+		$args = @($ProjectFile, '/Game/Maps/L_Lumbre', '-game', '-RenderOffscreen', '-windowed', "-ResX=$w", "-ResY=$h", '-ForceRes',
+			'-nosplash', '-NoSound', '-unattended', '-nohmd', '-NoFocusPause', "-Character=$Character", "-abslog=$log", "-ExecCmds=$execCmds")
+
+		Write-Host "Capturando portada y seleccion ($res, $Quality)..."
+		$sw = [Diagnostics.Stopwatch]::StartNew()
+		$p = Start-Process -FilePath $exe -ArgumentList ($args | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -PassThru
+		if (-not $p.WaitForExit(($WarmupSeconds + 3 * $ProfileSeconds + 240) * 1000)) { $p.Kill(); Fail "La captura de portada no termino a tiempo; revisa $log" }
+		$bad = @(Select-String -Path $log -Pattern 'Traceback|LogPython: Error|CAPTURE menu failed' | Select-Object -First 8 -ExpandProperty Line)
+		if ($bad.Count) { $bad | ForEach-Object { Write-Host "  $_" }; Fail "Errores en $log" }
+		foreach ($shot in $shots)
+		{
+			$picture = Join-Path $dir "$($shot.name).png"
+			if (-not (Test-Path $picture)) { Fail "No se genero $picture. Revisa $log" }
+			Write-Host "  Imagen: $picture"
+			if ($shot.scene -eq 'Menu') { Save-Veil $picture ($picture -replace '\.png$', '_veil.png') }
+		}
+		if ($Profile)
+		{
+			$csvs = @(Get-ChildItem (Join-Path $RepoRoot 'Saved\Profiling\CSV') -Filter '*.csv' -ErrorAction SilentlyContinue |
+					Where-Object { $_.LastWriteTime -gt (Get-Date).AddSeconds(-($sw.Elapsed.TotalSeconds + 5)) } | Sort-Object LastWriteTime)
+			$profiled = @($shots | Where-Object { $_.ContainsKey('profile') })
+			if ($csvs.Count -ne $profiled.Count) { Fail "Se esperaban $($profiled.Count) CSV y hay $($csvs.Count). Revisa $log" }
+			for ($i = 0; $i -lt $csvs.Count; $i++)
+			{
+				$dest = Join-Path $dir "$($profiled[$i].name).csv"
+				Copy-Item $csvs[$i].FullName $dest -Force
+				Write-Host " $($profiled[$i].name):"
+				Write-ProfileStats $dest
+			}
+		}
+	}
+	Write-Host 'Capturas terminadas.' -ForegroundColor Green
+	return
+}
+
+if ($Interface)
+{
+	$dir = Get-OutputDir 'Captures\UI'
+	if (-not $Resolution) { $Resolution = @("${Width}x${Height}") }
+	$sizeNames = 'Normal', 'Large', 'ExtraLarge'
+	# Joined with '+': -ExecCmds splits its commands at every comma.
+	$sizes = (@($TextSize | ForEach-Object { [array]::IndexOf($sizeNames, $_) }) -join '+')
+	$py = (Join-Path $RepoRoot 'Content\Python\capture_ui.py').Replace('\', '/')
+	$grayDone = $false
+	# The front screens write a saved game and settings: only ever in a throwaway user folder, never in the player's.
+	$front = $Screen -notin 'Pieces', 'Modal'
+	# The pieces of a journey need a game being played; -Character keeps its saved game in memory.
+	$journey = $Screen -match '^(Travel|Banner|GoTo)'
+	$userDir = Join-Path ([IO.Path]::GetTempPath()) 'CenizaYLuz_capture_userdir'
+	$driftText = $Drift.ToString([Globalization.CultureInfo]::InvariantCulture)
+	$prof = if ($Profile -and $front) { $ProfileSeconds } else { 0 }
+	foreach ($res in $Resolution)
+	{
+		$w, $h = $res.Split('x')
+		$tag = "$Prefix${Screen}_${h}p_"
+		if ($Device -ne 'Keyboard') { $tag = "$Prefix${Screen}_${Device}_${h}p_" }
+		if ($Drift -ne 0) { $tag = "${tag}drift${driftText}_" }
+		$shots = @($TextSize | ForEach-Object { Join-Path $dir "$tag$_.png" })
+		$shots | ForEach-Object { Remove-Item $_ -ErrorAction SilentlyContinue }
+		$log = Join-Path $logDir "capture_ui_$tag$res.log"
+		$execCmds = "$quals,sg.ResolutionQuality $resQuality,r.ScreenPercentage $resQuality,py $py $($dir.Replace('\','/')) $tag $Screen $Device $sizes $WarmupSeconds $driftText $prof"
+		# -Character skips the menus, so the front screens run without it and on their own user folder.
+		$session = @(if ($front) { "-userdir=$($userDir.Replace('\','/'))" })
+		if (-not $front -or $journey) { $session += "-Character=$Character" }
+		$args = @($ProjectFile, '/Game/Maps/L_Lumbre', '-game', '-RenderOffscreen', '-windowed', "-ResX=$w", "-ResY=$h", '-ForceRes',
+			'-nosplash', '-NoSound', '-unattended', '-nohmd', '-NoFocusPause') + $session + @("-abslog=$log", "-ExecCmds=$execCmds")
+
+		Write-Host "Capturando la interfaz $Screen ($res, $($TextSize -join ', '))..."
+		$p = Start-Process -FilePath $exe -ArgumentList ($args | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -PassThru
+		if (-not $p.WaitForExit(($WarmupSeconds + $prof + 240) * 1000)) { $p.Kill(); Fail "La captura de interfaz no termino a tiempo; revisa $log" }
+		$bad = @(Select-String -Path $log -Pattern 'Traceback|LogPython: Error|CAPTURE picture not written|CAPTURE front screen not shown|Text key not found|Interface drawing not found' |
+			Select-Object -First 8 -ExpandProperty Line)
+		if ($bad.Count) { $bad | ForEach-Object { Write-Host "  $_" }; Fail "Errores en $log" }
+		if ($prof)
+		{
+			$csv = @($userDir, $RepoRoot) | ForEach-Object { Get-ChildItem (Join-Path $_ 'Saved\Profiling\CSV') -Filter '*.csv' -ErrorAction SilentlyContinue } |
+				Where-Object { $_.LastWriteTime -gt (Get-Date).AddSeconds(-($prof + 120)) } | Sort-Object LastWriteTime | Select-Object -Last 1
+			if (-not $csv) { Fail "No se genero el CSV. Revisa $log" }
+			$dest = Join-Path $dir "$($tag.TrimEnd('_')).csv"
+			Copy-Item $csv.FullName $dest -Force
+			Write-Host " $($tag.TrimEnd('_')):"
+			Write-ProfileStats $dest
+		}
+		Add-Type -AssemblyName System.Drawing
+		foreach ($shot in $shots)
+		{
+			if (-not (Test-Path $shot)) { Fail "No se genero $shot. Revisa $log" }
+			$image = [System.Drawing.Image]::FromFile($shot)
+			$got = "$($image.Width)x$($image.Height)"
+			$image.Dispose()
+			if ($got -ne $res) { Fail "$shot mide $got y se pidio $res." }
+			Write-Host "  Imagen: $shot ($got)"
+		}
+		if ($Gray -and -not $grayDone)
+		{
+			$target = $shots[0] -replace '\.png$', '_gris.png'
+			Save-Gray $shots[0] $target
+			Write-Host "  En grises: $target"
+			$grayDone = $true
+		}
+	}
+	Write-Host 'Capturas terminadas.' -ForegroundColor Green
+	return
 }
 
 if ($Motion)

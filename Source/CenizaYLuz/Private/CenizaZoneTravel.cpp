@@ -5,12 +5,8 @@
 #include "CenizaArenaSubsystem.h"
 #include "CenizaBossSubsystem.h"
 #include "CenizaPlayerCharacter.h"
-#include "CenizaSessionSubsystem.h"
+#include "CenizaTravelSubsystem.h"
 #include "CenizaWorld.h"
-#include "Engine/GameInstance.h"
-#include "Engine/World.h"
-#include "Kismet/GameplayStatics.h"
-#include "Misc/PackageName.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCenizaTravel, Log, All);
 
@@ -34,57 +30,57 @@ void UCenizaZoneSubsystem::CheckExits()
 			Exit.bArmed = false;
 			if (const FExitDef* Def = Catalog->FindExit(Exit.Id))
 			{
-				Travel(Def->ToZone, Def->ToEntry);
+				Travel(*Def);
 				return;
 			}
 		}
 	}
 }
 
-void UCenizaZoneSubsystem::Travel(FName ToZone, FName ToEntry)
+bool UCenizaZoneSubsystem::IsTravelling() const
 {
-	FProgress& Progress = Adventure->GetProgress();
-	SyncHealth(Progress, Hero->GetHealth());
-	// The data may name a zone whose level is not built yet: the player stays where it is.
-	const bool bHasMap = FPackageName::DoesPackageExist(UCenizaAdventureSubsystem::MapPathForZone(ToZone));
-	if (!TravelTo(Progress, *Catalog, {ToZone, ToEntry}, bHasMap))
+	return Journeys && Journeys->IsTravelling();
+}
+
+void UCenizaZoneSubsystem::Travel(const FExitDef& Exit)
+{
+	if (!Journeys || Journeys->IsTravelling())
 	{
-		UE_LOG(LogCenizaTravel, Warning, TEXT("No way to %s (%s): no such arrival point or no level."), *ToZone.ToString(),
-			*ToEntry.ToString());
 		return;
 	}
-	// The game is saved on arriving somewhere new.
+	FProgress& Progress = Adventure->GetProgress();
+	SyncHealth(Progress, Hero->GetHealth());
+	if (!EnterZone(Progress, *Catalog, {Exit.ToZone, Exit.ToEntry}))
+	{
+		UE_LOG(
+			LogCenizaTravel, Warning, TEXT("No way to %s (%s): no such arrival point."), *Exit.ToZone.ToString(), *Exit.ToEntry.ToString());
+		return;
+	}
+	// The game is saved on leaving for somewhere new. If the level then does not open, the journey puts the saved place back.
 	if (!Adventure->SaveGame())
 	{
 		Adventure->SetPendingNotice(TEXT("World.AutosaveFailed"));
 	}
-	OpenZone(ToZone);
-}
-
-void UCenizaZoneSubsystem::OpenZone(FName Zone)
-{
-	UGameInstance* Instance = GetWorld()->GetGameInstance();
-	if (UCenizaSessionSubsystem* Session = Instance ? Instance->GetSubsystem<UCenizaSessionSubsystem>() : nullptr)
-	{
-		Session->SetEntry(ECenizaEntry::Adventure);
-	}
-	Phase = EPhase::Leaving;
 	Prompt = FCenizaZonePrompt();
-	UE_LOG(LogCenizaTravel, Log, TEXT("To the zone %s."), *Zone.ToString());
-	UGameplayStatics::OpenLevel(GetWorld(), FName(*UCenizaAdventureSubsystem::MapPathForZone(Zone)));
+	UE_LOG(LogCenizaTravel, Log, TEXT("To the zone %s."), *Exit.ToZone.ToString());
+	Journeys->LeaveByExit(Exit);
 }
 
 void UCenizaZoneSubsystem::RespawnHero()
 {
 	ACenizaPlayerCharacter* Character = Hero.Get();
-	if (Phase != EPhase::Running || !Character)
+	if (Phase != EPhase::Running || !Character || IsTravelling())
 	{
 		return;
 	}
 	const FRespawnResult Result = Respawn(Adventure->GetProgress(), *Catalog);
 	if (Result.Place.Zone != ZoneId)
 	{
-		OpenZone(Result.Place.Zone);
+		if (Journeys)
+		{
+			Prompt = FCenizaZonePrompt();
+			Journeys->Respawn(ZoneId, Result.Place.Zone);
+		}
 		return;
 	}
 	FVector Location;
@@ -107,6 +103,44 @@ void UCenizaZoneSubsystem::RespawnHero()
 	{
 		Boss->ResetFight();
 	}
+	for (FExit& Exit : Exits)
+	{
+		Exit.bArmed = false;
+	}
+}
+
+void UCenizaZoneSubsystem::ReturnHero(const FPlace& Place)
+{
+	ACenizaPlayerCharacter* Character = Hero.Get();
+	if (Phase != EPhase::Running || !Character)
+	{
+		return;
+	}
+	const bool bFallen = Character->IsDefeated();
+	FVector Location;
+	double Yaw = 0.0;
+	if (FindEntry(Place.Entry, Location, Yaw))
+	{
+		// Behind the ink: the camera may be turned to the way in, as when a level starts.
+		Character->PlaceAt(Location, Yaw, true);
+		Abilities.Reset(FVector2D(Location.X, Location.Y));
+		Effects->EndShots();
+		ShotHeights.Reset();
+	}
+	if (bFallen)
+	{
+		Character->Revive();
+		ClearSparks();
+		if (Enemies)
+		{
+			Enemies->ResetRoaming();
+		}
+		if (Boss)
+		{
+			Boss->ResetFight();
+		}
+	}
+	RefreshHero(bFallen);
 	for (FExit& Exit : Exits)
 	{
 		Exit.bArmed = false;

@@ -1,5 +1,6 @@
 #include "CenizaArenaSubsystem.h"
 
+#include "CenizaTravelSubsystem.h"
 #include "CenizaBalance.h"
 #include "CenizaBossSubsystem.h"
 #include "CenizaCombatSubsystem.h"
@@ -376,8 +377,10 @@ void UCenizaArenaSubsystem::Tick(float DeltaTime)
 		StopArena();
 		return;
 	}
+	// While a journey has the control nothing moves against the player; the time is let go by, not saved up.
+	const bool bHeld = UCenizaTravelSubsystem::HoldsWorld(GetWorld());
 	const FFixedStepResult Result = Stepper.Advance(DeltaTime);
-	for (int32 Step = 0; Step < Result.Steps; ++Step)
+	for (int32 Step = 0; !bHeld && Step < Result.Steps; ++Step)
 	{
 		RunStep();
 	}
@@ -385,7 +388,7 @@ void UCenizaArenaSubsystem::Tick(float DeltaTime)
 	{
 		if (Enemy && Enemy->IsActive())
 		{
-			Enemy->UpdateFrame(DeltaTime, Result.Alpha);
+			Enemy->UpdateFrame(bHeld ? 0.0f : DeltaTime, bHeld ? 1.0 : Result.Alpha);
 		}
 	}
 }

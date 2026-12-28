@@ -10,6 +10,7 @@
 #include "CenizaInputTuning.h"
 #include "CenizaProgress.h"
 #include "CenizaSettingsSubsystem.h"
+#include "CenizaTravelSubsystem.h"
 #include "CenizaZoneSubsystem.h"
 #include "CenizaBossSubsystem.h"
 #include "Components/CapsuleComponent.h"
@@ -152,6 +153,7 @@ void ACenizaPlayerCharacter::BeginPlay()
 	{
 		SettingsSubsystem = Instance->GetSubsystem<UCenizaSettingsSubsystem>();
 		FeedbackSubsystem = Instance->GetSubsystem<UCenizaFeedbackSubsystem>();
+		TravelSubsystem = Instance->GetSubsystem<UCenizaTravelSubsystem>();
 	}
 	CombatSubsystem = GetWorld()->GetSubsystem<UCenizaCombatSubsystem>();
 	ZoneSubsystem = GetWorld()->GetSubsystem<UCenizaZoneSubsystem>();
@@ -271,22 +273,30 @@ void ACenizaPlayerCharacter::RunLogicStep()
 	Intent.bWalk = bWalkHeld;
 	Intent.bDodge = bDodgeQueued;
 	Intent.bAttack = bAttackQueued && bArmed;
-	const bool bPulse = bPulseQueued && !Health.IsDefeated();
-	const bool bDash = bDashQueued && !Health.IsDefeated();
+	const bool bTravelling = IsTravelLocked();
+	const bool bPulse = bPulseQueued && !Health.IsDefeated() && !bTravelling;
+	const bool bDash = bDashQueued && !Health.IsDefeated() && !bTravelling;
 	bDodgeQueued = false;
 	bAttackQueued = false;
 	bPulseQueued = false;
 	bDashQueued = false;
-	if (Health.IsDefeated())
+	if (Health.IsDefeated() || bTravelling)
 	{
-		// Down: nothing the player presses counts any more.
+		// Down, or on the way to another zone: nothing the player presses counts.
 		Intent = FPlayerIntent();
 	}
 
 	Events.Reset();
 	++StepCounter;
 	PulseAge += FixedStepSeconds;
-	StepLock(Intent);
+	if (bTravelling)
+	{
+		StepScriptedWalk(Intent);
+	}
+	else
+	{
+		StepLock(Intent);
+	}
 	if (bDashMoving)
 	{
 		// Carried by the Dash: neither walking, rolling nor swinging.
@@ -310,7 +320,8 @@ void ACenizaPlayerCharacter::RunLogicStep()
 	}
 	// The engine moves the capsule with this velocity (and slides it along walls and floors); a blow taken pushes on top of it.
 	// Cracks and deep water are shut to the walk, the roll and the push alike.
-	const FVector2D Wanted = Motion.GetVelocity() + Health.GetKnockbackVelocity(HealthTuning.Params);
+	const FVector2D Push = bTravelling ? FVector2D::ZeroVector : Health.GetKnockbackVelocity(HealthTuning.Params);
+	const FVector2D Wanted = Motion.GetVelocity() + Push;
 	const FVector Location = GetActorLocation();
 	const FVector2D Velocity = ZoneSubsystem ? ZoneSubsystem->FilterWalk(FVector2D(Location.X, Location.Y), Wanted) : Wanted;
 	Movement->Velocity.X = Velocity.X;
@@ -340,6 +351,7 @@ void ACenizaPlayerCharacter::ApplyAdventureGear(const FProgress& Progress, const
 void ACenizaPlayerCharacter::PlaceAt(const FVector& Location, double YawDegrees, bool bTurnCamera)
 {
 	EndDashMove(true);
+	ScriptSeconds = 0.0;
 	const FRotator Facing(0.0, YawDegrees, 0.0);
 	StartTransform = FTransform(Facing, Location, GetActorScale3D());
 	SetActorLocationAndRotation(Location, Facing, false, nullptr, ETeleportType::TeleportPhysics);

@@ -71,6 +71,12 @@ public:
 	/** From the pause menu to the start screen: the game is left and the character goes away. */
 	void ReturnToStart();
 
+	/** A journey between levels ended and the control is back: what was held on the way is let go. */
+	void OnTravelEnded();
+
+	/** The window lost the focus during a journey: the pause that waited for its end. */
+	void PauseForLostFocus();
+
 	/** Quits the game. */
 	void QuitGame();
 
@@ -83,13 +89,18 @@ public:
 
 	/** Development: presses and releases a key as if the player did (menus take it through Slate, the game through the player input). */
 	void DebugPressKey(const FKey& Key);
+
+	/** Development: the screens, for the console commands that open samples of the interface. Null with no window. */
+	FCenizaScreenHost* DebugGetScreens() const { return Screens.Get(); }
 #endif
 
 private:
 	void OnPauseKey();
 	void OnInteractKey();
 	void OnInventoryKey();
-	void OpenZone(FName Zone);
+	/** CenizaPlayerControllerTravel.cpp. */
+	class UCenizaTravelSubsystem* GetJourneys() const;
+	bool IsTravelling() const;
 	void OnApplicationActivationChanged(bool bIsActive);
 	void ApplyPauseState();
 	void ShowDeathScreen();

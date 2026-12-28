@@ -11,8 +11,8 @@ class UStringTable;
 
 /**
  * The game's texts: reads ST_Texts (the String Table imported from Data/Texts.csv) and puts the player's current keys into
- * the texts that show them (`{Key}`, `{Key2}`...). It is the one place screens ask for text, so a missing key is logged once
- * and shown as its name instead of as an empty line.
+ * the texts that show them (`{Key}`, `{Key2}`...). It is the one place screens ask for text, so a missing key is logged once:
+ * in development it shows as `¡FALTA: key!`, in the released game as its name (or nothing where a plain string was asked).
  */
 UCLASS()
 class CENIZAYLUZ_API UCenizaTextSubsystem : public UGameInstanceSubsystem
@@ -25,7 +25,7 @@ public:
 	/** The text for a key of ST_Texts, as it is in the table (markers untouched). */
 	FText Get(const FName Key) const;
 
-	/** Same, as a plain string; empty (with a warning) if the key does not exist. */
+	/** Same, as a plain string. */
 	FString GetString(const FName Key) const;
 
 	/** True if ST_Texts has the key. */
@@ -48,11 +48,19 @@ public:
 	/** Table asset path (also used by the data tests). */
 	static const TCHAR* GetTablePath();
 
+	/** What development builds show for a key the table does not have. */
+	static FString MissingMarker(const FName Key);
+
 private:
 	const Ceniza::FInputBindings& CurrentBindings() const;
+	/** Logs the key the first time. True if the gap should show (development builds). */
+	bool ReportMissing(const FName Key) const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStringTable> Table;
+
+	/** Missing keys already logged, so a screen that asks every frame says it once. */
+	mutable TSet<FName> Reported;
 
 	bool bUsingGamepad = false;
 };

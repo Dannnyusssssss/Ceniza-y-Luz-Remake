@@ -24,7 +24,6 @@
 #include "CenizaPlayerCharacter.generated.h"
 
 class UCameraComponent;
-struct FCenizaCharacterAssetPaths;
 class UCenizaAnimInstance;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
@@ -34,6 +33,7 @@ class UCenizaBossSubsystem;
 class UCenizaCombatSubsystem;
 class UCenizaFeedbackSubsystem;
 class UCenizaSettingsSubsystem;
+class UCenizaTravelSubsystem;
 class UCenizaZoneSubsystem;
 struct FInputActionValue;
 
@@ -69,8 +69,17 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
-	/** True while a blow would not count: the invulnerability window of the dodge, the one after a hit, and a defeat. */
-	bool IsInvulnerable() const { return Health.IsInvulnerable(Motion.IsInvulnerable(Tuning.Player)); }
+	/** True while a blow would not count: the window of the dodge, the one after a hit, a defeat and a journey between zones. */
+	bool IsInvulnerable() const { return IsTravelLocked() || Health.IsInvulnerable(Motion.IsInvulnerable(Tuning.Player)); }
+
+	/** True while a journey has the control (CenizaPlayerCharacterTravel.cpp): the player's input does not move the body. */
+	bool IsTravelLocked() const;
+
+	/** The journey takes the character: nothing held, nothing queued, standing where it is. */
+	void BeginTravelLock();
+
+	/** Walks straight along Heading for up to Seconds, only as far as it can without bumping or falling. */
+	void ScriptWalk(const FVector2D& Heading, double Seconds);
 
 	/** Health in quarters of heart (HUD, debug panel). */
 	const Ceniza::FPlayerHealth& GetHealth() const { return Health; }
@@ -154,10 +163,13 @@ private:
 	void OnSettingsChanged(const Ceniza::FSettings& Settings);
 
 	void LoadCharacterAssets();
-	void LoadBlade(const FCenizaCharacterAssetPaths& Paths, FName Id);
+	void LoadBlade(FName Id);
 	void LoadClips();
 	void ApplySettings(const Ceniza::FSettings& Settings);
 	void RunLogicStep();
+	/** The walk of a journey (CenizaPlayerCharacterTravel.cpp). */
+	double MeasureWalk(const FVector2D& Heading, double Wanted) const;
+	void StepScriptedWalk(Ceniza::FPlayerIntent& Intent);
 	/** The abilities and the cracks of the zone (CenizaPlayerCharacterAbilities.cpp). */
 	void StepAbility(bool bPulse, bool bDash);
 	/** True if the character stood over a crack and was put back on the safe edge. */
@@ -231,6 +243,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UCenizaArenaSubsystem> ArenaSubsystem;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UCenizaTravelSubsystem> TravelSubsystem;
+
 	/** Null outside a world; does nothing outside a zone. */
 	UPROPERTY(Transient)
 	TObjectPtr<UCenizaZoneSubsystem> ZoneSubsystem;
@@ -291,6 +306,10 @@ private:
 	FDelegateHandle SettingsHandle;
 
 	FVector2D MoveInput = FVector2D::ZeroVector;
+	/** The walk a journey asks for: where to, how far is left and for how long. */
+	FVector2D ScriptHeading = FVector2D::ZeroVector;
+	double ScriptDistance = 0.0;
+	double ScriptSeconds = 0.0;
 	/** The velocity on the ground last asked of the movement component: compared with what the body did. */
 	FVector2D AskedVelocity = FVector2D::ZeroVector;
 	/** From the grip to the tip of the Blade, in its own axes. */

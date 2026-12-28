@@ -17,6 +17,30 @@ namespace
 	const TCHAR* const UnboundKey = TEXT("Settings.Rebind.Unbound");
 } // namespace
 
+bool UCenizaTextSubsystem::ReportMissing(const FName Key) const
+{
+	bool bAlready = false;
+	Reported.Add(Key, &bAlready);
+#if UE_BUILD_SHIPPING
+	if (!bAlready)
+	{
+		UE_LOG(LogCenizaText, Warning, TEXT("Text key not found: %s."), *Key.ToString());
+	}
+	return false;
+#else
+	if (!bAlready)
+	{
+		UE_LOG(LogCenizaText, Error, TEXT("Text key not found: %s."), *Key.ToString());
+	}
+	return true;
+#endif
+}
+
+FString UCenizaTextSubsystem::MissingMarker(const FName Key)
+{
+	return FString::Printf(TEXT("¡FALTA: %s!"), *Key.ToString());
+}
+
 const TCHAR* UCenizaTextSubsystem::GetTablePath()
 {
 	return SubsystemTextsPath;
@@ -43,8 +67,8 @@ FString UCenizaTextSubsystem::GetString(const FName Key) const
 	FString Source;
 	if (!Table || !Table->GetStringTable()->GetSourceString(FTextKey(Key.ToString()), Source))
 	{
-		UE_LOG(LogCenizaText, Warning, TEXT("Text key not found: %s."), *Key.ToString());
-		return FString();
+		// In development the gap is shown where the words should be; the released game leaves it empty.
+		return ReportMissing(Key) ? MissingMarker(Key) : FString();
 	}
 	return Source;
 }
@@ -53,8 +77,7 @@ FText UCenizaTextSubsystem::Get(const FName Key) const
 {
 	if (!Has(Key))
 	{
-		UE_LOG(LogCenizaText, Warning, TEXT("Text key not found: %s."), *Key.ToString());
-		return FText::FromName(Key);
+		return ReportMissing(Key) ? FText::FromString(MissingMarker(Key)) : FText::FromName(Key);
 	}
 	return FText::FromStringTable(Table->GetStringTableId(), Key.ToString());
 }

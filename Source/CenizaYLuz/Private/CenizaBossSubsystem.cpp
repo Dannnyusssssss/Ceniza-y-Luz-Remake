@@ -1,5 +1,6 @@
 #include "CenizaBossSubsystem.h"
 
+#include "CenizaTravelSubsystem.h"
 #include "CenizaBalance.h"
 #include "CenizaCatalog.h"
 #include "CenizaCombatSubsystem.h"
@@ -165,12 +166,14 @@ void UCenizaBossSubsystem::Tick(float DeltaTime)
 	{
 		return;
 	}
+	// Still while a journey has the control (as the enemies of the arena).
+	const bool bHeld = UCenizaTravelSubsystem::HoldsWorld(GetWorld());
 	const FFixedStepResult Result = Stepper.Advance(DeltaTime);
-	for (int32 Step = 0; Step < Result.Steps; ++Step)
+	for (int32 Step = 0; !bHeld && Step < Result.Steps; ++Step)
 	{
 		RunStep(*Character);
 	}
-	Show(DeltaTime, Result.Alpha);
+	Show(bHeld ? 0.0f : DeltaTime, bHeld ? 1.0 : Result.Alpha);
 }
 
 void UCenizaBossSubsystem::RunStep(ACenizaPlayerCharacter& Character)

@@ -7,6 +7,8 @@
 #include "CenizaPlayerCharacter.h"
 #include "CenizaSessionSubsystem.h"
 #include "CenizaSettingsSubsystem.h"
+#include "CenizaTravelRules.h"
+#include "CenizaTravelSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 
@@ -42,6 +44,7 @@ bool UCenizaZoneSubsystem::StartZone(ACenizaPlayerCharacter& InHero)
 	const UWorld* World = GetWorld();
 	const UGameInstance* Instance = World ? World->GetGameInstance() : nullptr;
 	Adventure = Instance ? Instance->GetSubsystem<UCenizaAdventureSubsystem>() : nullptr;
+	Journeys = Instance ? Instance->GetSubsystem<UCenizaTravelSubsystem>() : nullptr;
 	if (!Adventure)
 	{
 		return false;
@@ -115,8 +118,14 @@ void UCenizaZoneSubsystem::Tick(float DeltaTime)
 	{
 		Effects->Advance(DeltaTime);
 	}
+	// On the way to another zone nothing is offered and no exit is taken.
+	if (IsTravelling())
+	{
+		Prompt = FCenizaZonePrompt();
+		return;
+	}
 	CheckExits();
-	if (Phase == EPhase::Running)
+	if (!IsTravelling())
 	{
 		UpdatePrompt();
 	}
@@ -134,6 +143,17 @@ void UCenizaZoneSubsystem::UpdatePrompt()
 		{
 			Next.Key = PromptTextFor(Items[Index], Adventure->GetProgress(), *Catalog);
 			Next.ArgKey = Pieces[Index].PromptArg;
+		}
+		else if (const FExitDef* Exit =
+					 FindExitNear(Adventure->GetProgress(), *Catalog, ZoneId, FVector2D(Location.X, Location.Y), ExitHintRange))
+		{
+			// With nothing to use in reach, an open exit says where it leads.
+			if (const FZoneDef* Zone = Catalog->FindZone(Exit->ToZone))
+			{
+				Next.Key = TEXT("Travel.GoTo");
+				Next.ArgKey = Zone->NameKey;
+				Next.bPlain = true;
+			}
 		}
 	}
 	Prompt = Next;

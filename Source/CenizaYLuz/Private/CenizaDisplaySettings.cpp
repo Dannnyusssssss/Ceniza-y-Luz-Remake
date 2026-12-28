@@ -1,6 +1,7 @@
 #include "CenizaDisplaySettings.h"
 
 #include "CenizaColorVision.h"
+#include "CenizaMenu.h"
 
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -14,6 +15,14 @@ DEFINE_LOG_CATEGORY_STATIC(LogCenizaDisplay, Log, All);
 namespace
 {
 	bool bAppliedAtStart = false;
+	/** While a menu is up: the limit the engine had before the menu's (the player's own). */
+	TOptional<float> LimitBeforeMenu;
+
+	void CapForMenu()
+	{
+		LimitBeforeMenu = GEngine->GetMaxFPS();
+		GEngine->SetMaxFPS(static_cast<float>(Ceniza::GetMenuFrameLimit(FMath::RoundToInt(LimitBeforeMenu.GetValue()))));
+	}
 
 	/** True if the command line asks for its own window or quality (development builds only). */
 	bool CommandLineOverrides()
@@ -69,9 +78,31 @@ void CenizaDisplay::Apply(const Ceniza::FSettings& Settings)
 	User->SetVSyncEnabled(Safe.bVSync);
 	User->SetFrameRateLimit(static_cast<float>(Safe.FpsLimit));
 	User->ApplySettings(false);
+	// Applying set the player's limit: with a menu up, the menu's goes over it again.
+	if (LimitBeforeMenu.IsSet())
+	{
+		CapForMenu();
+	}
 	UE_LOG(LogCenizaDisplay, Log, TEXT("Graphics applied: quality %d, %dx%d, window mode %d, V-Sync %s, cap %d."), Safe.Quality,
 		Safe.ResolutionWidth, Safe.ResolutionHeight, static_cast<int32>(Safe.WindowMode), Safe.bVSync ? TEXT("on") : TEXT("off"),
 		Safe.FpsLimit);
+}
+
+void CenizaDisplay::SetMenuFrameLimit(bool bMenuUp)
+{
+	if (GIsEditor || !GEngine || bMenuUp == LimitBeforeMenu.IsSet())
+	{
+		return;
+	}
+	if (bMenuUp)
+	{
+		CapForMenu();
+	}
+	else
+	{
+		GEngine->SetMaxFPS(LimitBeforeMenu.GetValue());
+		LimitBeforeMenu.Reset();
+	}
 }
 
 bool CenizaDisplay::ApplyAtStart(const Ceniza::FSettings& Settings)

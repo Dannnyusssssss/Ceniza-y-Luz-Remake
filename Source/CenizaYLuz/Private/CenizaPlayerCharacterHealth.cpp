@@ -49,7 +49,7 @@ void ACenizaPlayerCharacter::OnProjectileContact(const FProjectileContact& Conta
 
 bool ACenizaPlayerCharacter::TakeBlow(double Quarters, const FVector2D& From, int32 SourceId)
 {
-	if (!bReady)
+	if (!bReady || IsTravelLocked())
 	{
 		return false;
 	}

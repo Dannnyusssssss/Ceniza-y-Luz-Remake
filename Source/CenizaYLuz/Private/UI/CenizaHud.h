@@ -33,6 +33,11 @@ private:
 	UCenizaArenaSubsystem* GetArena() const;
 	UCenizaZoneSubsystem* GetZone() const;
 	bool IsShown() const;
+	class UCenizaTravelSubsystem* GetJourneys() const;
+	/** The name of a zone (or the way to it) has the screen: the objective and the messages wait. */
+	bool IsHeldByJourney() const;
+	/** The whole HUD goes and comes back with a journey between zones (CenizaHudTravel.cpp). */
+	TSharedRef<SWidget> WrapForJourney(const TSharedRef<SWidget>& Content);
 	/** Enemies are about (arena or zone). */
 	bool IsArenaOn() const;
 	bool IsWaveOn() const;

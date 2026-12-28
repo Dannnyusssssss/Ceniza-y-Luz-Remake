@@ -4,6 +4,10 @@
 
 #include "CenizaAnimSelector.h"
 
+class USkeletalMeshComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
+
 /**
  * Asset paths of the playable characters. Alba and Ciro share one skeleton (SKEL_Twins) and the nine animation clips; each has
  * its own skeletal mesh (/Game/Characters/<Id>/SK_<Id>, with the slots Body, Hair and Face and the socket weapon_r) and its own
@@ -54,4 +58,13 @@ namespace CenizaCharacterAssets
 
 	/** HeightScale of the character's row in DT_Characters (1 if the row or the table is missing). */
 	CENIZAYLUZ_API float LoadHeightScale(FName CharacterId);
+
+	/** Puts the character's mesh on Body, scaled to its height (OutScale). False, with an error logged, if it is missing. */
+	CENIZAYLUZ_API bool ApplyBody(USkeletalMeshComponent& Body, FName CharacterId, float& OutScale);
+
+	/**
+	 * Puts the Blade, in the character's colours, on Blade and attaches it to Body's right hand. Returns its mesh, or null
+	 * (with a warning) if it is missing.
+	 */
+	CENIZAYLUZ_API UStaticMesh* ApplyBlade(UStaticMeshComponent& Blade, USkeletalMeshComponent& Body, FName CharacterId);
 } // namespace CenizaCharacterAssets

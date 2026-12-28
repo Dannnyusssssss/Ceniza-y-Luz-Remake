@@ -1,7 +1,14 @@
 #include "CenizaCharacterAssets.h"
 
 #include "CenizaDataRows.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/DataTable.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogCenizaCharacterAssets, Log, All);
 
 namespace CenizaCharacterAssets
 {
@@ -77,5 +84,53 @@ namespace CenizaCharacterAssets
 		const FCenizaCharacterRow* Row = Table->FindRow<FCenizaCharacterRow>(CharacterId, TEXT("HeightScale"), false);
 		// A scale outside a sane range would swallow the character or hide it: it counts as no scale.
 		return Row && Row->HeightScale >= 0.5f && Row->HeightScale <= 2.0f ? Row->HeightScale : 1.0f;
+	}
+
+	bool ApplyBody(USkeletalMeshComponent& Body, FName CharacterId, float& OutScale)
+	{
+		const FCenizaCharacterAssetPaths Paths = MakePaths(CharacterId);
+		USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, *Paths.Body);
+		if (!Mesh)
+		{
+			UE_LOG(LogCenizaCharacterAssets, Error, TEXT("Character %s: mesh not found (%s)."), *CharacterId.ToString(), *Paths.Body);
+			return false;
+		}
+		Body.SetSkeletalMesh(Mesh);
+		// The twins differ in height: the data scales the mesh around the feet (the capsule is the same).
+		OutScale = LoadHeightScale(CharacterId);
+		Body.SetRelativeScale3D(FVector(OutScale));
+		return true;
+	}
+
+	UStaticMesh* ApplyBlade(UStaticMeshComponent& Blade, USkeletalMeshComponent& Body, FName CharacterId)
+	{
+		const FCenizaCharacterAssetPaths Paths = MakePaths(CharacterId);
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Paths.Blade);
+		if (!Mesh)
+		{
+			UE_LOG(LogCenizaCharacterAssets, Warning, TEXT("Character %s: the Blade's mesh was not found (%s)."), *CharacterId.ToString(),
+				*Paths.Blade);
+			return nullptr;
+		}
+		Blade.SetStaticMesh(Mesh);
+		// The Blade's colours are the character's: their own materials in the two slots.
+		UMaterialInterface* const BladeMaterial = LoadObject<UMaterialInterface>(nullptr, *Paths.BladeMaterial);
+		UMaterialInterface* const HiltMaterial = LoadObject<UMaterialInterface>(nullptr, *Paths.HiltMaterial);
+		if (BladeMaterial)
+		{
+			Blade.SetMaterialByName(FName(BladeSlotName), BladeMaterial);
+		}
+		if (HiltMaterial)
+		{
+			Blade.SetMaterialByName(FName(HiltSlotName), HiltMaterial);
+		}
+		if (!BladeMaterial || !HiltMaterial)
+		{
+			UE_LOG(LogCenizaCharacterAssets, Warning, TEXT("Character %s: Blade materials missing (%s, %s)."), *CharacterId.ToString(),
+				*Paths.BladeMaterial, *Paths.HiltMaterial);
+		}
+		// On the socket of the right hand with no offset (the socket's own transform places it), scaled with the mesh.
+		Blade.AttachToComponent(&Body, FAttachmentTransformRules::SnapToTargetNotIncludingScale, FName(BladeBoneName));
+		return Mesh;
 	}
 } // namespace CenizaCharacterAssets

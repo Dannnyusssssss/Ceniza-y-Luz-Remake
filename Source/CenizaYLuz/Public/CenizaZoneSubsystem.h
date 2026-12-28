@@ -22,6 +22,12 @@ class UCenizaAbilityEffects;
 class UCenizaAdventureSubsystem;
 class UCenizaArenaSubsystem;
 class UCenizaBossSubsystem;
+class UCenizaTravelSubsystem;
+
+namespace Ceniza
+{
+	struct FExitDef;
+}
 
 /** What the zone asks the screens to show. */
 enum class ECenizaZonePanel : uint8
@@ -49,8 +55,10 @@ struct FCenizaZonePrompt
 {
 	FName Key;
 	FName ArgKey;
+	/** Said as it is, with no "press" in front of it (where an exit leads). */
+	bool bPlain = false;
 
-	bool operator==(const FCenizaZonePrompt& Other) const { return Key == Other.Key && ArgKey == Other.ArgKey; }
+	bool operator==(const FCenizaZonePrompt& Other) const { return Key == Other.Key && ArgKey == Other.ArgKey && bPlain == Other.bPlain; }
 };
 
 /**
@@ -122,6 +130,9 @@ public:
 	/** After falling: back to the last beacon, or else to the way into this zone, with full life (the level may change). */
 	void RespawnHero();
 
+	/** A journey that left from here did not arrive: the character stands on the arrival point Place of this zone again. */
+	void ReturnHero(const Ceniza::FPlace& Place);
+
 	int32 GetSparks() const;
 
 	/** Takes the oldest message waiting to be shown. */
@@ -159,8 +170,6 @@ private:
 		/** Waiting for the character to begin play. */
 		Waiting,
 		Running,
-		/** Changing level. */
-		Leaving,
 	};
 
 	/** A thing the player can use, beside its Ceniza::FInteractable in Items. */
@@ -278,8 +287,8 @@ private:
 
 	/** CenizaZoneTravel.cpp. */
 	void CheckExits();
-	void Travel(FName ToZone, FName ToEntry);
-	void OpenZone(FName Zone);
+	void Travel(const Ceniza::FExitDef& Exit);
+	bool IsTravelling() const;
 	bool FindEntry(FName Entry, FVector& OutLocation, double& OutYaw) const;
 
 	EPhase Phase = EPhase::Off;
@@ -287,6 +296,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UCenizaAdventureSubsystem> Adventure;
+
+	/** Owns every change of level. */
+	UPROPERTY(Transient)
+	TObjectPtr<UCenizaTravelSubsystem> Journeys;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UCenizaArenaSubsystem> Enemies;

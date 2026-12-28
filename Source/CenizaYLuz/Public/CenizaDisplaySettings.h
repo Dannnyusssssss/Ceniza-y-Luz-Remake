@@ -26,6 +26,12 @@ namespace CenizaDisplay
 	 */
 	CENIZAYLUZ_API bool ApplyAtStart(const Ceniza::FSettings& Settings);
 
+	/**
+	 * While a menu is up the game is capped at Ceniza::MenuFrameRate (or the player's limit, if lower); in the game the
+	 * player's own limit is back. The saved setting never changes.
+	 */
+	CENIZAYLUZ_API void SetMenuFrameLimit(bool bMenuUp);
+
 	/** Resolutions the screen offers (without repeats). Empty if the engine cannot say. */
 	CENIZAYLUZ_API TArray<FIntPoint> GetAvailableResolutions();
 

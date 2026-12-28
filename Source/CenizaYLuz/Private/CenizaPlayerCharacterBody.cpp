@@ -37,18 +37,10 @@ void ACenizaPlayerCharacter::LoadCharacterAssets()
 		}
 	}
 	CharacterId = Id;
-	const FCenizaCharacterAssetPaths Paths = CenizaCharacterAssets::MakePaths(Id);
-
-	USkeletalMesh* Body = LoadObject<USkeletalMesh>(nullptr, *Paths.Body);
-	if (!Body)
+	if (!CenizaCharacterAssets::ApplyBody(*GetMesh(), Id, BodyScale))
 	{
-		UE_LOG(LogCenizaPlayerBody, Error, TEXT("Character %s: mesh not found (%s)."), *Id.ToString(), *Paths.Body);
 		return;
 	}
-	GetMesh()->SetSkeletalMesh(Body);
-	// The twins differ in height: the data scales the mesh around the feet (the capsule is the same).
-	BodyScale = CenizaCharacterAssets::LoadHeightScale(Id);
-	GetMesh()->SetRelativeScale3D(FVector(BodyScale));
 
 	// The face has a material of its own, so its expression changes without touching the body's.
 	const int32 FaceSlot = GetMesh()->GetMaterialIndex(FName(CenizaCharacterAssets::FaceSlotName));
@@ -62,40 +54,17 @@ void ACenizaPlayerCharacter::LoadCharacterAssets()
 			CenizaCharacterAssets::FaceSlotName);
 	}
 
-	LoadBlade(Paths, Id);
+	LoadBlade(Id);
 	LoadClips();
 }
 
-void ACenizaPlayerCharacter::LoadBlade(const FCenizaCharacterAssetPaths& Paths, FName Id)
+void ACenizaPlayerCharacter::LoadBlade(FName Id)
 {
-	UStaticMesh* Blade = LoadObject<UStaticMesh>(nullptr, *Paths.Blade);
-	if (!Blade)
+	if (const UStaticMesh* Blade = CenizaCharacterAssets::ApplyBlade(*BladeMesh, *GetMesh(), Id))
 	{
-		UE_LOG(LogCenizaPlayerBody, Warning, TEXT("Character %s: the Blade's mesh was not found (%s)."), *Id.ToString(), *Paths.Blade);
-		return;
+		// The origin of the mesh is the grip: its bounds lie toward the tip.
+		BladeAxis = Blade->GetBounds().Origin.GetSafeNormal();
 	}
-	BladeMesh->SetStaticMesh(Blade);
-	// The Blade's colours are the character's: their own materials in the two slots.
-	UMaterialInterface* const BladeMaterial = LoadObject<UMaterialInterface>(nullptr, *Paths.BladeMaterial);
-	UMaterialInterface* const HiltMaterial = LoadObject<UMaterialInterface>(nullptr, *Paths.HiltMaterial);
-	if (BladeMaterial)
-	{
-		BladeMesh->SetMaterialByName(FName(CenizaCharacterAssets::BladeSlotName), BladeMaterial);
-	}
-	if (HiltMaterial)
-	{
-		BladeMesh->SetMaterialByName(FName(CenizaCharacterAssets::HiltSlotName), HiltMaterial);
-	}
-	if (!BladeMaterial || !HiltMaterial)
-	{
-		UE_LOG(LogCenizaPlayerBody, Warning, TEXT("Character %s: Blade materials missing (%s, %s)."), *Id.ToString(), *Paths.BladeMaterial,
-			*Paths.HiltMaterial);
-	}
-	// On the socket of the right hand with no offset (the socket's own transform places it), scaled with the mesh.
-	BladeMesh->AttachToComponent(
-		GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, FName(CenizaCharacterAssets::BladeBoneName));
-	// The origin of the mesh is the grip: its bounds lie toward the tip.
-	BladeAxis = Blade->GetBounds().Origin.GetSafeNormal();
 }
 
 void ACenizaPlayerCharacter::LoadClips()

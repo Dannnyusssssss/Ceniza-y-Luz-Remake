@@ -67,11 +67,7 @@ void UCenizaZoneSubsystem::Setup()
 	StartBoss();
 	Phase = EPhase::Running;
 
-	const FZoneDef* Zone = Catalog->FindZone(ZoneId);
-	if (Zone)
-	{
-		Say(Zone->NameKey);
-	}
+	// The name of the zone is the journey's to show.
 	Say(Adventure->TakePendingNotice());
 	UE_LOG(LogCenizaZoneSetup, Log, TEXT("Zone %s ready: %d things to use, %d puzzles, %d exits."), *ZoneId.ToString(), Items.Num(),
 		Puzzles.Num(), Exits.Num());

@@ -9,6 +9,7 @@
 #include "CenizaSettingsSubsystem.h"
 #include "CenizaTextFormat.h"
 #include "CenizaTextSubsystem.h"
+#include "CenizaTravelSubsystem.h"
 #include "CenizaUiStyle.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -164,7 +165,10 @@ bool FCenizaHud::Install()
 	const auto ShownInZone = [this]() { return IsShown() && IsZoneOn() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
 	// With a boss up, its panel takes the top: what to do next can wait.
 	const auto ShownObjective = [this]()
-	{ return IsShown() && IsZoneOn() && !GetBoss().bShown ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
+	{
+		return IsShown() && IsZoneOn() && !GetBoss().bShown && !IsHeldByJourney() ? EVisibility::SelfHitTestInvisible
+																				  : EVisibility::Collapsed;
+	};
 	const auto ShownWithEnemies = [this]()
 	{ return IsShown() && (IsArenaOn() || GetBoss().bShown) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
 
@@ -226,6 +230,7 @@ bool FCenizaHud::Install()
 										   .HAlign(HAlign_Center)[SNew(SBox).Visibility_Lambda([this]()
 											   { return IsLockHintOn() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 												   [Panel(Label(TAttribute<FText>::CreateLambda([this]() { return GetLockHint(); })))]]]]]];
+	Root = WrapForJourney(Root.ToSharedRef());
 	Root->SetVisibility(EVisibility::SelfHitTestInvisible);
 	GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(), HudZOrder);
 	bInstalled = true;
@@ -327,6 +332,10 @@ EVisibility FCenizaHud::GetNoticeVisibility(int32 Index)
 {
 	// The arena may have started after the HUD was put up: bind then (the check is cheap).
 	BindArena();
+	if (IsHeldByJourney())
+	{
+		return EVisibility::Collapsed;
+	}
 	TakeZoneMessages();
 	return Notices.IsValidIndex(Index) && FPlatformTime::Seconds() < Notices[Index].Expires ? EVisibility::SelfHitTestInvisible
 																							: EVisibility::Collapsed;
