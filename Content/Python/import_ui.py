@@ -36,8 +36,8 @@ FONTS = {
     "F_Titulo": (("Bold", "FF_PhilosopherBold"),),
     "F_Texto": (("Regular", "FF_AtkinsonRegular"), ("SemiBold", "FF_AtkinsonSemiBold")),
 }
-# 64 logical pixel icons (128 in the file), often drawn at 32 to 40.
-MIPPED_PREFIXES = ("T_UI_Icono", "T_UI_Raton", "T_UI_Mando")
+# Icons drawn at half the size of the file or less (items, hearts, keys and buttons).
+MIPPED_PREFIXES = ("T_UI_Icono", "T_UI_Raton", "T_UI_Mando", "T_UI_Objeto", "T_UI_Corazon")
 REQUIRED = "áéíóúñÑ¿¡«»…·—"
 
 

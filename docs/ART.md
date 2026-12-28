@@ -890,12 +890,12 @@ habla de poses de vinculación no válidas. Los clips y las mallas estáticas us
 ## Interfaz: logotipo, piezas e iconos
 
 `./Scripts/art.ps1 -Only Interface` dibuja todas las imágenes de la interfaz por código y las deja en
-`Art/export/ui/T_UI_<Nombre>.png` (43 imágenes, 0,4 MB; tope 2,5 MB). Scripts en `Art/scripts/ui/`: `sdf.py` (formas por
-campos de distancia y PNG sin metadatos), `glyphs.py` (contornos de letra), `logo.py`, `pieces.py` y `sheet.py` (láminas de
+`Art/export/ui/T_UI_<Nombre>.png` (59 imágenes, 0,6 MB; tope 2,5 MB). Scripts en `Art/scripts/ui/`: `sdf.py` (formas por
+campos de distancia y PNG sin metadatos), `glyphs.py` (contornos de letra), `logo.py`, `pieces.py`, `items.py` (objetos y corazón de vida) y `sheet.py` (láminas de
 revisión, que se guardan en `%LOCALAPPDATA%\CenizaYLuz-Dev\Captures\ui_*.png`). El resultado es idéntico en cada ejecución.
 
 - Medidas en píxeles lógicos (1080p); cada PNG tiene el **doble** de píxeles.
-- Salvo el logotipo, son blancas o grises con la forma en la transparencia: el color lo pone el juego al teñirlas.
+- Salvo el logotipo, los objetos y `CorazonContorno`, son blancas o grises con la forma en la transparencia: el color lo pone el juego al teñirlas.
 - El logotipo parte de los contornos de Philosopher Bold (OFL 1.1, `docs/LICENSES.md`), retocados: la C se abre y se convierte
   en la hebra de luz, y la última A se deshace en ceniza que se enciende hasta llegar a la chispa.
 - Teclas, ratón y mando son dibujos genéricos, sin letras, colores ni marcas de fabricante; las letras las escribe el juego.
@@ -917,5 +917,28 @@ revisión, que se guardan en `%LOCALAPPDATA%\CenizaYLuz-Dev\Captures\ui_*.png`).
 | `Raton`, `RatonIzquierdo`, `RatonDerecho`, `RatonRueda` | 64 × 64 | — | — |
 | `Mando{Boton, Gatillo, Hombro}{Relleno, Borde}` | 64 × 64 | — | — |
 | `MandoCruceta`, `MandoCruceta{Arriba, Abajo, Izquierda, Derecha}`, `MandoStick`, `MandoMenu` | 64 × 64 | — | — |
+| `Objeto…` (tabla siguiente; en color, con contorno oscuro propio) | 96 × 96 | — | — |
+| `CorazonRelleno`, `CorazonContorno` | 48 × 48 | — | — |
 
-Los iconos de 64 se dibujan a menudo a 32 o 40: necesitan mipmaps. Las piezas de cortes, no.
+Los iconos de 64 se dibujan a menudo a 32 o 40, y los objetos y el corazón de vida también se reducen: necesitan mipmaps.
+Las piezas de cortes, no.
+
+| Objeto o habilidad | Imagen | Silueta |
+|---|---|---|
+| `Potion` | `ObjetoPocion` | Frasco en facetas con tapón |
+| `Temple` | `ObjetoTemple` | Yunque y chispa |
+| `Temple`, niveles 2 a 5 de la tienda | `ObjetoTemple2` … `ObjetoTemple5` | Igual, con cinco engastes: encendidos, tantos como el nivel |
+| `Talisman` | `ObjetoTalisman` | Medallón con cordón y brasa |
+| `HeartFragment` | `ObjetoFragmentoCorazon` | Corazón con un cuarto lleno |
+| `KeyClaro` | `ObjetoLlaveClaro` | Llave con dos hojas |
+| `SealLight` | `ObjetoSelloLuz` | Disco de canto dentado |
+| `Sparks` | `ObjetoChispas` | Tres lascas y su mota |
+| Hoja de Luz | `ObjetoHojaLuz` | La Hoja del modelo, en diagonal |
+| Pulso de Luz | `ObjetoPulso` | Dos ondas partidas y su centro |
+| Impulso | `ObjetoImpulso` | Punta de cristal, dos lascas y tres estelas |
+
+Los objetos se dibujan con tinte blanco; para apagarlos basta un tinte gris.
+
+**Corazón de vida.** Las dos imágenes comparten lienzo y coinciden al píxel. Los cuartos se cortan por la mitad exacta del
+lienzo en los dos ejes (píxel 48 de 96; 0,5 y 0,5 de la imagen). Orden de dibujo: `CorazonRelleno` entero en tono oscuro
+translúcido (el hueco), encima los cuartos llenos de `CorazonRelleno` con su color y, al final, `CorazonContorno` sin teñir.

@@ -158,6 +158,47 @@ def compose(images, background):
     return b.px
 
 
+def quarters(b, x, y, factor, filled, color):
+    """Un corazón como en el juego: fondo oscuro translúcido, los cuartos que quedan y el contorno encima."""
+    fill = b.scaled("CorazonRelleno", factor)
+    b.paste(fill, x, y, C["Tinta"], 0.65)
+    n = fill.shape[0]
+    show = np.zeros((n, n, 1), np.float32)
+    for i, (row, col) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+        if i < filled:
+            show[row * n // 2:(row + 1) * n // 2, col * n // 2:(col + 1) * n // 2] = 1
+    b.paste(np.dstack((fill[..., :3], fill[..., 3:] * show)), x, y, color)
+    b.paste(b.scaled("CorazonContorno", factor), x, y, np.ones(3))
+
+
+def items(images):
+    """Objetos y corazones sobre fondo oscuro y claro, en color y en gris: ampliados, a 96, a 64 y a 48."""
+    names = [n for n in images if n.startswith("Objeto")]
+    width, band = 40 + 200 * len(names), 670
+    b = Board(np.zeros((band * 4, width, 3), np.float32), images)
+    white = np.ones(3)
+    for k, color in enumerate((C["Panel"], sdf.srgb("#BFE0F2")) * 2):
+        y = band * k
+        b.rect(0, y, width, band, color)
+        b.paste(b.scaled("Logo", 1.0), 20, y + 10, white)
+        for i, factor in enumerate((4.0, 2.0, 1.0, 5 / 6, 2 / 3)):
+            for filled in range(5):
+                n = round(48 * factor)
+                if factor == 4.0:
+                    quarters(b, 700 + filled * 200, y + 12, factor, filled, C["Crema"])
+                else:
+                    quarters(b, 1720 + filled * (n + 8), y + (0, 4, 104, 156, 200)[i], factor, filled, C["Crema"])
+        for i, name in enumerate(names):
+            b.paste(images[name][0], 24 + i * 200, y + 246, white)
+            b.paste(b.scaled(name, 1.0), 24 + i * 200, y + 444, white)
+            b.paste(b.scaled(name, 2 / 3), 24 + i * 200, y + 549, white)
+            b.paste(b.scaled(name, 0.5), 110 + i * 200, y + 559, white)
+        if k > 1:
+            grey = b.px[y:y + band] @ np.array((0.2126, 0.7152, 0.0722), np.float32)
+            b.px[y:y + band] = grey[..., None]
+    return b.px
+
+
 def render(images, folder, photo_path):
     os.makedirs(folder, exist_ok=True)
     dark = np.broadcast_to(C["Tinta"], (H, W, 3)).copy()
@@ -166,6 +207,9 @@ def render(images, folder, photo_path):
         px = compose(images, background)
         sdf.write_png(os.path.join(folder, name + ".png"), np.dstack((px, np.ones((H, W)))))
         written.append(name + ".png")
+    px = items(images)
+    sdf.write_png(os.path.join(folder, "ui_lamina_objetos.png"), np.dstack((px, np.ones(px.shape[:2]))))
+    written.append("ui_lamina_objetos.png")
     image = images["Logo"][0]
     a = image[..., 3:]
     sdf.write_png(os.path.join(folder, "ui_logo_x2.png"), np.dstack((image[..., :3] * a + C["Tinta"] * (1 - a), np.ones(a.shape))))

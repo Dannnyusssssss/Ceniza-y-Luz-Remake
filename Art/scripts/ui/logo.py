@@ -20,7 +20,7 @@ REACH = 16.0  # hasta dónde se conoce la distancia fuera de una letra (sombra y
 # letra, x de la izquierda de su tinta, línea base, altura de mayúscula, palabra
 LETTERS = (("C", 12, 119, 108, "ash"), ("E", 115, 96, 80, "ash"), ("N", 188, 96, 80, "ash"), ("I", 271, 96, 80, "ash"),
            ("Z", 305, 96, 80, "ash"), ("A", 375, 96, 80, "ash"),
-           ("y", 200, 164, 54, "and"), ("L", 257, 177, 70, "light"), ("U", 322, 177, 70, "light"), ("Z", 394, 177, 70, "light"))
+           ("y", 189.6, 159.9, 67.5, "and"), ("L", 257, 177, 70, "light"), ("U", 322, 177, 70, "light"), ("Z", 394, 177, 70, "light"))
 
 
 def smooth(a, b, x):

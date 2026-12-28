@@ -3,7 +3,8 @@
   blender --background --factory-startup --python Art/scripts/ui/build_ui.py -- --repo <raíz> --report <informe.json>
           [--previews <carpeta>] [--photo <captura clara>] [--out <raíz de salida>]
 
-Con --previews monta una lámina de contacto sobre fondo oscuro y otra sobre una captura (o un cielo claro si no hay).
+Con --previews monta una lámina de contacto sobre fondo oscuro, otra sobre una captura (o un cielo claro si no hay) y la de
+objetos y corazones sobre fondo oscuro, claro y en gris.
 Todo sale igual en cada ejecución. La tipografía del logotipo se busca en Art/fonts/Philosopher.
 """
 
@@ -17,6 +18,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import glyphs  # noqa: E402
+import items  # noqa: E402
 import logo  # noqa: E402
 import pieces  # noqa: E402
 import sdf  # noqa: E402
@@ -42,6 +44,7 @@ def run(args, report):
     os.makedirs(out, exist_ok=True)
     images = {"Logo": (logo.draw(glyphs.Outlines(os.path.join(args.repo, *FONT.split("/")))), (logo.W, logo.H), None)}
     images.update(pieces.build())
+    images.update(items.build())
     total = 0
     for name, (image, size, margins) in images.items():
         file = f"T_UI_{name}.png"
