@@ -187,6 +187,9 @@ namespace Ceniza
 			Reader.ReadEnum(SettingsKeys::Colorblind, L::Colorblind, S.Colorblind);
 			Reader.ReadFloat(SettingsKeys::FieldOfView, L::FieldOfView, S.FieldOfView);
 			Reader.ReadEnum(SettingsKeys::DamageTaken, L::DamageTaken, S.DamageTaken);
+			Reader.ReadBool(SettingsKeys::HudAlwaysVisible, S.bHudAlwaysVisible);
+			Reader.ReadEnum(SettingsKeys::DialogueSpeed, L::DialogueSpeed, S.DialogueSpeed);
+			Reader.ReadBool(SettingsKeys::NoticeSeen, S.bNoticeSeen);
 
 			for (int32 Index = 0; Index < GameActionCount; ++Index)
 			{

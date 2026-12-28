@@ -30,6 +30,9 @@ namespace
 		S.Colorblind = EColorblindMode::Tritanopia;
 		S.FieldOfView = 85.0f;
 		S.DamageTaken = EDamageTaken::Reduced;
+		S.bHudAlwaysVisible = true;
+		S.DialogueSpeed = EDialogueSpeed::Instant;
+		S.bNoticeSeen = true;
 		SetBinding(S.Bindings, EGameAction::Dodge, 0, TEXT("F"));
 		SetBinding(S.Bindings, EGameAction::Mute, 0, TEXT(""));
 		return S;
@@ -84,7 +87,7 @@ bool FSettingsRoundTripTest::RunTest(const FString& Parameters)
 	const FString Text = SerializeSettings(Custom);
 	TestEqual(TEXT("Stable text"), SerializeSettings(Result.Settings), Text);
 	TestTrue(TEXT("Version is the first line"), Text.StartsWith(FString::Printf(TEXT("version=%d\n"), SettingsVersion)));
-	TestEqual(TEXT("The current version is 3"), SettingsVersion, 3);
+	TestEqual(TEXT("The current version is 4"), SettingsVersion, 4);
 	return true;
 }
 

@@ -32,8 +32,16 @@ namespace Ceniza
 		Out.Colorblind = static_cast<EColorblindMode>(L::Colorblind.Clamp(static_cast<int32>(Out.Colorblind)));
 		Out.FieldOfView = L::FieldOfView.Clamp(Out.FieldOfView);
 		Out.DamageTaken = static_cast<EDamageTaken>(L::DamageTaken.Clamp(static_cast<int32>(Out.DamageTaken)));
+		Out.DialogueSpeed = static_cast<EDialogueSpeed>(L::DialogueSpeed.Clamp(static_cast<int32>(Out.DialogueSpeed)));
 		Out.Bindings = SanitizeBindings(Out.Bindings);
 		return Out;
+	}
+
+	FSettings MakeRestoredSettings(const FSettings& Current)
+	{
+		FSettings Restored;
+		Restored.bNoticeSeen = Current.bNoticeSeen;
+		return Restored;
 	}
 
 	bool IsCompleteSettingsText(const FString& Text)
@@ -73,6 +81,9 @@ namespace Ceniza
 		AddInt(SettingsKeys::Colorblind, static_cast<int32>(S.Colorblind));
 		AddFloat(SettingsKeys::FieldOfView, S.FieldOfView);
 		AddInt(SettingsKeys::DamageTaken, static_cast<int32>(S.DamageTaken));
+		AddBool(SettingsKeys::HudAlwaysVisible, S.bHudAlwaysVisible);
+		AddInt(SettingsKeys::DialogueSpeed, static_cast<int32>(S.DialogueSpeed));
+		AddBool(SettingsKeys::NoticeSeen, S.bNoticeSeen);
 		for (int32 Index = 0; Index < GameActionCount; ++Index)
 		{
 			const EGameAction Action = static_cast<EGameAction>(Index);

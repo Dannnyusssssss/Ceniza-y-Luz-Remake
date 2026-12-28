@@ -218,7 +218,7 @@ void SCenizaSettingsScreen::ApplyDraft()
 
 void SCenizaSettingsScreen::ResetDraft()
 {
-	Draft = FSettings();
+	Draft = MakeRestoredSettings(Draft);
 	SelectTab(CurrentTab);
 }
 

@@ -101,6 +101,21 @@ namespace Ceniza
 				Values.Add(SettingsKeys::DamageTaken, FString::FromInt(static_cast<int32>(EDamageTaken::Normal)));
 			}
 		}
+
+		/** Version 3 -> 4. Version 3 had no interface settings, and the player had not been shown the current notice. */
+		void MigrateV3ToV4(FValueMap& Values)
+		{
+			const auto AddIfMissing = [&Values](const TCHAR* Key, int32 Value)
+			{
+				if (!Values.Contains(Key))
+				{
+					Values.Add(Key, FString::FromInt(Value));
+				}
+			};
+			AddIfMissing(SettingsKeys::HudAlwaysVisible, 0);
+			AddIfMissing(SettingsKeys::DialogueSpeed, static_cast<int32>(EDialogueSpeed::Normal));
+			AddIfMissing(SettingsKeys::NoticeSeen, 0);
+		}
 	} // namespace
 
 	void MigrateSettingsValues(int32 FromVersion, FValueMap& Values, int32& Invalid)
@@ -115,6 +130,9 @@ namespace Ceniza
 				break;
 			case 2:
 				MigrateV2ToV3(Values);
+				break;
+			case 3:
+				MigrateV3ToV4(Values);
 				break;
 			default:
 				break;

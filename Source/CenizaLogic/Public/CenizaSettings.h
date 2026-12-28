@@ -10,8 +10,9 @@ namespace Ceniza
 	 * Current version of the settings format. Changing the format means raising this and adding a migration step.
 	 * 2: key and button bindings (one `bind_<action>` line each).
 	 * 3: the damage taken setting (`damage_taken`).
+	 * 4: interface settings (`hud_always_visible`, `dialogue_speed`, `notice_seen`).
 	 */
-	inline constexpr int32 SettingsVersion = 3;
+	inline constexpr int32 SettingsVersion = 4;
 
 	/** Largest settings text accepted, in characters. Anything longer is treated as corrupt. */
 	inline constexpr int32 SettingsMaxRawLength = 4096;
@@ -66,6 +67,10 @@ namespace Ceniza
 		inline constexpr TSettingRange<int32> Colorblind{0, 3, 0};
 		/** 0 Normal, 1 Reduced (a blow does Health.ReducedDamageFactor of its damage). */
 		inline constexpr TSettingRange<int32> DamageTaken{0, 1, 0};
+
+		// Interface.
+		/** 0 Slow, 1 Normal, 2 Instant. */
+		inline constexpr TSettingRange<int32> DialogueSpeed{0, 2, 1};
 	} // namespace SettingsLimits
 
 	enum class EWindowMode : uint8
@@ -94,6 +99,13 @@ namespace Ceniza
 	{
 		Normal = 0,
 		Reduced = 1,
+	};
+
+	enum class EDialogueSpeed : uint8
+	{
+		Slow = 0,
+		Normal = 1,
+		Instant = 2,
 	};
 
 	/** All player settings. A default-constructed value holds the defaults. */
@@ -131,6 +143,13 @@ namespace Ceniza
 		/** Damage received from enemies: normal or reduced (Health.ReducedDamageFactor). */
 		EDamageTaken DamageTaken = static_cast<EDamageTaken>(SettingsLimits::DamageTaken.Default);
 
+		// Interface (version 4)
+		/** The whole HUD stays on screen instead of hiding when it has nothing to say. */
+		bool bHudAlwaysVisible = false;
+		EDialogueSpeed DialogueSpeed = static_cast<EDialogueSpeed>(SettingsLimits::DialogueSpeed.Default);
+		/** The content notice of the first start was already shown. Not a preference: see MakeRestoredSettings. */
+		bool bNoticeSeen = false;
+
 		bool operator==(const FSettings& Other) const = default;
 	};
 
@@ -155,6 +174,12 @@ namespace Ceniza
 
 	/** Forces every field into its allowed range (an invalid frame-rate cap becomes the minimum cap). */
 	CENIZALOGIC_API FSettings SanitizeSettings(const FSettings& Settings);
+
+	/**
+	 * The settings after "Restore defaults": every preference back to its default, keeping what only records that something
+	 * happened (the notice was seen). Deleting the game data does not go through here: it starts from nothing.
+	 */
+	CENIZALOGIC_API FSettings MakeRestoredSettings(const FSettings& Current);
 
 	/** Writes the settings as text, one `key=value` per line, with the current version first. Sanitizes first. */
 	CENIZALOGIC_API FString SerializeSettings(const FSettings& Settings);
