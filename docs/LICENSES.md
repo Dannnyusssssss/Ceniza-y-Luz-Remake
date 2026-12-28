@@ -22,4 +22,13 @@ Versión del motor: 5.8.4.
 | Visual Studio Community 2026 | Compilación | Licencia de Microsoft |
 
 ## Terceros
-Ninguno. Si se añade un asset, biblioteca o plugin de terceros, se anota aquí con su autor, origen y licencia antes de usarlo.
+El juego incluye estas dos familias tipográficas, sin modificar, bajo la SIL Open Font License 1.1. Sus licencias completas acompañan al juego en la carpeta `Licencias/`.
+
+| Fuente | Autoría | Origen | Licencia |
+|---|---|---|---|
+| Philosopher (Bold) | Copyright 2011 The Philosopher Project Authors | https://github.com/alexeiva/philosopher | SIL OFL 1.1 (`Art/fonts/Philosopher/OFL.txt`) |
+| Atkinson Hyperlegible Next (Regular y SemiBold) | Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors | https://github.com/googlefonts/atkinson-hyperlegible-next | SIL OFL 1.1 (`Art/fonts/AtkinsonHyperlegibleNext/OFL.txt`) |
+
+El logotipo del juego es un dibujo propio que parte de los contornos de Philosopher Bold, retocados. Se distribuye como imagen, no como fuente.
+
+No hay otros recursos de terceros. Si se añade un asset, biblioteca o plugin de terceros, se anota aquí con su autor, origen y licencia antes de usarlo.

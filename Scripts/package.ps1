@@ -19,5 +19,15 @@ Invoke-Checked $uat @(
 
 $exe = Get-ChildItem $dist -Recurse -Filter 'CenizaYLuz*.exe' | Select-Object -First 1
 if (-not $exe) { Fail "No se encontro el .exe en $dist." }
+
+# The fonts are under the SIL Open Font License: its text must travel with the game.
+$licences = Join-Path $exe.DirectoryName 'Licencias'
+New-Item -ItemType Directory -Force -Path $licences | Out-Null
+foreach ($font in 'Philosopher', 'AtkinsonHyperlegibleNext')
+{
+	$ofl = Join-Path $RepoRoot "Art\fonts\$font\OFL.txt"
+	if (-not (Test-Path $ofl -PathType Leaf)) { Fail "Falta la licencia de la fuente $font ($ofl)." }
+	Copy-Item $ofl (Join-Path $licences "$font-OFL.txt") -Force
+}
 $sizeMB = [math]::Round(((Get-ChildItem $dist -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
 Write-Host "Paquete listo: $($exe.FullName) ($sizeMB MB)" -ForegroundColor Green

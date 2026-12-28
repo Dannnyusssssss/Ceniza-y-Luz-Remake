@@ -17,6 +17,7 @@ Requisitos: Blender (versión fija del proyecto) y la variable de entorno `BLEND
 | `./Scripts/art.ps1 -Only Swamp` | Entorno por zonas: `Swamp` (Ciénaga de Ecos) y `Cave` (Cueva de Prisma) |
 | `./Scripts/art.ps1 -Only Guardian` | El Guardián de Cristal, con su coraza, la púa, el fragmento, las texturas y los clips |
 | `./Scripts/art.ps1 -Only SkillAnims` | Los clips de habilidad de los gemelos, `A_Air` y `A_Pulse`; no vuelve a escribir los demás |
+| `./Scripts/art.ps1 -Only Interface` | Logotipo, piezas e iconos de la interfaz |
 | `./Scripts/art.ps1 -NoPreviews` | Sin vistas previas (más rápido) |
 | `./Scripts/art.ps1 -PreviewsOnly` | Solo las vistas previas, desde los `.blend` existentes |
 | `./Scripts/art.ps1 -OutRoot <carpeta>` | Escribe `.blend`, FBX y texturas en `<carpeta>\Art\...` (pruebas) |
@@ -885,3 +886,36 @@ baje del suelo (en `Spikes` los pétalos se clavan 10 cm).
 Las mallas con esqueleto se importan con el lector `ufbx` de Interchange (`Content/Python/fbx_reader.py`). El lector por
 defecto rechaza la pose de enlace de estos esqueletos y deja los pies girados alrededor del tobillo; el aviso del registro
 habla de poses de vinculación no válidas. Los clips y las mallas estáticas usan el lector por defecto.
+
+## Interfaz: logotipo, piezas e iconos
+
+`./Scripts/art.ps1 -Only Interface` dibuja todas las imágenes de la interfaz por código y las deja en
+`Art/export/ui/T_UI_<Nombre>.png` (43 imágenes, 0,4 MB; tope 2,5 MB). Scripts en `Art/scripts/ui/`: `sdf.py` (formas por
+campos de distancia y PNG sin metadatos), `glyphs.py` (contornos de letra), `logo.py`, `pieces.py` y `sheet.py` (láminas de
+revisión, que se guardan en `%LOCALAPPDATA%\CenizaYLuz-Dev\Captures\ui_*.png`). El resultado es idéntico en cada ejecución.
+
+- Medidas en píxeles lógicos (1080p); cada PNG tiene el **doble** de píxeles.
+- Salvo el logotipo, son blancas o grises con la forma en la transparencia: el color lo pone el juego al teñirlas.
+- El logotipo parte de los contornos de Philosopher Bold (OFL 1.1, `docs/LICENSES.md`), retocados: la C se abre y se convierte
+  en la hebra de luz, y la última A se deshace en ceniza que se enciende hasta llegar a la chispa.
+- Teclas, ratón y mando son dibujos genéricos, sin letras, colores ni marcas de fabricante; las letras las escribe el juego.
+
+| Pieza (`T_UI_…`) | Tamaño | Márgenes izq., arr., der., ab. | En fracción de la imagen |
+|---|---|---|---|
+| `PanelRelleno`, `PanelBorde` (cortes de 28 y 12, borde de 2) | 64 × 64 | 16, 32, 32, 16 | 0,25 · 0,5 · 0,5 · 0,25 |
+| `PlacaRelleno`, `PlacaContorno` (cortes de 16 y 8, contorno de 3) | 48 × 48 | 12, 20, 20, 12 | 0,25 · 0,4167 · 0,4167 · 0,25 |
+| `TeclaRelleno`, `TeclaBorde` | 48 × 48 | 12, 14, 14, 14 | 0,25 · 0,2917 · 0,2917 · 0,2917 |
+| `TeclaAnchaRelleno`, `TeclaAnchaBorde` | 96 × 48 | 12, 14, 14, 14 | 0,125 · 0,2917 · 0,1458 · 0,2917 |
+| `Hebra` (se afina en los dos extremos) | 512 × 16 | 170, 0, 170, 0 | 0,332 · 0 · 0,332 · 0 |
+| `HebraMitad` (se afina a la izquierda; en espejo para el otro lado) | 256 × 16 | 200, 0, 8, 0 | 0,7813 · 0 · 0,0313 · 0 |
+| `Logo` | 640 × 200 | — | — |
+| `Chispa`, `ChispaHueca` | 32 × 32 | — | — |
+| `PuntaBrasa` (Lumbre; la cola, a la izquierda, a media altura) | 48 × 32 | — | — |
+| `Luciernaga` (Bosque; se posa a 43 px del borde de arriba) | 48 × 48 | — | — |
+| `SegmentoPrisma` (Cueva) | 128 × 16 | — | — |
+| `IconoCandado`, `IconoAviso`, `IconoCorazon`, `IconoMoneda`, `IconoFlecha{Arriba, Abajo, Izquierda, Derecha}`, `IconoMenos`, `IconoGuardado` | 64 × 64 | — | — |
+| `Raton`, `RatonIzquierdo`, `RatonDerecho`, `RatonRueda` | 64 × 64 | — | — |
+| `Mando{Boton, Gatillo, Hombro}{Relleno, Borde}` | 64 × 64 | — | — |
+| `MandoCruceta`, `MandoCruceta{Arriba, Abajo, Izquierda, Derecha}`, `MandoStick`, `MandoMenu` | 64 × 64 | — | — |
+
+Los iconos de 64 se dibujan a menudo a 32 o 40: necesitan mipmaps. Las piezas de cortes, no.

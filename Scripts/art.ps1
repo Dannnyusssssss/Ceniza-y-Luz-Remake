@@ -28,14 +28,16 @@
 #                                         _Normal) and their clips; always built from scratch, 1 to 4 min each (previews\hito55\D\)
 #   ./Scripts/art.ps1 -Only Ilse          Hito 5.5: Ilse | Teo | Mara, each one with its own mesh, face and painted textures
 #                                         (T_<Name>_Body, _Hair, _Face), about 2 min each (previews\hito55\D\)
+#   ./Scripts/art.ps1 -Only Interface     Hito 6: logo, panels, icons and input prompts (Art/export/ui/T_UI_*.png), about 1 min;
+#                                         contact sheets in Captures\ (ui_lamina_*.png). Needs Art/fonts/Philosopher
 #   ./Scripts/art.ps1 -PreviewsOnly       only renders the previews from the existing .blend files
 #   ./Scripts/art.ps1 -NoPreviews         builds and exports without rendering previews
 #   ./Scripts/art.ps1 -OutRoot <dir>      writes .blend/FBX/textures under <dir>\Art\... instead of the repo (trials)
 # Models listed in $HandEdited were retouched by hand: their .blend is exported as is, never regenerated.
 # Fails with a non-zero exit code if Blender fails or a model breaks its budget or checks.
 param(
-	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Ilse', 'Teo', 'Mara', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims', 'SkillAnims')]
-	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Ilse', 'Teo', 'Mara', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims', 'SkillAnims'),
+	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Ilse', 'Teo', 'Mara', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims', 'SkillAnims', 'Interface')]
+	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Ilse', 'Teo', 'Mara', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims', 'SkillAnims', 'Interface'),
 	[switch]$PreviewsOnly,
 	[switch]$NoPreviews,
 	[string]$PreviewDir = '',
@@ -55,6 +57,7 @@ $lumbreModels = @('Oren', 'LumbreProps')  # Hito 4 D
 $folkModels = @('Ilse', 'Teo', 'Mara')  # Hito 5.5
 $sceneryModels = @('Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'NpcAnims')  # Hito 4.5 D2
 $zoneModels = @('Swamp', 'Cave')  # Hito 5 D
+$interfaceEntry = Join-Path $RepoRoot 'Art\scripts\ui\build_ui.py'  # Hito 6
 $paintedModels = @('Brumilla', 'Acechador', 'Coloso', 'Tirador')  # Hito 5.5: painted textures, no region colours
 $customPreviewDir = -not [string]::IsNullOrWhiteSpace($PreviewDir)
 if ($customPreviewDir) { New-Item -ItemType Directory -Force -Path $PreviewDir | Out-Null }
@@ -64,7 +67,7 @@ foreach ($model in $Only)
 {
 	if (-not $customPreviewDir)
 	{
-		$PreviewDir = if ($model -eq 'Coloso') { Get-OutputDir 'previews\hito55\B' } elseif ($paintedModels -contains $model -or $folkModels -contains $model) { Get-OutputDir 'previews\hito55\D' } elseif ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } elseif ($lumbreModels -contains $model) { Get-OutputDir 'previews\hito4\D' } elseif ($model -eq 'Nature') { Get-OutputDir 'previews\hito45\C' } elseif ($model -eq 'Village') { Get-OutputDir 'previews\hito45\D1' } elseif ($sceneryModels -contains $model) { Get-OutputDir 'previews\hito45\D2' } elseif ($zoneModels -contains $model) { Get-OutputDir 'previews\hito5\D' } elseif ($model -eq 'Guardian') { Get-OutputDir 'previews\hito5\G' } elseif ($model -eq 'SkillAnims') { Get-OutputDir 'previews\hito5\G2' } else { Get-OutputDir 'previews\hito2\B' }
+		$PreviewDir = if ($model -eq 'Interface') { Get-OutputDir 'Captures' } elseif ($model -eq 'Coloso') { Get-OutputDir 'previews\hito55\B' } elseif ($paintedModels -contains $model -or $folkModels -contains $model) { Get-OutputDir 'previews\hito55\D' } elseif ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } elseif ($lumbreModels -contains $model) { Get-OutputDir 'previews\hito4\D' } elseif ($model -eq 'Nature') { Get-OutputDir 'previews\hito45\C' } elseif ($model -eq 'Village') { Get-OutputDir 'previews\hito45\D1' } elseif ($sceneryModels -contains $model) { Get-OutputDir 'previews\hito45\D2' } elseif ($zoneModels -contains $model) { Get-OutputDir 'previews\hito5\D' } elseif ($model -eq 'Guardian') { Get-OutputDir 'previews\hito5\G' } elseif ($model -eq 'SkillAnims') { Get-OutputDir 'previews\hito5\G2' } else { Get-OutputDir 'previews\hito2\B' }
 	}
 	$mode = if ($PreviewsOnly) { 'previews' } elseif ($HandEdited -contains $model) { 'export' } else { 'generate' }
 	$log = Join-Path $logDir "art_$($model.ToLower()).log"
@@ -73,6 +76,15 @@ foreach ($model in $Only)
 	$errLog = Join-Path $logDir "art_$($model.ToLower()).err.log"
 	$blArgs = @('--background', '--factory-startup', '--python-exit-code', '1', '--python', $entry, '--',
 		'--model', $model, '--mode', $mode, '--repo', $RepoRoot, '--report', $report)
+	if ($model -eq 'Interface')
+	{
+		# Flat images: its own entry point, always rebuilt; the light sheet uses a capture of Lumbre if there is one.
+		$blArgs = @('--background', '--factory-startup', '--python-exit-code', '1', '--python', $interfaceEntry, '--',
+			'--repo', $RepoRoot, '--report', $report)
+		$photo = Get-ChildItem (Join-Path $OutputRoot 'Captures') -Filter '*_Lumbre_High_Hero.png' -ErrorAction SilentlyContinue |
+			Sort-Object Name | Select-Object -First 1
+		if ($photo) { $blArgs += @('--photo', $photo.FullName) }
+	}
 	if (-not $NoPreviews -or $PreviewsOnly) { $blArgs += @('--previews', $PreviewDir) }
 	if (-not [string]::IsNullOrWhiteSpace($OutRoot)) { $blArgs += @('--out', $OutRoot) }
 
@@ -157,6 +169,16 @@ foreach ($model in $Only)
 		}
 		foreach ($t in @($r.textures)) { Write-Host "  textura $($t.file): $($t.size -join ' x '), $($t.mb) MB" }
 		Write-Host "  malla y coraza juntas: $($r.total_triangles) triangulos; $($r.bones) huesos"
+	}
+	if ($model -eq 'Interface' -and $props -contains 'ui')  # Hito 6
+	{
+		foreach ($q in $r.ui.PSObject.Properties)
+		{
+			$line = "  $($q.Name): $($q.Value.logical -join ' x ')"
+			if ($q.Value.margins) { $line += "; margenes $($q.Value.margins -join ', ')" }
+			Write-Host $line
+		}
+		if ($props -contains 'total_mb') { Write-Host "  total: $($r.total_mb) MB" }
 	}
 	if ($model -eq 'NpcAnims' -and $props -contains 'clips')
 	{

@@ -2,8 +2,10 @@ Key,SourceString
 Game.Title,Ceniza y Luz
 Character.Alba.Name,Alba
 Character.Ciro.Name,Ciro
-Character.Alba.Tagline,Pelo largo carmesí y vestido oscuro con una rosa violeta.
-Character.Ciro.Tagline,Pelo azul revuelto y bufanda del mismo color.
+Character.Alba.Tagline,Primero salta. Después mira.
+Character.Ciro.Tagline,Oye lo que la niebla calla.
+Character.Alba.Epithet,La que enciende
+Character.Ciro.Epithet,El que escucha
 Boss.Guardian.Name,Guardián de Cristal
 Boss.Regent.Name,Regente del Eclipse
 Loading.Progress,Cargando… {0} %
@@ -13,11 +15,16 @@ Menu.Notice,Fantasía oscura con combate contra criaturas que se desvanecen en c
 Menu.ControlsTitle,Controles
 Menu.Start,Empezar
 Menu.Continue,Continuar
+Menu.Save.Place,{0} · {1}
+Menu.Save.Hearts,Corazones: {0}
+Menu.Save.Date,Guardado: {0}
+Menu.Save.Unreadable,No se puede leer esta partida. No se ha borrado.
 Menu.NewGame,Nueva partida
 Menu.NewGameConfirm,¿Empezar de cero? La partida guardada se perderá.
 Menu.NewGameYes,"Sí, empezar de cero"
 Menu.NewGameNo,Cancelar
 Menu.Settings,Ajustes
+Menu.Credits,Créditos
 Menu.Quit,Salir del juego
 Controls.Move.Key,"{Key}, {Key2}, {Key3}, {Key4}"
 Controls.Move.Action,Moverse
@@ -43,10 +50,17 @@ Controls.Pause.Key,{Key} o {Key2}
 Controls.Pause.Action,Pausa
 Controls.Mute.Key,{Key}
 Controls.Mute.Action,Silencio
-Select.Title,Elige a tu protagonista
+Select.Title,¿Quién empuñará la luz?
 Select.Hint,Tu gemelo será quien debas rescatar.
 Select.Confirm,Jugar con
 Select.Back,Volver
+Select.SameControls,Alba y Ciro se controlan igual.
+Select.ConfirmTitle,¿Empezar con {0}?
+Select.ConfirmWarning,No podrás cambiar durante la partida.
+Select.Choose,Elegir
+Select.Rotate,Girar
+ActionBar.Confirm,Confirmar
+ActionBar.Change,Cambiar
 Pause.Title,Pausa
 Pause.Resume,Reanudar
 Pause.Settings,Ajustes
@@ -140,11 +154,19 @@ Symbol.Sol,del Sol
 Symbol.Luna,de la Luna
 Symbol.Estrella,de la Estrella
 Zone.Lumbre.Name,Lumbre
+Zone.Lumbre.Subtitle,Donde siempre queda una brasa
 Zone.Bosque.Name,Bosque de Luciérnagas
+Zone.Bosque.Subtitle,Donde la oscuridad se enciende
 Zone.Cienaga.Name,Ciénaga de Ecos
+Zone.Cienaga.Subtitle,Donde la voz vuelve sola
 Zone.Cueva.Name,Cueva de Prisma
+Zone.Cueva.Subtitle,Donde la luz se parte
 Zone.Fortaleza.Name,Fortaleza del Eclipse
 Zone.Arena.Name,Arena de práctica
+Travel.GoTo,Ir a {0}
+Travel.Preparing,Preparando el camino…
+Travel.Failed,No se pudo abrir {0}. Has vuelto a {1}.
+Travel.FailedMenu,No se pudo abrir {0}. Has vuelto al menú.
 World.Chest.Sparks,Has encontrado {0} chispas.
 World.Chest.Temple,La Hoja de Luz se templa: ahora es de temple {0}.
 World.Chest.TempleFull,Tu Hoja ya está al máximo: el cofre te da chispas.
@@ -201,19 +223,33 @@ World.PuzzleSolved,¡Resuelto! Algo se ha abierto.
 World.PuzzleReset,El bloque vuelve a su sitio.
 World.Saved,Partida guardada.
 Objective.Blade,"Toma la Hoja de Luz del santuario, al noroeste de la aldea."
+Objective.Blade.Short,Toma la Hoja de Luz del santuario.
 Objective.Forest,Cruza el portal del norte y entra en el Bosque de Luciérnagas.
+Objective.Forest.Short,Entra en el Bosque de Luciérnagas.
 Objective.Blocks,Empuja el bloque hasta la plataforma para abrir la puerta del muro.
+Objective.Blocks.Short,Empuja el bloque hasta la plataforma.
 Objective.Key,"Busca la llave en un cofre, al noreste del bosque."
+Objective.Key.Short,Busca la llave al noreste del bosque.
 Objective.Clearing,"Usa la llave en la puerta del claro, al oeste."
+Objective.Clearing.Short,Abre con la llave la puerta del claro.
 Objective.Seal,Busca el Sello de Luz en otro cofre del claro.
+Objective.Seal.Short,Busca el Sello de Luz en el claro.
 Objective.Mist,"Usa el Sello de Luz en la barrera de Bruma, al norte del bosque."
+Objective.Mist.Short,Disuelve la Bruma con el Sello de Luz.
 Objective.MarshBlocks,"Lleva los bloques a las plataformas, al oeste de la entrada de la Ciénaga."
+Objective.MarshBlocks.Short,Lleva los bloques a las plataformas.
 Objective.Pulse,"Aprende el Pulso de Luz en el altar de la alcoba, al este."
+Objective.Pulse.Short,Aprende el Pulso de Luz en el altar.
 Objective.Torches,"Enciende las antorchas con el Pulso ({Key}), en el orden del mural."
+Objective.Torches.Short,Enciende las antorchas en orden.
 Objective.Cave,"Cruza la puerta del muro y sigue al norte, hasta la Cueva de Prisma."
+Objective.Cave.Short,"Sigue al norte, a la Cueva de Prisma."
 Objective.Prisms,"Enciende los prismas con el Pulso ({Key}), en el orden del mural."
+Objective.Prisms.Short,Enciende los prismas en orden.
 Objective.Impulse,Aprende el Impulso en el altar de la sala del oeste.
+Objective.Impulse.Short,Aprende el Impulso en el altar.
 Objective.Crack,Cruza la gran grieta con el Impulso ({Key}) y rompe la barrera de cristal del norte.
+Objective.Crack.Short,Cruza la grieta y rompe el cristal.
 Objective.Guardian,Vence al Guardián de Cristal.
 Objective.Fortress,"El Guardián ha caído. Busca lo que guardaba y sigue al norte, hasta la Fortaleza del Eclipse."
 Objective.FortressBlocks,"Lleva los dos bloques a las plataformas, al oeste del patio, para abrir la puerta de la galería."
@@ -248,6 +284,7 @@ Credits.Saved,Tu partida queda guardada: «Continuar» te devuelve al último fa
 Credits.Close,Volver al inicio
 Credits.Made,Un juego de Danny Sivinta.
 Credits.Engine,"Ceniza y Luz uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved."
+Credits.Licenses,"Las licencias están en la carpeta Licencias, junto al juego."
 Shop.Title,Tienda de Oren
 Shop.Sparks,Tienes {0} chispas
 Shop.Buy,Comprar
@@ -356,12 +393,28 @@ Notice.Title,Antes de empezar
 Notice.ContentTitle,Nota de contenido
 Notice.Content,Ceniza y Luz es una fantasía oscura con combate contra criaturas que se desvanecen en ceniza. No hay sangre. Edad orientativa: 13+.
 Notice.LightTitle,Aviso de fotosensibilidad
-Notice.Light,"El juego incluye destellos y movimiento de cámara. Si te molestan, puedes reducirlos en Ajustes, en la pestaña Accesibilidad."
+Notice.Light,"El juego contiene luces y efectos brillantes y movimiento de cámara. Si eres sensible a ellos, activa «Reducir parpadeo» o «Reducir movimiento». Si notas molestias, deja de jugar y consulta a un profesional de la salud."
+Notice.Short,Contiene luces brillantes. Puedes reducirlas en Ajustes.
 Notice.NoTimer,Puedes leer este aviso con calma: no hay límite de tiempo.
 Notice.Continue,"Entendido, continuar"
 Menu.QuitConfirm,¿Salir del juego? Tu progreso guardado se conserva.
 Menu.QuitYes,"Sí, salir"
 Menu.QuitNo,Cancelar
+Date.Today,"hoy, {0}"
+Date.Yesterday,"ayer, {0}"
+Date.DayMonth,{0} {1}
+Date.Month.01,ene
+Date.Month.02,feb
+Date.Month.03,mar
+Date.Month.04,abr
+Date.Month.05,may
+Date.Month.06,jun
+Date.Month.07,jul
+Date.Month.08,ago
+Date.Month.09,sep
+Date.Month.10,oct
+Date.Month.11,nov
+Date.Month.12,dic
 Pause.Paused,Juego en pausa
 Pause.FocusLost,Juego en pausa: la ventana perdió el foco. Haz clic en ella para volver.
 Pause.ToStartConfirm,¿Volver al inicio? Perderás lo que no hayas guardado en un faro.
@@ -549,3 +602,4 @@ Hud.BossPhase,Fase {0} de {1}
 World.GateLocked.Sealed,Una sombra espesa cierra el paso a la Fortaleza. Ni la Hoja ni el Pulso la rasgan todavía.
 World.CrackReturn,Vuelves al borde sin un rasguño.
 Objective.FortressSealed,"El Guardián ha caído. Busca lo que guardaba tras el paso del norte: la senda a la Fortaleza sigue cerrada por la sombra."
+Objective.FortressSealed.Short,Busca lo que guardaba el Guardián.
