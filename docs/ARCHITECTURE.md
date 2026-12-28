@@ -86,12 +86,16 @@ La interfaz se construye en C++ con Slate (`Source/CenizaYLuz/Private/UI/`). La 
 
 - **Pulso e Impulso.** `Ceniza::FAbilityRunner` decide cuándo se pueden usar y avanza el disparo (`Ceniza::FPulse`) y la carrera
   (`Ceniza::FDash`). La carrera se planea antes de empezar: no atraviesa muros ni portones y nunca termina sobre una grieta.
+  Si el Pulso alcanza a un enemigo o al Guardián, la espera hasta el siguiente es más larga (`Pulse.CombatCooldown`); en los puzzles
+  no cambia.
 - **Grietas.** Cierran el paso al caminar. Si el jugador queda dentro de una, `Ceniza::FCrackGuard` lo devuelve al último borde seguro.
 - **Guardián.** `Ceniza::FGuardian` tiene las reglas: dos fases, tres ataques en orden fijo y una coraza que solo rompe el Impulso.
   `UCenizaBossSubsystem` lo conecta con el jugador y `ACenizaGuardian` lo dibuja. Cada ataque marca en el suelo la zona de peligro
-  antes de golpear.
+  antes de golpear. Si el jugador se aleja más de `farDistance`, el Guardián se acerca más deprisa y elige sus ataques a distancia
+  (`far` en `Guardian.json`).
 - **Sala del jefe.** Mientras el Guardián sigue en pie, los demás enemigos no entran en su sala (`bossRoom` en `Zones.json`) y pierden de
   vista a quien esté dentro.
+- **Reintentar.** Tras una derrota se vuelve al último faro encendido o, si no hay ninguno, a la entrada por la que se llegó a la zona.
 - **Destellos.** Los de las habilidades y los del Guardián piden permiso a `UCenizaFeedbackSubsystem`, igual que los demás.
 
 ## Datos

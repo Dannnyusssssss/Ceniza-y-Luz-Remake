@@ -11,7 +11,7 @@ Requisitos: Blender (versión fija del proyecto) y la variable de entorno `BLEND
 
 | Comando | Resultado |
 |---|---|
-| `./Scripts/art.ps1` | Todo, en orden: Alba, Ciro, Blade, Dummy, Anims, Brumilla, Acechador, Coloso, Tirador, Projectile |
+| `./Scripts/art.ps1` | Todo, en el orden de la lista `Only` del script: personajes, enemigos, vecinos, objetos, escenario y clips |
 | `./Scripts/art.ps1 -Only Ciro` | Un modelo (`Alba`, `Ciro`, `Blade`, `Dummy`, `Anims`, `Brumilla`, `Acechador`, `Coloso`, `Tirador`, `Projectile`) |
 | `./Scripts/art.ps1 -Only Sanctuary` | Escenario: `Nature`, `Village`, `Sanctuary`, `Forest`, `Puzzles`, `Trees`, `Houses`; y `NpcAnims`, el reposo de los vecinos |
 | `./Scripts/art.ps1 -Only Swamp` | Entorno por zonas: `Swamp` (Ciénaga de Ecos) y `Cave` (Cueva de Prisma) |
@@ -47,10 +47,10 @@ acción `A_*` de `anims.blend`).
 | `Art/scripts/props/dummy.py` | `SM_Dummy.fbx` | Muñeco de práctica |
 | `Art/scripts/characters/anim.py` | `A_Idle.fbx` … `A_Fall.fbx` | Clips compartidos de los gemelos |
 | `Art/scripts/characters/skill_anims.py` | `A_Air.fbx`, `A_Pulse.fbx` | Clips de habilidad de los gemelos (`skill_anims.blend`) |
-| `Art/scripts/enemies/brumilla.py` | `SK_Brumilla.fbx`, `A_Brumilla_*.fbx` | Brumilla |
-| `Art/scripts/enemies/acechador.py` | `SK_Acechador.fbx`, `A_Acechador_*.fbx` | Acechador |
-| `Art/scripts/enemies/coloso.py` | `SK_Coloso.fbx`, `A_Coloso_*.fbx` | Coloso de Bruma |
-| `Art/scripts/enemies/tirador.py` | `SK_Tirador.fbx`, `A_Tirador_*.fbx` | Tirador de Ceniza |
+| `Art/scripts/enemies/brumilla.py` | `SK_Brumilla.fbx`, `A_Brumilla_*.fbx`, `T_Brumilla_*.png` | Brumilla |
+| `Art/scripts/enemies/acechador.py` | `SK_Acechador.fbx`, `A_Acechador_*.fbx`, `T_Acechador_*.png` | Acechador |
+| `Art/scripts/enemies/coloso.py`, `coloso_rig.py`, `coloso_moves.py` | `SK_Coloso.fbx`, `A_Coloso_*.fbx`, `T_Coloso_Color.png`, `T_Coloso_Masks.png`, `T_Coloso_Normal.png` | Coloso de Bruma |
+| `Art/scripts/enemies/tirador.py` | `SK_Tirador.fbx`, `A_Tirador_*.fbx`, `T_Tirador_*.png` | Tirador de Ceniza |
 | `Art/scripts/enemies/projectile.py` | `SM_TiradorProjectile.fbx` | Bola de brasa del Tirador |
 | `Art/scripts/enemies/guardian_*.py` | `SK_Guardian*.fbx`, `SM_Guardian*.fbx`, `T_Guardian*_*.png`, `A_Guardian_*.fbx` | Guardián de Cristal (ver su apartado) |
 
@@ -66,8 +66,11 @@ esculpida con los ojos hundidos y las pestañas con volumen (`alba_head`), cara 
 (`alba_cloth_paint`); pintan con `lib/paint.py` (trazos, degradados y manchas) y reparten la textura con `lib/atlas.py`.
 Para los enemigos: `enemies/enemy_kit.py`
 (paleta, pesos por pieza, esqueleto, poses, horneado de clips, exportación y comprobaciones) y `lib/creature.py`
-(cuerpos de revolución, tubos con punta, ojos, cejas, bocas y piedras); `enemies/stonework.py` (bloques tallados con
-canto biselado, grietas y musgo del Coloso, con normales propias por cara ancha: `STONE_NORMALS`). Herramientas de vista previa que no
+(cuerpos de revolución, tubos con punta, ojos, cejas, bocas y piedras); para la piedra del Coloso, `enemies/stone_sculpt.py`
+(bloques, tambores y cantos rodados tallados, con una normal por vértice) y `enemies/stone_paint.py` (pintura y mapas); para la
+Brumilla, el Acechador y el Tirador, `enemies/beast_kit.py` (piel de bruma a partir de volúmenes fundidos, mechones, lascas de ceniza,
+ojos y piezas de torno), `enemies/beast_paint.py` (pelaje, mechones, marfil, barro y ojos) y `enemies/beast_rig.py` (poses por canales,
+clips, exportación, comprobaciones y vistas previas). Herramientas de vista previa que no
 exportan nada: `enemies/brumilla_variants.py` (las variantes de diseño de la Brumilla) y `enemies/lineup.py`
 (foto de grupo de los enemigos con una silueta de 170 cm; se ejecuta a mano con `--repo` y `--out`).
 
@@ -81,7 +84,8 @@ exportan nada: `enemies/brumilla_variants.py` (las variantes de diseño de la Br
 - **Materiales (ranuras):** personajes `Body`, `Hair` y `Face`; la Hoja `Blade` y `Hilt`; el muñeco `Body`;
   enemigos y proyectil `Body` y `Glow` (`Glow` lleva todo lo que brilla: ojos, brasas y su brillo blanco; es la
   ranura que se enciende como aviso de ataque). Los colores no van horneados: los pone el material del motor
-  según la región. La excepción son los gemelos, que llevan texturas pintadas (ver «Texturas de Alba» y «Texturas de Ciro»).
+  según la región. Las excepciones llevan texturas pintadas: los gemelos (ver «Texturas de Alba» y «Texturas de Ciro») y los
+  enemigos (ver «Texturas de los enemigos»).
 
 ### Regiones en el color de vértice
 
@@ -112,7 +116,7 @@ En los gemelos y la Hoja, el color de cada región es la columna `<Región>Color
 | 9 | Cuerda | `#7b4e2f` |
 | 11 | Madera | `#8a5a3b` |
 
-En los enemigos y el proyectil, los colores salen de las tres columnas de su fila en `Data/Enemies.csv`
+En el proyectil (y en cualquier enemigo sin textura), los colores salen de tres columnas de `Data/Enemies.csv`
 (`BodyColor`, `AccentColor`, `GlowColor`; el proyectil usa la fila `Tirador`). Mezclas en sRGB:
 
 | Índice | Parte | Color | Ranura |
@@ -129,21 +133,57 @@ En los enemigos y el proyectil, los colores salen de las tres columnas de su fil
 | 9 | Brasas (núcleo, nudillos, cola, fondo del cañón, proyectil) | Glow | Glow |
 | 10 | Colmillos | `#e8dfcf` | Body |
 | 11 | Cejas y nariz | Body × 0,45 | Body |
-| 12 | Rubor; en el Coloso, musgo | Body + 35 % hacia `#c070a0`; en el Coloso, `#5a9a60` | Body |
+| 12 | Rubor | Body + 35 % hacia `#c070a0` | Body |
 
-En el Coloso, 11 es también el color de las grietas y de las juntas entre piedras, y 6 el de los cantos gastados. El verde
-del musgo no sale de las columnas del CSV: es un color propio de su material (parámetro `C12`).
+### Texturas de los enemigos
+
+Los cuatro enemigos comunes no usan regiones: sus dos ranuras (`Body` y `Glow`) comparten un juego de texturas propio, pintado
+punto a punto sobre la malla (`enemies/stone_paint.py`, y `enemies/beast_paint.py` para lo que no es piedra).
+
+| Textura | Espacio | Contenido |
+|---|---|---|
+| `T_<Nombre>_Color` | sRGB | Pintura con luz de canto y sombra de contacto violeta: piedra, musgo y runas (Coloso); bruma en lengüetas, mechones, lascas, marfil y barro (los demás) |
+| `T_<Nombre>_Masks` (mitad de tamaño) | lineal | **R** brillo propio en reposo · **G** brillo que se suma con el aviso de ataque · **B** pulido |
+| `T_<Nombre>_Normal` | normales | Relieve fino, con el canal verde hacia abajo |
+
+| Enemigo | Color y normal | Triángulos | Vértices (tras partirlos) |
+|---|---|---|---|
+| `SK_Brumilla` | 1024² | 11 628 | 5 900 (9 305) |
+| `SK_Acechador` | 1024² | 20 970 | 10 639 (16 804) |
+| `SK_Tirador` | 1024² | 22 026 | 11 157 (17 516) |
+| `SK_Coloso` | 2048² | 23 332 | 11 896 (20 190) |
+
+Las tres de 1024² se pintan al doble y se promedian; por su tamaño tienen tanto detalle por centímetro como el Coloso. Las mallas llevan
+una sola normal por vértice y las aristas marcadas van en el mapa de normales: así solo se parten los vértices de las costuras de la
+textura y el archivo importado pesa mucho menos que con normales por cara. Las piezas que se destapan al moverse (la chimenea y el fuelle
+del Tirador, la boca de la Brumilla, la cola del Acechador) no pintan sombra negra debajo.
 
 ### Material de los enemigos en el motor
 
-`Content/Python/build_enemy_materials.py` crea `M_Enemy` y una instancia `MI_<Nombre>_Body` por enemigo:
+`Content/Python/build_enemy_materials.py` crea las instancias `MI_<Nombre>_Body`, `_Glow` y `_Outline` de cada enemigo, sobre
+`M_Enemy` (colores por región) o sobre `M_EnemyPainted` (texturas pintadas: los enemigos de la lista `PAINTED`). Los dos maestros tienen los mismos parámetros para el juego: `WindupGlow` (aviso), `Dissolve` (ceniza, y de 1 a 0 al
+surgir) y `HitFlash` (tinte suave, como mucho al 45 %); el contorno (`M_OutlineEnemy`) lleva `Dissolve`. Nada depende del
+tiempo: no parpadea por sí mismo. `CENIZA_ENEMIES=<nombres>` limita el script a esos enemigos sin reescribir los demás.
+
+`M_EnemyPainted`: color sRGB, máscaras lineales y normal con el verde hacia abajo. En reposo brilla `Color × R × GlowRest`
+(1,6); el aviso suma `Color × G × GlowPeak` (4,5), tiñe el cuerpo con el color de aviso siguiendo la pintura (`BodyWarn` 0,55)
+y enciende un filo (`RimWarn` 2,4). El brillo del pulido es la rugosidad, de 0,85 (mate) a 0,42. El borde en reposo usa
+`RimRest` 2 y la normal de la malla, para que la talla no lo rompa.
+
+En los dos:
 
 - **Borde en reposo:** un filo claro y constante en la silueta para separarla del suelo. Se mezcla en el color base, no es
   emisivo: se ve donde da la luz y en sombra el cuerpo sigue oscuro. `RimRest` (4) es la intensidad,
   `RimRestExponent` (3) la estrechez y `RimRestColor` el color del cuerpo mezclado un 70 % con blanco. No parpadea;
   se apaga según sube el aviso de ataque (`WindupGlow`) y no toca la ranura `Glow`.
-- **Aviso de ataque:** `BodyWarn` (0,8) es cuánto se enciende el cuerpo con el aviso.
-- **Musgo del Coloso:** `C12` = `#5a9a60` solo en `MI_Coloso_Body` (tabla `BODY_REGION_OVERRIDES`).
+- **Aviso de ataque:** `BodyWarn` (0,8 en `M_Enemy`) es cuánto se enciende el cuerpo con el aviso.
+
+### Importación de las texturas pintadas
+
+Las texturas de los enemigos (`import_enemies.py`), de Oren (`import_lumbre.py`) y del Guardián (`import_guardian.py`) entran con el
+importador clásico desde una copia temporal junto al asset, para que no guarden ninguna carpeta del equipo. Compresión: color
+por defecto en sRGB (las de Oren, BC7), `TC_MASKS` y `TC_NORMALMAP` lineales. Si cambia el número de huesos de un enemigo,
+`import_enemies.py` sustituye su malla, su esqueleto y sus clips. `CENIZA_LUMBRE=Oren` importa solo a Oren.
 
 ### Atlas de la cara
 
@@ -198,15 +238,15 @@ Máximo 4 huesos por vértice, pesos normalizados.
 
 ### Esqueletos de los enemigos
 
-Cada enemigo tiene su propio esqueleto, pequeño (objeto `Armature`, `root` en el suelo sin deformar, máximo 4
-huesos por vértice):
+Cada enemigo tiene su propio esqueleto (objeto `Armature`, `root` en el suelo sin deformar, máximo 4 huesos por vértice). Solo los
+huesos sin hijos se estiran o se aplastan de forma desigual:
 
 | Enemigo | Huesos |
 |---|---|
-| `SK_Brumilla` (7) | `root`, `body`, `tuft`, `arm_l/r`, `foot_l/r` |
-| `SK_Acechador` (16) | `root`, `hips`, `spine`, `neck`, `head`, `tail_01..03`, `front_upper_l/r`, `front_lower_l/r`, `back_upper_l/r`, `back_lower_l/r` |
-| `SK_Coloso` (16) | `root`, `pelvis`, `spine`, `head`, `upperarm_l/r`, `lowerarm_l/r`, `hand_l/r`, `thigh_l/r`, `calf_l/r`, `foot_l/r` |
-| `SK_Tirador` (10) | `root`, `body`, `chest`, `head`, `snout`, `muzzle`, `arm_l/r`, `trail_01..02` |
+| `SK_Brumilla` (36) | `root`, `body`, `tuft`, `arm_l/r`, `foot_l/r`; `belly`, `hand_l/r`, `eye_l/r`, `brow_l/r`, `mouth`, `smile`, `fangs`, `tail_01..02`, `flame_1..3_01..03`, `flame_4..7_01..02` |
+| `SK_Acechador` (37) | `root`, `hips`, `spine`, `neck`, `head`, `tail_01..03`, `front_upper_l/r`, `front_lower_l/r`, `back_upper_l/r`, `back_lower_l/r`; `front_paw_l/r`, `back_paw_l/r`, `ear_l/r`, `mane_01..13`, `tail_04`, `lantern` |
+| `SK_Coloso` (26) | `root`, `pelvis`, `spine`, `head`, `upperarm_l/r`, `lowerarm_l/r`, `hand_l/r`, `thigh_l/r`, `calf_l/r`, `foot_l/r`, `jaw`, `core`, `clavicle_l/r`, `mist_l/c/r_01..02` |
+| `SK_Tirador` (39) | `root`, `body`, `chest`, `head`, `snout`, `muzzle`, `arm_l/r`, `trail_01..02`; `belly`, `bellows`, `lip`, `ember`, `petal_1..6`, `hand_l/r`, `crown`, `plate_1..5`, `plume_1..3_01..02`, `brow_l/r`, `trail_03`, `cloak_01..02` |
 
 `muzzle` (Tirador) no deforma: está en la boca del cañón y marca de dónde sale `SM_TiradorProjectile`.
 `SM_TiradorProjectile` es una malla fija con el origen en su centro.
@@ -243,7 +283,7 @@ común. Las curvas se hornean con una clave por fotograma en todos los huesos.
 - **Reposo de los vecinos** (`./Scripts/art.ps1 -Only NpcAnims`): tiene su propio `npc_anims.blend`, así que los clips de los
   gemelos no se vuelven a exportar. Una respiración y un cambio de peso por ciclo de 5 s, con los pies clavados. La comprobación
   mide el deslizamiento de los pies, el cierre del ciclo, el alcance de brazos y piernas y que los huesos sean los de `SK_Alba`,
-  `SK_Oren` y `SK_Villager`. El FBX lleva una clave cada dos fotogramas.
+  `SK_Oren` y `SK_Villager` (aldeano base, sin uso en el juego). El FBX lleva una clave cada dos fotogramas.
 - **Clips de habilidad** (`./Scripts/art.ps1 -Only SkillAnims`): tienen su propio `skill_anims.blend`, así que los demás clips no
   se vuelven a exportar.
   - `A_Air`: entrada de f0 a f6 (la pose plena llega en f2; el pelo y la capa, en f6), tramo en bucle de f6 a f18 (los dos
@@ -273,14 +313,18 @@ enemigo se deshace en ceniza con el material.
 | `Stagger` | `Enemy.Stagger` de `Data/Balance.csv` |
 | `Spawn` | `Enemy.SpawnTime` de `Data/Balance.csv` |
 
-Las duraciones se redondean al fotograma. En `Attack` el golpe (impacto) es el fotograma 0 y la ventana activa
-llega hasta `Active` (fotograma `round(Active × 30)`); las acciones del `.blend` llevan los marcadores
+Las duraciones se redondean al fotograma. En `Attack` el golpe (impacto) cae en `ImpactDelay` (fotograma
+`round(ImpactDelay × 30)`: 2 en el Coloso, 0 en los demás) y la ventana activa llega hasta `Active` (fotograma `round(Active × 30)`); las acciones del `.blend` llevan los marcadores
 `Impact` y `ActiveEnd` con esos fotogramas, y el juego crea sus notificaciones a partir de los mismos datos del
 CSV. Si cambian esos tiempos, se vuelven a generar los clips.
 
-Cada `Windup` se tiene que entender solo por la silueta, sin color ni brillo: la Brumilla se aplasta, el Acechador se agazapa
+Cada `Windup` se tiene que entender solo por la silueta, sin color ni brillo: la Brumilla se aplasta con los brazos
+en alto y las llamas de punta, el Acechador se agazapa
 (pecho al suelo, codos abiertos, grupa y cola arriba; las patas se resuelven fotograma a fotograma para no patinar), el
-Tirador se arquea hacia atrás, sube el cañón y se hincha, y el Coloso levanta los dos brazos.
+Tirador se arquea hacia atrás, sube el cañón, abre sus seis pétalos y los codos y se hincha, y el Coloso levanta los dos brazos por encima de la cabeza y abre el pecho.
+En el Coloso la comprobación mide además que los pies no patinen al andar y dónde caen los puños en `Impact` frente al centro y el radio
+del daño, y que en ese fotograma estén a ras de suelo (4 cm como mucho). En los otros tres mide el avance del golpe (garras, zarpas o
+retroceso del cañón): en `Impact` tiene que haber llegado al menos al 80 % de su recorrido.
 
 ## Presupuestos y comprobaciones
 
@@ -294,14 +338,16 @@ Tirador se arquea hacia atrás, sube el cañón y se hincha, y el Coloso levanta
 
 Los LOD se generan en Unreal, salvo los de la naturaleza, el pueblo, las zonas y la púa y el fragmento del Guardián. Los cuatro enemigos comunes tienen tres; los que perderían las
 pupilas o los rasgos de la cara conservan más triángulos (tabla `LOD_OVERRIDES` de `Content/Python/import_enemies.py`,
-como parte del LOD 0): Coloso 90 % y 75 % en LOD 1 y 2; Acechador y Tirador 25 % en LOD 2 (por defecto, 25 % y 12,5 %).
+como parte del LOD 0): Coloso 45 % y 25 % en LOD 1 y 2; Acechador y Tirador 25 % en LOD 2 (por defecto, 25 % y 12,5 %). Los
+vecinos usan 22 % en LOD 2 (`LOD_SHARES` de `import_lumbre.py`). Cada LOD reducido se guarda dentro del asset y pesa en disco, así que no
+se conservan más triángulos de los que hagan falta.
 `CENIZA_LODS_ONLY=1` rehace solo los LOD de las mallas ya importadas. `./Scripts/art.ps1` reimporta cada FBX y comprueba: triángulos, materiales,
 huesos (lista y orden idénticos en los dos gemelos y en cada clip), regiones válidas, todos los vértices con
 peso y como mucho 4 influencias, altura, que el modelo mire a +X y que las normales de la cara miren adelante.
 En los clips: duración frente a `Data/Balance.csv` (±1 fotograma), raíz quieta, pies que no atraviesan el suelo
 ni patinan, punto más bajo de la malla deformada (con 4 cm de margen para el pelo suelto) y que en el fotograma de
 impacto la Hoja esté delante.
-En los enemigos: ranuras `Body` y `Glow` (cada cara en la suya según su región), huesos del módulo, pesos,
+En los enemigos: ranuras `Body` y `Glow` sin aristas abiertas ni piezas del revés, una normal por vértice, huesos del módulo, pesos,
 alto, que los ojos miren a +X y, en cada clip, duración frente a los CSV (±1 fotograma), raíz quieta y que la
 malla deformada no baje del suelo.
 
@@ -309,27 +355,41 @@ malla deformada no baje del suelo.
 
 | Comando | Fuente | Salida |
 |---|---|---|
-| `./Scripts/art.ps1 -Only Oren` | `npcs/oren.py` | `SK_Oren.fbx`, `T_Oren_Face.png`, `T_Oren_Body.png`, `T_Oren_Hair.png` |
-| `./Scripts/art.ps1 -Only Villager` | `npcs/villager.py` | `SK_Villager.fbx`, `T_Villager_Face_<Nombre>.png` (una por aldeano) |
+| `./Scripts/art.ps1 -Only Oren` | `npcs/oren.py`, `oren_face.py`, `oren_hair.py`, `oren_outfit.py`, `oren_cloth_paint.py` | `SK_Oren.fbx`, `T_Oren_Face.png`, `T_Oren_Body.png`, `T_Oren_Hair.png` |
+| `./Scripts/art.ps1 -Only Ilse` (o `Teo`, `Mara`) | `npcs/ilse.py` y `ilse_outfit.py` (o los de `teo`, `mara`); comunes: `folk_kit.py`, `folk_face.py` | `SK_<Nombre>.fbx`, `T_<Nombre>_Face.png`, `T_<Nombre>_Body.png`, `T_<Nombre>_Hair.png` |
+| `./Scripts/art.ps1 -Only Villager` | `npcs/villager.py` | `SK_Villager.fbx`, `T_Villager_Face_<Nombre>.png` (una por aldeano). Sin uso en el juego |
 | `./Scripts/art.ps1 -Only LumbreProps` | `props/lumbre_props.py` | `SM_Chest`, `SM_ChestLid`, `SM_Beacon`, `SM_Spark`, `SM_Key`, `SM_Switch`, `SM_PressurePlate` (`.fbx`) |
 
-Los `.blend` son `Art/source/oren.blend`, `villager.blend` y `lumbre_props.blend`; vistas previas en
-`previews\hito4\D\`. La parte común de los personajes está en `npcs/npc_kit.py`.
+Los `.blend` son `Art/source/oren.blend`, `ilse.blend`, `teo.blend`, `mara.blend`, `villager.blend` y `lumbre_props.blend`. La parte común de los personajes está en `npcs/npc_kit.py`.
 
-### Oren y el aldeano base
+### Oren, Ilse, Teo, Mara y el aldeano base
 
 - **Esqueleto:** el de los gemelos, idéntico (79 huesos, misma lista, orden y pose de referencia que `SK_Ciro`; la
-  comprobación lo compara hueso a hueso). Se importan sobre `SKEL_Twins` y usan sus clips. El volumen propio (la barriga
-  de Oren) solo cambia la malla. Ranuras `Body`, `Hair` y `Face`, regiones como los gemelos (sin `Cloth`, `Blade`,
+  comprobación lo compara hueso a hueso). Se importan sobre `SKEL_Twins` y usan sus clips. El volumen propio
+  solo cambia la malla. Ranuras `Body`, `Hair` y `Face`, regiones como los gemelos (sin `Cloth`, `Blade`,
   `Hilt` ni `Guard`) y oclusión ambiental multiplicada en el canal **G**.
 - **Colores:** su fila de `Data/Npcs.csv` (`SkinColor` … `BootsColor`); la columna `HeightScale` la aplica el juego como
   escala de la malla.
-- **Oren:** texturas pintadas en las tres ranuras, como Alba (`M_CharPainted`): `T_Oren_Body` (2048², horneada desde
-  su paleta con variaciones de pincel), `T_Oren_Hair` (1024², una tira de la raíz a la punta que comparten todos los
-  mechones) y el atlas `T_Oren_Face` con bigote y perilla. Si cambian sus colores en `Npcs.csv`, se vuelve a generar.
-- **Aldeano:** una sola malla para todas las filas con `Model = Villager`. El cuerpo y el pelo van con colores por
-  región (`M_CharBody`): cada aldeano es una instancia de material con los colores de su fila. Solo el atlas de la
-  cara cambia por aldeano (iris y cejas): `T_Villager_Face_<Nombre>`.
+- **Oren:** modelo propio hecho con las herramientas de los gemelos (cabeza por curvas, mechones, costura y pintura), con sus medidas,
+  su cara y su ropa. Los módulos de los gemelos solo se usan, no se modifican: cada tabla propia se pone al empezar y se quita al
+  acabar. Lleva camisa remangada, delantal de lona con bolsillos, pañuelo, morral con el libro de cuentas, monedero y balanza de mano.
+  Texturas pintadas en las tres ranuras, como Alba (`M_CharPainted`): `T_Oren_Body` (2048²), `T_Oren_Hair` (1024², ocho mechones) y el
+  atlas `T_Oren_Face` (4096 × 1024, cuatro expresiones). La piel, el pelo y el iris salen de su fila de `Npcs.csv`; si cambian, se
+  vuelve a generar. El resto de la paleta está en `oren_cloth_paint.py` y `oren_hair.py`.
+- **Ilse, Teo y Mara:** un modelo por vecino, con el mismo esqueleto, ranuras, tamaños de textura y convenciones que Oren (`T_<Nombre>_Body`
+  2048², `T_<Nombre>_Hair` 1024², `T_<Nombre>_Face` 4096 × 1024). `<nombre>.py` tiene la cara y el peinado; `<nombre>_outfit.py`, la
+  ropa: su malla y su pintura comparten las funciones de pliegue, así la luz pintada cae sobre el relieve.
+  - **Cara:** cada uno trae sus tablas de medidas (`HEAD`: perfil, mandíbula, anchuras y relieves; `FACE`: ojo, nariz y boca) y su aspecto
+    pintado (`LOOK`: iris, cejas, labios, arrugas o pecas). `folk_face.py` las pone en la construcción de los gemelos y las quita al acabar.
+    Las cuatro celdas del atlas son las de siempre: neutra, ojos cerrados, esfuerzo y neutra. En estas caras la celda cubre también la
+    frente alta (algo comprimida) para que quepa el nacimiento del pelo.
+  - **Nacimiento del pelo:** una sola línea (`HAIRLINE`) sirve para pintar las raíces en la piel y para colocar el pelo de malla, que nace
+    a ras de esa misma línea. Donde el pelo roza la piel, el canal **B** apaga el contorno, así no hay borde de casco.
+  - **Pelo:** `comb` hace láminas peinadas sin huecos (Ilse y Mara); `braid`, trenzas; `rope`, rizos y puntas. Teo lleva mechones cortos.
+  - **Reducción:** `KEEP` simplifica las piezas que se ven poco (manos, botas, revés de las telas). La cara no se simplifica.
+- **Aldeano base (sin uso):** el modelo común anterior a Ilse, Teo y Mara; ninguna fila de `Npcs.csv` lo usa. El cuerpo y el pelo van con colores por
+  región (`M_CharBody`): cada aldeano era una instancia de material con los colores de su fila. Solo el atlas de la
+  cara cambiaba por aldeano (iris y cejas): `T_Villager_Face_<Nombre>`.
 
 ### Objetos de Lumbre
 
@@ -359,8 +419,8 @@ juego enciende o apaga (interruptor, placa, faro). La región va en el canal **R
 | `SM_Switch` | 40 × 40 × 102 | Suelo, centro |
 | `SM_PressurePlate` | 100 × 100 × 8 | Suelo, centro |
 
-Presupuestos: `SK_Oren` ≤ 60 000 triángulos, `SK_Villager` ≤ 30 000 (≤ 6 materiales, ≤ 90 huesos, texturas ≤ 2048²); cada
-objeto ≤ 5 000 triángulos y ≤ 2 materiales. La comprobación de los objetos mira triángulos, ranuras (cada cara en la de su
+Presupuestos: `SK_Oren`, `SK_Ilse`, `SK_Teo` y `SK_Mara` ≤ 60 000 triángulos (los tres últimos rondan los 45 000), `SK_Villager` ≤ 30 000
+(≤ 6 materiales, ≤ 90 huesos, texturas ≤ 2048² y las caras pintadas, 4096 × 1024); cada objeto ≤ 5 000 triángulos y ≤ 2 materiales. La comprobación de los objetos mira triángulos, ranuras (cada cara en la de su
 región), regiones válidas, que no haya esqueleto y el origen de cada malla.
 
 ### Luciérnagas
@@ -397,7 +457,7 @@ que volver a medirla.
 ## Naturaleza: árbol, hierba y colinas
 
 `./Scripts/art.ps1 -Only Nature` (`props/nature.py`) genera `Art/source/nature.blend` y nueve mallas fijas. Todo es
-geometría opaca, sin tarjetas con transparencia ni texturas. Vistas previas en `previews\hito45\C\`.
+geometría opaca, sin tarjetas con transparencia ni texturas.
 
 | Malla | Triángulos (máx.) | Medidas (cm) | Ranuras |
 |---|---|---|---|
@@ -465,8 +525,8 @@ materiales y el cielo pintado. LOD propios, sin Nanite.
 ## Arquitectura y pueblo
 
 `./Scripts/art.ps1 -Only Village` genera `Art/source/village.blend` y las mallas fijas del pueblo de Lumbre. Es geometría opaca
-con normales propias, sin texturas. Vistas previas en `previews\hito45\D1\` (una lámina por pieza y una escena conjunta con
-una silueta de 170 cm).
+con normales propias, sin texturas. Las vistas previas son una lámina por pieza y una escena
+conjunta con una silueta de 170 cm.
 
 | Malla | Triángulos (máx.) | Medidas (cm: X × Y × alto) | Ranuras |
 |---|---|---|---|
@@ -564,7 +624,7 @@ Medidas y orientación comprobadas tras importar, sin rotación ni escala (cm, m
 
 Mismas reglas que el pueblo: geometría opaca con normales propias, origen en el suelo y en el centro de la huella, UV0 en metros,
 sin texturas y con sus LOD. Piezas básicas en `props/scenery_kit.py` (piedra tallada a partir de planos, cristal, musgo y
-enredadera) y vistas previas en `props/scenery_preview.py` (`previews\hito45\D2\`). Todo baja unos 28 cm bajo z = 0 para que el
+enredadera) y vistas previas en `props/scenery_preview.py`. Todo baja unos 28 cm bajo z = 0 para que el
 terreno pueda ondular; el `.blend` guarda el LOD 0 y el guion rehace los demás.
 
 | Orden | Malla | Triángulos por LOD | Medidas (cm: X × Y × alto) | Ranuras |
