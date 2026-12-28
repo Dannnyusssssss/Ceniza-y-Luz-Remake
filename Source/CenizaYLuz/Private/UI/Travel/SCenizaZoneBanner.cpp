@@ -59,6 +59,6 @@ void SCenizaZoneBanner::Construct(const FArguments& InArgs, const FCenizaKit& Ki
 				  .AutoSize(true)[SNew(SBorder)
 						  .BorderImage(FCoreStyle::Get().GetBrush("NoBorder"))
 						  .Padding(0.0f)
-						  .ColorAndOpacity_Lambda([this]() { return FLinearColor(1.0f, 1.0f, 1.0f, Alpha.Get()); })[SNew(SCenizaVeil)
-								  .Fade(FMargin(FadeSide, FadeTop))[Column]]]];
+						  .ColorAndOpacity_Lambda([this]()
+							  { return CenizaUi::Color::Fade(Alpha.Get()); })[SNew(SCenizaVeil).Fade(FMargin(FadeSide, FadeTop))[Column]]]];
 }

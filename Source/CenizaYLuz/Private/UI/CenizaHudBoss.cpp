@@ -1,68 +1,63 @@
 #include "CenizaHud.h"
 
 #include "CenizaHudParts.h"
-#include "Engine/Engine.h"
-#include "Engine/GameViewportClient.h"
+#include "CenizaHudRules.h"
+#include "CenizaPlayerController.h"
+#include "CenizaTextSubsystem.h"
 #include "Engine/World.h"
-#include "SCenizaBossBar.h"
+#include "HAL/PlatformTime.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
 
+#include "SCenizaBossBar.h"
+
+using namespace CenizaUi;
 using namespace CenizaHudParts;
 
 /*
- * The boss's panel: name and life in words and as a bar, the stage, the armour and the warning of the attack under way. It sits at
- * the top; on a narrow screen (or with large text) it goes under the hearts. The camera is never touched by any of it.
+ * The boss's block: name and life in one line, the bar, one line with the warning of the attack under way (or else the state
+ * of the armour, or the stage) and one for the last message. It is kept short so the boss stays in sight; where it would
+ * reach the hearts it goes under them. The camera is never touched by any of it.
  */
 
 namespace
 {
-	/** Width of the panel's text, in design pixels. */
-	constexpr float BossPanelWidth = 560.0f;
-	/** From this width of the screen (design pixels) the panel fits between the hearts and the sparks. */
-	constexpr float BossBesideHeartsWidth = 1280.0f;
-	constexpr float BossTop = 24.0f;
-	constexpr float BossTopUnderHearts = 128.0f;
-	/** Where the notices start with no boss, under the top edge of the screen. */
-	constexpr float NoticeTop = 140.0f;
-	constexpr float NoticeUnderBoss = 8.0f;
+	/** Room the block's lines may take across, in design pixels, for each text size (the bar stays at 720). */
+	constexpr float BossWidths[] = {720.0f, 800.0f, 880.0f};
 
-	enum class EBossLine : uint8
+	float BossWidth(const FCenizaKit& Kit)
 	{
-		Life,
-		Stage,
-		State,
-		Warning,
-	};
+		return BossWidths[FMath::Clamp(static_cast<int32>(Kit.TextSize), 0, static_cast<int32>(UE_ARRAY_COUNT(BossWidths)) - 1)];
+	}
 } // namespace
 
 FCenizaBossHud FCenizaHud::GetBoss() const
 {
 	const UWorld* World = Controller.GetWorld();
-	const UCenizaBossSubsystem* Boss = World ? World->GetSubsystem<UCenizaBossSubsystem>() : nullptr;
-	return Boss ? Boss->GetHud() : FCenizaBossHud();
+	const UCenizaBossSubsystem* Subsystem = World ? World->GetSubsystem<UCenizaBossSubsystem>() : nullptr;
+	return Subsystem ? Subsystem->GetHud() : FCenizaBossHud();
 }
 
 float FCenizaHud::GetBossTop() const
 {
-	FVector2D Screen = FVector2D::ZeroVector;
-	if (GEngine && GEngine->GameViewport)
+	const float Beside = (Screen.X - BossWidth(Kit)) * 0.5f;
+	const FVector2D Life = Vitals.IsValid() ? Vitals->GetDesiredSize() : FVector2D::ZeroVector;
+	if (Metric::SafeSide + Life.X <= Beside)
 	{
-		GEngine->GameViewport->GetViewportSize(Screen);
+		return BossTop;
 	}
-	return Screen.X / FMath::Max(GetScale(), 1.0f) >= BossBesideHeartsWidth ? BossTop : BossTopUnderHearts;
+	return Metric::SafeTop + static_cast<float>(Life.Y);
 }
 
 void FCenizaHud::RefreshBossTexts()
 {
-	const FCenizaBossHud Boss = GetBoss();
-	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
+	const UCenizaTextSubsystem* Texts = GetTexts();
 	if (!Boss.bShown || !Texts)
 	{
 		return;
 	}
 	// Written again only when what they say changes.
-	const bool bSame = !BossLife.IsEmpty() && Boss.Health == ShownBoss.Health && Boss.MaxHealth == ShownBoss.MaxHealth &&
+	const bool bSame = !bKeysStale && !BossLife.IsEmpty() && Boss.Health == ShownBoss.Health && Boss.MaxHealth == ShownBoss.MaxHealth &&
 					   Boss.Stage == ShownBoss.Stage && Boss.bArmored == ShownBoss.bArmored && Boss.bStaggered == ShownBoss.bStaggered &&
 					   Boss.WarningKey == ShownBoss.WarningKey;
 	if (bSame)
@@ -71,72 +66,59 @@ void FCenizaHud::RefreshBossTexts()
 	}
 	ShownBoss = Boss;
 	BossLife = FText::Format(
-		Texts->Get(TEXT("Hud.BossLife")), Texts->Get(Boss.NameKey), FText::AsNumber(Boss.Health), FText::AsNumber(Boss.MaxHealth));
-	BossStage = FText::Format(Texts->Get(TEXT("Hud.BossPhase")), FText::AsNumber(Boss.Stage), FText::AsNumber(2));
-	BossState = Boss.bArmored	  ? Texts->GetWithKeys(TEXT("Hud.BossArmor"))
-				: Boss.bStaggered ? Texts->Get(TEXT("Hud.BossStagger"))
-								  : FText::GetEmpty();
-	BossWarning = Boss.WarningKey.IsNone() ? FText::GetEmpty() : Texts->Get(Boss.WarningKey);
+		Texts->Get(TEXT("Hud.BossLife")), Texts->Get(Boss.NameKey), Texts->Number(Boss.Health), Texts->Number(Boss.MaxHealth));
+	BossLineColor = Color::Cream();
+	switch (Ceniza::PickBossLine(!Boss.WarningKey.IsNone(), Boss.bArmored, Boss.bStaggered))
+	{
+		case Ceniza::EBossLine::Warning:
+			BossUnderBar = Texts->Get(Boss.WarningKey);
+			BossLineColor = Color::Light();
+			break;
+		case Ceniza::EBossLine::Armor:
+			BossUnderBar = Texts->GetWithKeys(TEXT("Hud.BossArmor"));
+			break;
+		case Ceniza::EBossLine::Stagger:
+			BossUnderBar = Texts->Get(TEXT("Hud.BossStagger"));
+			break;
+		default:
+			BossUnderBar = FText::Format(Texts->Get(TEXT("Hud.BossPhase")), Texts->Number(Boss.Stage), Texts->Number(2));
+			break;
+	}
 }
 
 TSharedRef<SWidget> FCenizaHud::MakeBossPanel()
 {
-	const auto Line = [this](EBossLine Which, int32 Size, bool bBold, const FLinearColor& Color) -> TSharedRef<STextBlock>
+	// Each line in a box a little over its text: the block stays short and does not jump with what it says.
+	const auto Row = [this](ETextStyle Style, TAttribute<FText> Words, TAttribute<FSlateColor> Color)
 	{
-		return SNew(STextBlock)
-			.Text_Lambda(
-				[this, Which]()
-				{
-					switch (Which)
-					{
-						case EBossLine::Life:
-							return BossLife;
-						case EBossLine::Stage:
-							return BossStage;
-						case EBossLine::State:
-							return BossState;
-						default:
-							return BossWarning;
-					}
-				})
-			.Font(CenizaUi::Font(Size, bBold))
-			.ColorAndOpacity(Color)
-			.Justification(ETextJustify::Center)
-			.WrapTextAt(BossPanelWidth);
+		const TSharedRef<STextBlock> Block = Line(Kit, Style, Words, Color::Cream());
+		Block->SetColorAndOpacity(Color);
+		return SNew(SBox).HeightOverride(TextPx(Style, Kit.TextSize) * BossLineBox).HAlign(HAlign_Center).VAlign(VAlign_Top)[Block];
 	};
 	const TSharedRef<SVerticalBox> Lines =
-		SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Line(EBossLine::Life, CenizaUi::BodySize, true, CenizaUi::TextColor)] +
+		SNew(SVerticalBox) +
+		SVerticalBox::Slot().AutoHeight()[Row(
+			ETextStyle::Data, TAttribute<FText>::CreateLambda([this]() { return BossLife; }), FSlateColor(Color::Cream()))] +
 		SVerticalBox::Slot()
 			.AutoHeight()
 			.HAlign(HAlign_Center)
-			.Padding(0.0f, 6.0f)[SNew(SCenizaBossBar)
-					.Fraction_Lambda([this]() { return static_cast<float>(GetBoss().Fraction); })
-					.Mark_Lambda([this]() { return static_cast<float>(GetBoss().SecondStageAt); })
-					.Armored_Lambda([this]() { return GetBoss().bArmored; })
-					.Staggered_Lambda([this]() { return GetBoss().bStaggered; })] +
-		SVerticalBox::Slot().AutoHeight()[Line(EBossLine::Stage, CenizaUi::SmallSize, false, CenizaUi::TextColor)] +
-		SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda(
-			[this]() { return BossState.IsEmpty() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; })[Line(
-			EBossLine::State, CenizaUi::SmallSize, true, CenizaUi::TextColor)]] +
-		// The line of the warning keeps its place: the panel does not jump with each attack.
-		SVerticalBox::Slot()
-			.AutoHeight()[SNew(SBox).MinDesiredHeight(34.0f)[Line(EBossLine::Warning, CenizaUi::BodySize, true, CenizaUi::AccentColor)]];
+			.Padding(0.0f, BossBarGap + BarRim)[SNew(SCenizaBossBar)
+					.Fraction_Lambda([this]() { return static_cast<float>(Boss.Fraction); })
+					.Mark_Lambda([this]() { return static_cast<float>(Boss.SecondStageAt); })
+					.Armored_Lambda([this]() { return Boss.bArmored; })
+					.Staggered_Lambda([this]() { return Boss.bStaggered; })] +
+		SVerticalBox::Slot().AutoHeight()[Row(ETextStyle::Data, TAttribute<FText>::CreateLambda([this]() { return BossUnderBar; }),
+			TAttribute<FSlateColor>::CreateLambda([this]() { return FSlateColor(BossLineColor); }))] +
+		// The game's messages do not pile on the block: one at a time, under its lines.
+		SVerticalBox::Slot().AutoHeight()[Row(ETextStyle::Label,
+			TAttribute<FText>::CreateLambda(
+				[this]()
+				{
+					const FText* Words = IsHeldByJourney() ? nullptr : Notices.FindNewest(FPlatformTime::Seconds());
+					return Words ? *Words : FText::GetEmpty();
+				}),
+			FSlateColor(Color::Light()))];
 	return SNew(SBox)
-		.WidthOverride(BossPanelWidth + 32.0f)
-		.Visibility_Lambda(
-			[this]()
-			{
-				RefreshBossTexts();
-				return IsShown() && GetBoss().bShown ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
-			})[SNew(SBorder).BorderImage(CenizaUi::Solid()).BorderBackgroundColor(BossPanel).Padding(FMargin(16.0f, 10.0f))[Lines]];
-}
-
-TSharedRef<SWidget> FCenizaHud::MakeTopCentre(const TSharedRef<SWidget>& NoticeBox)
-{
-	// The boss above, the notices under it (or where they always were, with no boss).
-	return SNew(SVerticalBox) +
-		   SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SNew(SBox).Padding_Lambda(
-			   [this]() { return FMargin(0.0f, GetBoss().bShown ? GetBossTop() : 0.0f, 0.0f, 0.0f); })[MakeBossPanel()]] +
-		   SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SNew(SBox).Padding_Lambda(
-			   [this]() { return FMargin(0.0f, GetBoss().bShown ? NoticeUnderBoss : NoticeTop, 0.0f, 0.0f); })[NoticeBox]];
+		.Visibility_Lambda([this]() { return Boss.bShown ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
+		.Padding_Lambda([this]() { return FMargin(0.0f, GetBossTop(), 0.0f, 0.0f); })[Lines];
 }

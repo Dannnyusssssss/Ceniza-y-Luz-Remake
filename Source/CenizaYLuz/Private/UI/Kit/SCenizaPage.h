@@ -42,6 +42,12 @@ public:
 	/** A menu command from the keyboard or the gamepad. */
 	virtual void Handle(Ceniza::EUiCommand Command);
 
+	/** A key before it is read as a command (a screen with keys of the game). True: used, and nothing else gets it. */
+	virtual bool HandleKey(const FKeyEvent& Event) { return false; }
+
+	/** A mouse button before any widget sees the click (a screen waiting for one). True: used. */
+	virtual bool HandleMouseButton(const FKey& Button) { return false; }
+
 	/** The key or button of a command was let go (for a screen that does something while it is held). */
 	virtual void HandleRelease(Ceniza::EUiCommand Command) {}
 
@@ -72,8 +78,16 @@ protected:
 	/** Forgets the items and lists, before building the content again. */
 	void ResetItems();
 
-	/** The action bar of this screen (LineWidth: see SCenizaActionBar). */
-	TSharedRef<SWidget> MakeActionBar(const TArray<FCenizaBarAction>& Actions, float LineWidth = 0.0f);
+	/** The action bar of this screen (LineWidth: see SCenizaActionBar). Its Confirm hint follows the focused item. */
+	TSharedRef<SWidget> MakeActionBar(TArray<FCenizaBarAction> Actions, float LineWidth = 0.0f);
+
+	/** How this screen comes and goes. */
+	virtual CenizaUi::FMotion GetPageMotion() const { return Kit.Motion(); }
+
+	/** The place of the focused item among those added (the last one focused if the screen does not hold the focus). */
+	int32 GetFocusedIndex() const;
+	/** Focuses the item added in that place, or the closest usable one. */
+	void FocusIndex(int32 Index);
 
 	FCenizaKit Kit;
 
@@ -85,6 +99,8 @@ private:
 	};
 
 	bool IsUsable(int32 Index) const;
+	/** What Confirm does where the focus is: the item's words, or else the screen's. */
+	FText GetConfirmLabel(FText ScreenLabel) const;
 	int32 FindFocused() const;
 	void FocusEntry(int32 Index);
 	void MoveInColumn(int32 Current, int32 Step);

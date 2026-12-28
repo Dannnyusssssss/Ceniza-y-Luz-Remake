@@ -169,6 +169,8 @@ bool ACenizaMenuStage::BeginSelection(Ceniza::ETextSize TextSize)
 	bSelecting = true;
 	SetDriftAllowed(false);
 	ApplySelection();
+	// Once their glow is the one the selection starts with.
+	ShowBlades(true);
 	return true;
 }
 
@@ -189,6 +191,7 @@ void ACenizaMenuStage::EndSelection()
 		SetBladeGlow(Twin, 1.0);
 		PlayIdle(Twin);
 	}
+	ShowBlades(false);
 	// The title's own camera and marks.
 	Frame(MenuCameraTag, MenuAlbaTag, MenuCiroTag);
 	UpdateTick();

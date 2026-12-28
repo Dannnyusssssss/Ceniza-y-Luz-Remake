@@ -5,27 +5,20 @@
 #include "CenizaHudParts.h"
 #include "CenizaPlayerCharacter.h"
 #include "CenizaPlayerController.h"
-#include "CenizaSettingsChoices.h"
 #include "CenizaSettingsSubsystem.h"
 #include "CenizaTextFormat.h"
 #include "CenizaTextSubsystem.h"
-#include "CenizaTravelSubsystem.h"
-#include "CenizaUiStyle.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/PlatformTime.h"
-#include "SCenizaHearts.h"
 #include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SDPIScaler.h"
-#include "Widgets/SBoxPanel.h"
-#include "Widgets/SOverlay.h"
-#include "Widgets/Text/STextBlock.h"
+
+#include "Kit/SCenizaActionIcon.h"
 
 using namespace Ceniza;
-using namespace CenizaHudParts;
 
 namespace
 {
@@ -34,17 +27,14 @@ namespace
 	/** How long a notice stays, in seconds. They are read, not hurried: no timer anywhere asks the player for anything. */
 	constexpr double WaveNoticeSeconds = 3.5;
 	constexpr double ArenaNoticeSeconds = 6.0;
-	/** Width at which a long notice wraps, in design pixels. */
-	constexpr float NoticeWrapWidth = 820.0f;
-	/** In a zone the lock hint shows with an enemy this close, in cm. */
-	constexpr double LockHintRange = 1500.0;
-	/** Two notices at most on screen at once. */
-	constexpr int32 NoticeLines = 2;
-	/** Under the panel of the hearts, in design pixels. */
-	constexpr float ObjectiveTop = 128.0f;
+	/** An enemy this close counts as a fight, in cm. */
+	constexpr double FightRange = 1500.0;
 } // namespace
 
-FCenizaHud::FCenizaHud(ACenizaPlayerController& InController) : Controller(InController) {}
+FCenizaHud::FCenizaHud(ACenizaPlayerController& InController, const TSharedRef<FCenizaUiDevice>& InDevice) : Controller(InController)
+{
+	Kit.Device = InDevice;
+}
 
 FCenizaHud::~FCenizaHud()
 {
@@ -62,21 +52,26 @@ UCenizaArenaSubsystem* FCenizaHud::GetArena() const
 	return World ? World->GetSubsystem<UCenizaArenaSubsystem>() : nullptr;
 }
 
-bool FCenizaHud::IsShown() const
-{
-	return GetHero() && Controller.IsGameplayActive();
-}
-
 UCenizaZoneSubsystem* FCenizaHud::GetZone() const
 {
 	UWorld* World = Controller.GetWorld();
 	return World ? World->GetSubsystem<UCenizaZoneSubsystem>() : nullptr;
 }
 
-bool FCenizaHud::IsArenaOn() const
+const UCenizaTextSubsystem* FCenizaHud::GetTexts() const
 {
-	const UCenizaArenaSubsystem* Arena = GetArena();
-	return Arena && Arena->IsRunning();
+	return Kit.Texts.Get();
+}
+
+const FSettings* FCenizaHud::GetSettings() const
+{
+	const UCenizaSettingsSubsystem* Settings = Kit.Settings.Get();
+	return Settings ? &Settings->GetSettings() : nullptr;
+}
+
+bool FCenizaHud::IsShown() const
+{
+	return GetHero() && Controller.IsGameplayActive();
 }
 
 bool FCenizaHud::IsWaveOn() const
@@ -85,17 +80,23 @@ bool FCenizaHud::IsWaveOn() const
 	return Arena && Arena->IsWaveMode();
 }
 
-bool FCenizaHud::IsZoneOn() const
+bool FCenizaHud::IsFightOn() const
 {
-	const UCenizaZoneSubsystem* Zone = GetZone();
-	return Zone && Zone->IsReady();
-}
-
-float FCenizaHud::GetScale() const
-{
-	const UGameInstance* Instance = Controller.GetGameInstance();
-	const UCenizaSettingsSubsystem* Settings = Instance ? Instance->GetSubsystem<UCenizaSettingsSubsystem>() : nullptr;
-	return Settings ? static_cast<float>(GetTextScale(Settings->GetSettings().TextSize)) : 1.0f;
+	const ACenizaPlayerCharacter* Hero = GetHero();
+	const UCenizaArenaSubsystem* Arena = GetArena();
+	if (!Hero || !Arena)
+	{
+		return false;
+	}
+	if (Arena->IsWaveMode() || Boss.bShown)
+	{
+		return true;
+	}
+	const FVector From = Hero->GetActorLocation();
+	bool bNear = false;
+	Arena->ForEachActiveEnemy([&bNear, &From](ACenizaEnemy& Enemy)
+		{ bNear |= FVector::DistSquared2D(Enemy.GetActorLocation(), From) < FMath::Square(FightRange); });
+	return bNear;
 }
 
 void FCenizaHud::BindArena()
@@ -118,120 +119,26 @@ bool FCenizaHud::Install()
 	{
 		return false;
 	}
+	if (UGameInstance* Instance = Controller.GetGameInstance())
+	{
+		Kit.Texts = Instance->GetSubsystem<UCenizaTextSubsystem>();
+		Kit.Settings = Instance->GetSubsystem<UCenizaSettingsSubsystem>();
+	}
+	if (const FSettings* Settings = GetSettings())
+	{
+		Kit.TextSize = Settings->TextSize;
+		Kit.bReduceMotion = Settings->bReduceMotion;
+	}
+	Abilities[0].Id = AbilityIds::Pulse;
+	Abilities[0].NameKey = TEXT("Hud.Pulse");
+	Abilities[1].Id = AbilityIds::Dash;
+	Abilities[1].NameKey = TEXT("Hud.Dash");
 	BindArena();
 
-	const TSharedRef<SCenizaHearts> Hearts = SNew(SCenizaHearts)
-												 .Quarters_Lambda(
-													 [this]()
-													 {
-														 const ACenizaPlayerCharacter* Hero = GetHero();
-														 return Hero ? Hero->GetHealth().GetQuarters() : 0;
-													 })
-												 .MaxQuarters_Lambda(
-													 [this]()
-													 {
-														 const ACenizaPlayerCharacter* Hero = GetHero();
-														 return Hero ? Hero->GetHealth().GetMaxQuarters() : 0;
-													 })
-												 .QuartersPerHeart_Lambda(
-													 [this]()
-													 {
-														 const ACenizaPlayerCharacter* Hero = GetHero();
-														 return Hero ? Hero->GetHealthParams().QuartersPerHeart : 4;
-													 });
-#if WITH_ACCESSIBILITY
-	// A screen reader reads the label, not the shapes.
-	Hearts->SetAccessibleBehavior(EAccessibleBehavior::Custom, TAttribute<FText>::CreateLambda([this]() { return GetHeartsLabel(); }));
-#endif
-
-	TSharedRef<SVerticalBox> NoticeBox = SNew(SVerticalBox);
-	for (int32 Line = 0; Line < NoticeLines; ++Line)
-	{
-		NoticeBox->AddSlot()
-			.AutoHeight()
-			.Padding(0.0f, 4.0f)
-			.HAlign(HAlign_Center)[SNew(SBox).MaxDesiredWidth(1000.0f).Visibility_Lambda(
-				[this, Line]() { return GetNoticeVisibility(Line); })[Panel(SNew(STextBlock)
-																				.Text_Lambda([this, Line]() { return GetNoticeText(Line); })
-																				.Font(CenizaUi::Font(CenizaUi::HeadingSize, true))
-																				.ColorAndOpacity(CenizaUi::AccentColor)
-																				.Justification(ETextJustify::Center)
-																				.WrapTextAt(NoticeWrapWidth),
-				28.0f, 14.0f)]];
-	}
-
-	const auto ShownWhenPlaying = [this]() { return IsShown() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
-	const auto ShownInWaves = [this]() { return IsShown() && IsWaveOn() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
-	const auto ShownInZone = [this]() { return IsShown() && IsZoneOn() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
-	// With a boss up, its panel takes the top: what to do next can wait.
-	const auto ShownObjective = [this]()
-	{
-		return IsShown() && IsZoneOn() && !GetBoss().bShown && !IsHeldByJourney() ? EVisibility::SelfHitTestInvisible
-																				  : EVisibility::Collapsed;
-	};
-	const auto ShownWithEnemies = [this]()
-	{ return IsShown() && (IsArenaOn() || GetBoss().bShown) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; };
-
-	SAssignNew(Root, SDPIScaler)
-		.DPIScale_Lambda(
-			[this]()
-			{
-				return GetScale();
-			})[SNew(SOverlay) +
-			   SOverlay::Slot()
-				   .HAlign(HAlign_Left)
-				   .VAlign(VAlign_Top)
-				   .Padding(32.0f, 24.0f)[SNew(SBox).Visibility_Lambda(
-					   ShownWhenPlaying)[Panel(SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Hearts] +
-											   SVerticalBox::Slot().AutoHeight().Padding(0.0f, 6.0f, 0.0f,
-												   0.0f)[Label(TAttribute<FText>::CreateLambda([this]() { return GetHeartsLabel(); }))])]] +
-			   SOverlay::Slot()
-				   .HAlign(HAlign_Left)
-				   .VAlign(VAlign_Top)
-				   .Padding(32.0f, ObjectiveTop, 0.0f, 0.0f)[SNew(SBox).Visibility_Lambda(ShownObjective)[MakeObjectivePanel()]] +
-			   SOverlay::Slot()
-				   .HAlign(HAlign_Left)
-				   .VAlign(VAlign_Bottom)
-				   .Padding(32.0f, 0.0f, 0.0f, 40.0f)[SNew(SBox).Visibility_Lambda(ShownInZone)[MakeAbilityPanel()]] +
-			   SOverlay::Slot()
-				   .HAlign(HAlign_Right)
-				   .VAlign(VAlign_Top)
-				   .Padding(32.0f,
-					   24.0f)[SNew(SVerticalBox) +
-							  SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda(ShownInWaves)[Panel(
-								  Label(TAttribute<FText>::CreateLambda([this]() { return GetWaveText(); }), CenizaUi::BodySize, true))]] +
-							  SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda(ShownInZone)[Panel(Label(
-								  TAttribute<FText>::CreateLambda([this]() { return GetSparksText(); }), CenizaUi::BodySize, true))]]] +
-			   SOverlay::Slot()
-				   .HAlign(HAlign_Center)
-				   .VAlign(VAlign_Top)[SNew(SBox).Visibility_Lambda(ShownWhenPlaying)[MakeTopCentre(NoticeBox)]] +
-			   SOverlay::Slot()
-				   .HAlign(HAlign_Center)
-				   .VAlign(VAlign_Bottom)
-				   .Padding(0.0f, 0.0f, 0.0f, 40.0f)
-					   [SNew(SVerticalBox) +
-						   SVerticalBox::Slot()
-							   .AutoHeight()
-							   .Padding(0.0f, 4.0f)
-							   .HAlign(HAlign_Center)[SNew(SBox).Visibility_Lambda(
-								   ShownInZone)[SNew(SBox).Visibility_Lambda([this]() { return GetPromptVisibility(); })[Panel(Label(
-								   TAttribute<FText>::CreateLambda([this]() { return GetPromptText(); }), CenizaUi::BodySize, true))]]] +
-						   SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda(ShownWithEnemies)
-								   [SNew(SVerticalBox) +
-									   SVerticalBox::Slot()
-										   .AutoHeight()
-										   .Padding(0.0f, 4.0f)
-										   .HAlign(HAlign_Center)[SNew(SBox).Visibility_Lambda([this]() { return GetLockNameVisibility(); })
-												   [Panel(Label(TAttribute<FText>::CreateLambda([this]() { return GetLockName(); }),
-													   CenizaUi::BodySize, true))]] +
-									   SVerticalBox::Slot()
-										   .AutoHeight()
-										   .Padding(0.0f, 4.0f)
-										   .HAlign(HAlign_Center)[SNew(SBox).Visibility_Lambda([this]()
-											   { return IsLockHintOn() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
-												   [Panel(Label(TAttribute<FText>::CreateLambda([this]() { return GetLockHint(); })))]]]]]];
-	Root = WrapForJourney(Root.ToSharedRef());
-	Root->SetVisibility(EVisibility::SelfHitTestInvisible);
+	Root = SNew(SCenizaHudRoot).OnFrame(SCenizaHudRoot::FOnFrame::CreateSP(this, &FCenizaHud::Refresh));
+	// Nothing on it is ever clicked: the pointer and its buttons go through to the game.
+	Root->SetVisibility(EVisibility::HitTestInvisible);
+	Build();
 	GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(), HudZOrder);
 	bInstalled = true;
 	return true;
@@ -256,10 +163,109 @@ void FCenizaHud::Remove()
 	Root.Reset();
 }
 
-FText FCenizaHud::GetHeartsLabel() const
+void FCenizaHud::Refresh(const FVector2f& Size, float DeltaSeconds)
+{
+	const FSettings* Settings = GetSettings();
+	if (!Settings)
+	{
+		return;
+	}
+	Screen = Size;
+	Kit.bReduceMotion = Settings->bReduceMotion;
+	if (Settings->TextSize != Kit.TextSize)
+	{
+		Kit.TextSize = Settings->TextSize;
+		bKeysStale = true;
+		Build();
+	}
+	// The arena may have started after the HUD was put up.
+	BindArena();
+
+	const bool bPaused = Controller.GetPauseState().IsPaused();
+	if (bWasPaused && !bPaused)
+	{
+		// What to do next is there again after the pause menu: no key of its own is needed to ask for it.
+		Visibility.RecallObjective();
+	}
+	bWasPaused = bPaused;
+
+	const EUiDevice Device = Kit.Device->Get();
+	bKeysStale |= Device != ShownDevice;
+	ShownDevice = Device;
+	const bool bShown = IsShown();
+	if (!bShown)
+	{
+		// A menu is up: the keys may be bound anew behind it.
+		bKeysStale = true;
+	}
+
+	Boss = GetBoss();
+	const bool bHeld = !bShown || IsHeldByJourney();
+	if (!bHeld)
+	{
+		TakeZoneMessages();
+	}
+
+	const double Now = FPlatformTime::Seconds();
+	FHudFacts Facts;
+	Facts.bCombat = IsFightOn();
+	Facts.bHeld = bHeld;
+	Facts.bAlwaysVisible = Settings->bHudAlwaysVisible;
+	bLockHint = Facts.bCombat;
+	if (const ACenizaPlayerCharacter* Hero = GetHero())
+	{
+		Facts.Quarters = Hero->GetHealth().GetQuarters();
+		Facts.MaxQuarters = Hero->GetHealth().GetMaxQuarters();
+	}
+	if (const UCenizaZoneSubsystem* Zone = GetZone(); Zone && Zone->IsReady())
+	{
+		Facts.Sparks = Zone->GetSparks();
+		Facts.Objective = Zone->GetObjectiveKey();
+	}
+	const FHudOpacity Opacity = Visibility.Update(Facts, DeltaSeconds);
+	Vitals->SetRenderOpacity(Opacity.Vitals);
+	SparksBox->SetRenderOpacity(Opacity.Sparks);
+	ObjectiveBox->SetRenderOpacity(Opacity.Objective);
+
+	if (!bShown)
+	{
+		return;
+	}
+	RefreshVitals(Now);
+	RefreshWave();
+	RefreshZone();
+	RefreshBossTexts();
+	if (bKeysStale)
+	{
+		RefreshKeyTexts();
+		bKeysStale = false;
+	}
+}
+
+void FCenizaHud::RefreshVitals(double Now)
 {
 	const ACenizaPlayerCharacter* Hero = GetHero();
-	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
+	const FSettings* Settings = GetSettings();
+	if (!Hero || !Settings)
+	{
+		return;
+	}
+	const int32 Quarters = Hero->GetHealth().GetQuarters();
+	const int32 Max = Hero->GetHealth().GetMaxQuarters();
+	bLowLife = IsLowLife(Quarters, Max, Hero->GetHealthParams().QuartersPerHeart);
+	LastPieceScale = bLowLife ? LowLifeScale(Now, Settings->bReduceMotion || Settings->bReduceFlashing) : 1.0f;
+	if (Quarters != ShownQuarters || Max != ShownMaxQuarters)
+	{
+		ShownQuarters = Quarters;
+		ShownMaxQuarters = Max;
+		HeartsLabel = MakeHeartsLabel();
+	}
+}
+
+FText FCenizaHud::MakeHeartsLabel() const
+{
+	const ACenizaPlayerCharacter* Hero = GetHero();
+	const UCenizaTextSubsystem* Texts = GetTexts();
 	if (!Hero || !Texts)
 	{
 		return FText::GetEmpty();
@@ -269,35 +275,56 @@ FText FCenizaHud::GetHeartsLabel() const
 	// The decimal separator is the texts' (a comma in Spanish), not the machine's.
 	const FString Fraction = FormatDecimal(Health.GetQuarters() / PerHeart, 2, Texts->GetString(TEXT("Format.DecimalSeparator")));
 	return FText::Format(
-		Texts->Get(TEXT("Hud.HeartsLabel")), FText::FromString(Fraction), FText::AsNumber(Health.GetHearts(Hero->GetHealthParams())));
+		Texts->Get(TEXT("Hud.HeartsLabel")), FText::FromString(Fraction), Texts->Number(Health.GetHearts(Hero->GetHealthParams())));
 }
 
-FText FCenizaHud::GetWaveText() const
+void FCenizaHud::RefreshWave()
 {
 	const UCenizaArenaSubsystem* Arena = GetArena();
-	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
-	if (!Arena || !Texts)
+	const UCenizaTextSubsystem* Texts = GetTexts();
+	if (!Arena || !Texts || !Arena->IsWaveMode())
 	{
-		return FText::GetEmpty();
+		return;
 	}
 	const FWaveRunner& Runner = Arena->GetRunner();
-	return FText::Format(FText::FromString(TEXT("{0} {1}   {2} {3}")), Texts->Get(TEXT("Hud.Wave")),
-		FText::AsNumber(Runner.GetWaveNumber() + Runner.GetLoopCount() * Runner.GetWaveCount()), Texts->Get(TEXT("Hud.Enemies")),
-		FText::AsNumber(Arena->GetActiveEnemyCount()));
+	const int32 Wave = Runner.GetWaveNumber() + Runner.GetLoopCount() * Runner.GetWaveCount();
+	const int32 Enemies = Arena->GetActiveEnemyCount();
+	if (Wave != ShownWave || Enemies != ShownEnemies)
+	{
+		ShownWave = Wave;
+		ShownEnemies = Enemies;
+		WaveText = FText::Format(FText::FromString(TEXT("{0} {1}   {2} {3}")), Texts->Get(TEXT("Hud.Wave")), Texts->Number(Wave),
+			Texts->Get(TEXT("Hud.Enemies")), Texts->Number(Enemies));
+	}
+}
+
+void FCenizaHud::RefreshKeyTexts()
+{
+	const UCenizaTextSubsystem* Texts = GetTexts();
+	if (!Texts)
+	{
+		return;
+	}
+	for (FAbilityLine& Ability : Abilities)
+	{
+		Ability.Name = Texts->GetWithKeys(Ability.NameKey);
+	}
+	LockHint = Texts->GetWithKeys(TEXT("Hud.LockOnHint"));
+	// The prompt's key is drawn again too: it may have another width.
+	if (PromptIcon.IsValid())
+	{
+		PromptIcon->SetContent(SNew(SCenizaActionIcon, Kit).Prompt(ECenizaPrompt::Game).Action(EGameAction::Interact));
+	}
 }
 
 void FCenizaHud::AddNotice(const FText& Text, double Seconds)
 {
-	if (Notices.Num() >= NoticeLines)
-	{
-		Notices.RemoveAt(0);
-	}
-	Notices.Add({Text, FPlatformTime::Seconds() + Seconds});
+	Notices.Add(Text, Seconds, FPlatformTime::Seconds());
 }
 
 void FCenizaHud::OnArenaEvent(const FLogicEvent& Event)
 {
-	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
+	const UCenizaTextSubsystem* Texts = GetTexts();
 	if (!Texts)
 	{
 		return;
@@ -308,11 +335,11 @@ void FCenizaHud::OnArenaEvent(const FLogicEvent& Event)
 	switch (Event.Type)
 	{
 		case ELogicEventType::WaveStarted:
-			AddNotice(FText::Format(Texts->Get(TEXT("Hud.WaveStarted")), FText::AsNumber(FMath::RoundToInt(Event.Value) + Passed)),
+			AddNotice(FText::Format(Texts->Get(TEXT("Hud.WaveStarted")), Texts->Number(FMath::RoundToInt(Event.Value) + Passed)),
 				WaveNoticeSeconds);
 			break;
 		case ELogicEventType::WaveCleared:
-			AddNotice(FText::Format(Texts->Get(TEXT("Hud.WaveCleared")), FText::AsNumber(FMath::RoundToInt(Event.Value) + Passed)),
+			AddNotice(FText::Format(Texts->Get(TEXT("Hud.WaveCleared")), Texts->Number(FMath::RoundToInt(Event.Value) + Passed)),
 				WaveNoticeSeconds);
 			break;
 		case ELogicEventType::ArenaCompleted:
@@ -321,69 +348,4 @@ void FCenizaHud::OnArenaEvent(const FLogicEvent& Event)
 		default:
 			break;
 	}
-}
-
-FText FCenizaHud::GetNoticeText(int32 Index) const
-{
-	return Notices.IsValidIndex(Index) ? Notices[Index].Text : FText::GetEmpty();
-}
-
-EVisibility FCenizaHud::GetNoticeVisibility(int32 Index)
-{
-	// The arena may have started after the HUD was put up: bind then (the check is cheap).
-	BindArena();
-	if (IsHeldByJourney())
-	{
-		return EVisibility::Collapsed;
-	}
-	TakeZoneMessages();
-	return Notices.IsValidIndex(Index) && FPlatformTime::Seconds() < Notices[Index].Expires ? EVisibility::SelfHitTestInvisible
-																							: EVisibility::Collapsed;
-}
-
-bool FCenizaHud::IsLockHintOn() const
-{
-	const ACenizaPlayerCharacter* Hero = GetHero();
-	const UCenizaArenaSubsystem* Arena = GetArena();
-	if (!Hero || !Arena)
-	{
-		return false;
-	}
-	if (Arena->IsWaveMode() || GetBoss().bShown)
-	{
-		return true;
-	}
-	const FVector From = Hero->GetActorLocation();
-	bool bNear = false;
-	Arena->ForEachActiveEnemy([&bNear, &From](ACenizaEnemy& Enemy)
-		{ bNear |= FVector::DistSquared2D(Enemy.GetActorLocation(), From) < FMath::Square(LockHintRange); });
-	return bNear;
-}
-
-FText FCenizaHud::GetLockHint() const
-{
-	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
-	return Texts ? Texts->GetWithKeys(TEXT("Hud.LockOnHint")) : FText::GetEmpty();
-}
-
-FText FCenizaHud::GetLockName() const
-{
-	const ACenizaPlayerCharacter* Hero = GetHero();
-	FVector Spot = FVector::ZeroVector;
-	FName NameKey;
-	const bool bHeld = Hero && Hero->GetLockedSpot(Spot, NameKey);
-	const UCenizaTextSubsystem* Texts = TextsOf(Controller);
-	if (!bHeld || !Texts)
-	{
-		return FText::GetEmpty();
-	}
-	return FText::Format(Texts->Get(TEXT("Hud.LockOn")), Texts->Get(NameKey));
-}
-
-EVisibility FCenizaHud::GetLockNameVisibility() const
-{
-	const ACenizaPlayerCharacter* Hero = GetHero();
-	FVector Spot = FVector::ZeroVector;
-	FName NameKey;
-	return Hero && Hero->GetLockedSpot(Spot, NameKey) ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
 }

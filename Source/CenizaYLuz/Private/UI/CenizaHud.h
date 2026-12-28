@@ -4,24 +4,31 @@
 #include "Widgets/SWidget.h"
 
 #include "CenizaBossSubsystem.h"
+#include "CenizaHudRules.h"
 #include "CenizaLogicEvent.h"
+#include "CenizaNoticeQueue.h"
 #include "CenizaZoneSubsystem.h"
+
+#include "Kit/CenizaKit.h"
 
 class ACenizaPlayerCharacter;
 class ACenizaPlayerController;
+class SBox;
+class SCenizaHudRoot;
 class UCenizaArenaSubsystem;
+class UCenizaTextSubsystem;
 
 /**
- * What the player sees while playing: the hearts (by quarters, also written in words), in a zone the sparks, what the interaction
- * key would do, the messages of what happens, what to do next and the abilities with their waits; in the arena the wave and the enemies
- * left and its notices; and with enemies about, the target lock (the key to press and who is held). Slate, in the style of the menus.
- * Everything is plain text on solid panels: it reads without sound and nothing flashes or fades (a notice just appears and goes away after
- * a few seconds). The widgets read the state each frame; nothing ticks by itself.
+ * What the player sees while playing, straight over the scene: the life in heart pieces, the Sparks, what to do next, what the
+ * interaction key would do, the messages of what happens, the abilities with their waits, the boss's lines and bar, the wave
+ * of the arena and the target lock. Each part is there when it matters (Ceniza::FHudVisibility), unless "HUD always visible"
+ * is on. Words go on veils, never in boxes; it reads without sound and nothing flashes. A widget asks once a frame
+ * (Refresh); the words are written again only when what they say changes.
  */
 class FCenizaHud : public TSharedFromThis<FCenizaHud>
 {
 public:
-	explicit FCenizaHud(ACenizaPlayerController& InController);
+	FCenizaHud(ACenizaPlayerController& InController, const TSharedRef<FCenizaUiDevice>& InDevice);
 	~FCenizaHud();
 
 	/** Puts the HUD in the game window. False if there is no window. */
@@ -32,68 +39,112 @@ private:
 	const ACenizaPlayerCharacter* GetHero() const;
 	UCenizaArenaSubsystem* GetArena() const;
 	UCenizaZoneSubsystem* GetZone() const;
+	const UCenizaTextSubsystem* GetTexts() const;
+	const Ceniza::FSettings* GetSettings() const;
 	bool IsShown() const;
 	class UCenizaTravelSubsystem* GetJourneys() const;
 	/** The name of a zone (or the way to it) has the screen: the objective and the messages wait. */
 	bool IsHeldByJourney() const;
 	/** The whole HUD goes and comes back with a journey between zones (CenizaHudTravel.cpp). */
 	TSharedRef<SWidget> WrapForJourney(const TSharedRef<SWidget>& Content);
-	/** Enemies are about (arena or zone). */
-	bool IsArenaOn() const;
+	/** A wave is on, a boss is up or an enemy is close. */
+	bool IsFightOn() const;
 	bool IsWaveOn() const;
-	bool IsZoneOn() const;
-	float GetScale() const;
 
-	FText GetHeartsLabel() const;
-	FText GetWaveText() const;
-	FText GetSparksText() const;
-	FText GetPromptText();
-	EVisibility GetPromptVisibility() const;
-	/** What to do next and the abilities (CenizaHudAdventure.cpp, like the rest of what a zone shows). */
-	TSharedRef<SWidget> MakeObjectivePanel();
-	TSharedRef<SWidget> MakeAbilityPanel();
-	FText GetObjectiveText() const;
-	FText GetAbilityWaitText(FName Ability) const;
-	/** The boss's panel (CenizaHudBoss.cpp). */
-	FCenizaBossHud GetBoss() const;
-	float GetBossTop() const;
-	void RefreshBossTexts();
-	TSharedRef<SWidget> MakeBossPanel();
-	TSharedRef<SWidget> MakeTopCentre(const TSharedRef<SWidget>& NoticeBox);
+	/** One look at the game: what shows, how strongly and with which words. Size is the screen, in design pixels. */
+	void Refresh(const FVector2f& Size, float DeltaSeconds);
+	void RefreshVitals(double Now);
+	/** The words that carry the player's keys are written again. */
+	void RefreshKeyTexts();
+	FText MakeHeartsLabel() const;
+	void RefreshWave();
+
+	/** CenizaHudLayout.cpp: the widgets, built again when the text size changes. */
+	void Build();
+	TSharedRef<SWidget> MakeVitals();
+	TSharedRef<SWidget> MakeTopRight();
+	TSharedRef<SWidget> MakeNotices();
+	TSharedRef<SWidget> MakePrompt();
+	TSharedRef<SWidget> MakeAbilities();
+	TSharedRef<SWidget> MakeLock();
+
+	/** CenizaHudAdventure.cpp: what a zone shows. */
+	void RefreshZone();
+	void RefreshPrompt();
+	void RefreshObjective(FName Key);
+	void RefreshAbilities();
 	/** Messages of the zone waiting to be shown become notices. */
 	void TakeZoneMessages();
-	FText GetNoticeText(int32 Index) const;
-	EVisibility GetNoticeVisibility(int32 Index);
-	/** The waves are on, or in a zone an enemy is close. */
-	bool IsLockHintOn() const;
-	FText GetLockHint() const;
-	FText GetLockName() const;
-	EVisibility GetLockNameVisibility() const;
+
+	/** CenizaHudBoss.cpp. */
+	FCenizaBossHud GetBoss() const;
+	void RefreshBossTexts();
+	TSharedRef<SWidget> MakeBossPanel();
+	/** Where the boss's block and the messages start, so that nothing lands on anything else. */
+	float GetBossTop() const;
+	float GetNoticeTop() const;
 
 	void OnArenaEvent(const Ceniza::FLogicEvent& Event);
 	void AddNotice(const FText& Text, double Seconds);
 	void BindArena();
 
-	struct FNotice
+	/** An ability on the HUD: what was last written about it. */
+	struct FAbilityLine
 	{
-		FText Text;
-		double Expires = 0.0;
+		FName Id;
+		const TCHAR* NameKey = TEXT("");
+		FText Name;
+		FText Wait;
+		float Fraction = 0.0f;
+		/** Seconds written, 0 when ready. */
+		int32 Seconds = INDEX_NONE;
+		bool bShown = false;
 	};
 
 	ACenizaPlayerController& Controller;
-	TSharedPtr<SWidget> Root;
+	FCenizaKit Kit;
+	TSharedPtr<SCenizaHudRoot> Root;
+	TSharedPtr<SWidget> Vitals;
+	TSharedPtr<SWidget> SparksBox;
+	TSharedPtr<SWidget> ObjectiveBox;
+	TSharedPtr<SBox> PromptIcon;
 	TWeakObjectPtr<UCenizaArenaSubsystem> BoundArena;
-	TArray<FNotice> Notices;
+	Ceniza::FNoticeQueue Notices;
+	Ceniza::FHudVisibility Visibility;
+	FVector2f Screen = FVector2f(1920.0f, 1080.0f);
+
+	FText HeartsLabel;
+	float LastPieceScale = 1.0f;
+	bool bLowLife = false;
+	int32 ShownQuarters = INDEX_NONE;
+	int32 ShownMaxQuarters = INDEX_NONE;
+	FText SparksText;
+	FText SparksLabel;
+	int32 ShownSparks = INDEX_NONE;
+	FText ObjectiveText;
+	FName ShownObjective;
+	FText WaveText;
+	int32 ShownWave = INDEX_NONE;
+	int32 ShownEnemies = INDEX_NONE;
 	/** The prompt's line, composed again only when what it says changes. */
 	FCenizaZonePrompt ShownPrompt;
-	FString ShownPromptKeys;
-	bool bShownGamepad = false;
 	FText PromptText;
-	/** The lines of the boss's panel, composed again only when what they say changes. */
+	FText PromptLabel;
+	FAbilityLine Abilities[2];
+	FText LockName;
+	FName ShownLock;
+	FText LockHint;
+	bool bLockHint = false;
+	/** The lines of the boss's block, composed again only when what they say changes. */
+	FCenizaBossHud Boss;
 	FCenizaBossHud ShownBoss;
 	FText BossLife;
-	FText BossStage;
-	FText BossState;
-	FText BossWarning;
+	FText BossUnderBar;
+	FLinearColor BossLineColor = FLinearColor::White;
+
+	Ceniza::EUiDevice ShownDevice = Ceniza::EUiDevice::Keyboard;
+	/** The player's keys may have changed (a menu was up, or the device): their words are written again. */
+	bool bKeysStale = true;
+	bool bWasPaused = false;
 	bool bInstalled = false;
 };

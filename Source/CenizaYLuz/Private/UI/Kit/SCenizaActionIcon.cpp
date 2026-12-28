@@ -11,6 +11,7 @@
 #include "CenizaUiGlyph.h"
 
 #include "CenizaUiArt.h"
+#include "SCenizaArt.h"
 
 using namespace CenizaUi;
 using Ceniza::EUiDevice;
@@ -69,6 +70,7 @@ void SCenizaActionIcon::Construct(const FArguments& InArgs, const FCenizaKit& In
 	Kit = InKit;
 	Prompt = InArgs._Prompt;
 	Action = InArgs._Action;
+	bOverScene = InArgs._OverScene;
 
 	const float Reserved = FMath::Max3(GetWidth(EUiDevice::Keyboard), GetWidth(EUiDevice::Mouse), GetWidth(EUiDevice::Gamepad));
 	ChildSlot[SAssignNew(Holder, SBox).MinDesiredWidth(Reserved).HeightOverride(GetHeight()).HAlign(HAlign_Right)];
@@ -230,7 +232,14 @@ TSharedRef<SWidget> SCenizaActionIcon::MakeDrawing(const FString& KeyName) const
 	{
 		Layers->AddSlot()[Picture(Fill, Color::Ink())];
 	}
-	Layers->AddSlot()[Picture(Line, Color::Cream())];
+	if (bOverScene && Fill == CenizaUiArt::EArt::Count)
+	{
+		Layers->AddSlot()[SNew(SCenizaArt).Art(Line).Side(Height).Tint(Color::Cream()).Ring(Metric::MinOutline)];
+	}
+	else
+	{
+		Layers->AddSlot()[Picture(Line, Color::Cream())];
+	}
 	// The stick drawing says which stick by its place; only buttons carry letters.
 	if (Glyph.Letters && Glyph.Shape != EUiGlyph::PadStick)
 	{

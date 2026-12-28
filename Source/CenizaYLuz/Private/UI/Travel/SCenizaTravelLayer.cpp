@@ -114,7 +114,7 @@ void SCenizaTravelLayer::Construct(const FArguments& InArgs, const FCenizaKit& K
 			  SOverlay::Slot()[SNew(SBorder)
 					  .BorderImage(FCoreStyle::Get().GetBrush("NoBorder"))
 					  .Padding(0.0f)
-					  .ColorAndOpacity_Lambda([this]() { return FLinearColor(1.0f, 1.0f, 1.0f, CardAlpha.Get()); })
+					  .ColorAndOpacity_Lambda([this]() { return CenizaUi::Color::Fade(CardAlpha.Get()); })
 						  [SNew(SOverlay) + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[Way] +
 							  SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[Failure.ToSharedRef()] +
 							  SOverlay::Slot()

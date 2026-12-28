@@ -20,9 +20,6 @@ using namespace CenizaUi;
 
 namespace
 {
-	/** The longest frame the short notice counts, so a hitch while loading does not eat it. */
-	constexpr float LongestFrame = 0.1f;
-
 	FText NoticeText(const FCenizaKit& Kit, const TCHAR* Key)
 	{
 		return Kit.Texts.IsValid() ? Kit.Texts->Get(FName(Key)) : FText::FromString(Key);
@@ -31,20 +28,23 @@ namespace
 
 void SCenizaNoticePage::Construct(const FArguments& InArgs, const FCenizaKit& InKit)
 {
-	SCenizaPage::Construct(SCenizaPage::FArguments(), InKit);
+	SCenizaPage::Construct(SCenizaPage::FArguments().OnBack(InArgs._OnBack), InKit);
 	OnAccepted = InArgs._OnAccepted;
-	OnSettingsChanged = InArgs._OnSettingsChanged;
+	OnClose = InArgs._OnBack;
 	Build();
 }
 
 TSharedRef<SCenizaSelector> SCenizaNoticePage::MakeSelector(ERow Row, const FText& Label, const TArray<FText>& Values, int32 Index)
 {
-	return SNew(SCenizaSelector, Kit)
-		.Label(Label)
-		.Values(Values)
-		.Index(Index)
-		.Card(true)
-		.OnChanged_Lambda([this, Row](int32 Value) { Choose(Row, Value); });
+	const TSharedRef<SCenizaSelector> Selector = SNew(SCenizaSelector, Kit)
+													 .Label(Label)
+													 .Values(Values)
+													 .Index(Index)
+													 .Card(true)
+													 .ConfirmCycles(true)
+													 .OnChanged_Lambda([this, Row](int32 Value) { Choose(Row, Value); });
+	Selector->SetConfirmHint(NoticeText(Kit, TEXT("ActionBar.Change")));
+	return Selector;
 }
 
 void SCenizaNoticePage::Build()
@@ -85,8 +85,12 @@ void SCenizaNoticePage::Build()
 	AddItem(Continue);
 	SetInitialItem(Continue);
 
-	const TArray<FCenizaBarAction> Actions = {{ECenizaPrompt::Confirm, NoticeText(Kit, TEXT("ActionBar.Confirm")),
+	TArray<FCenizaBarAction> Actions = {{ECenizaPrompt::Confirm, NoticeText(Kit, TEXT("ActionBar.Confirm")),
 		FSimpleDelegate::CreateSP(this, &SCenizaNoticePage::ConfirmFocused)}};
+	if (OnClose.IsBound())
+	{
+		Actions.Add({ECenizaPrompt::Back, NoticeText(Kit, TEXT("Select.Back")), OnClose});
+	}
 
 	const TSharedRef<SWidget> Panel =
 		SNew(SCenizaPanel)[SNew(SVerticalBox) +
@@ -129,7 +133,6 @@ void SCenizaNoticePage::Choose(ERow Row, int32 Value)
 			break;
 	}
 	Subsystem->SetSettings(Settings);
-	OnSettingsChanged.ExecuteIfBound();
 	if (Row == ERow::TextSize && !bRebuildPending)
 	{
 		// On the next frame: the selector is still handling the change.
@@ -152,46 +155,4 @@ void SCenizaNoticePage::ConfirmFocused()
 {
 	Handle(Ceniza::EUiCommand::Confirm);
 	ReleaseConfirm();
-}
-
-void SCenizaBriefNoticePage::Construct(const FArguments& InArgs, const FCenizaKit& InKit)
-{
-	SCenizaPage::Construct(SCenizaPage::FArguments(), InKit);
-	OnDone = InArgs._OnDone;
-
-	const TSharedRef<STextBlock> Sentence = CenizaKit::Text(Kit, ETextStyle::Button, NoticeText(Kit, TEXT("Notice.Short")), Color::Cream());
-	Sentence->SetJustification(ETextJustify::Center);
-
-	// The dimmed scene, and a band across it dark enough for the sentence whatever is behind.
-	SetPageContent(
-		SNew(SOverlay) + SOverlay::Slot()[SNew(SCenizaVeil).Opacity(Metric::NoticeDimOpacity)] +
-		SOverlay::Slot().VAlign(VAlign_Center)[SNew(SCenizaVeil)
-				.Fade(FMargin(0.0f, Metric::VeilFade, 0.0f,
-					Metric::VeilFade))[SNew(SBox).HAlign(HAlign_Center)[SNew(SBox).WidthOverride(Metric::NoticeWidth)[Sentence]]]]);
-	RegisterActiveTimer(0.0f, FWidgetActiveTimerDelegate::CreateSP(this, &SCenizaBriefNoticePage::Count));
-}
-
-EActiveTimerReturnType SCenizaBriefNoticePage::Count(double CurrentTime, float DeltaTime)
-{
-	Shown += FMath::Min(DeltaTime, LongestFrame);
-	if (Shown < BriefNoticeSeconds)
-	{
-		return EActiveTimerReturnType::Continue;
-	}
-	Finish();
-	return EActiveTimerReturnType::Stop;
-}
-
-FReply SCenizaBriefNoticePage::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
-{
-	Finish();
-	return FReply::Handled();
-}
-
-void SCenizaBriefNoticePage::Finish()
-{
-	// Once only: the key, the click and the timer may arrive together.
-	const FSimpleDelegate Done = OnDone;
-	OnDone.Unbind();
-	Done.ExecuteIfBound();
 }

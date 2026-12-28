@@ -51,7 +51,7 @@ EActiveTimerReturnType SCenizaBootFade::Advance(double CurrentTime, float DeltaT
 	}
 	Elapsed += FMath::Min(DeltaTime, LongestFrame);
 	const float Left = 1.0f - FMath::Clamp(Elapsed / BootFadeSeconds, 0.0f, 1.0f);
-	SetColorAndOpacity(FLinearColor(1.0f, 1.0f, 1.0f, Left));
+	SetColorAndOpacity(CenizaUi::Color::Fade(Left));
 	if (Left > 0.0f)
 	{
 		return EActiveTimerReturnType::Continue;

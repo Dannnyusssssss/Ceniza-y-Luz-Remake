@@ -12,6 +12,8 @@ struct FCenizaBarAction
 	ECenizaPrompt Prompt = ECenizaPrompt::Confirm;
 	FText Label;
 	FSimpleDelegate OnClicked;
+	/** Words that follow the screen (what Confirm does where the focus is), over Label. Empty: the hint is not shown. */
+	TAttribute<FText> LiveLabel;
 };
 
 /**

@@ -31,10 +31,12 @@ enum class ECenizaPrompt : uint8
 class SCenizaActionIcon : public SCompoundWidget
 {
 public:
-	SLATE_BEGIN_ARGS(SCenizaActionIcon) : _Prompt(ECenizaPrompt::Confirm), _Action(Ceniza::EGameAction::Interact) {}
+	SLATE_BEGIN_ARGS(SCenizaActionIcon) : _Prompt(ECenizaPrompt::Confirm), _Action(Ceniza::EGameAction::Interact), _OverScene(false) {}
 	SLATE_ARGUMENT(ECenizaPrompt, Prompt)
 	/** With ECenizaPrompt::Game: whose key, as the player has bound it. */
 	SLATE_ARGUMENT(Ceniza::EGameAction, Action)
+	/** Straight over the scene: a drawing with no fill of its own gets a Tinta ring. */
+	SLATE_ARGUMENT(bool, OverScene)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs, const FCenizaKit& InKit);
@@ -51,5 +53,6 @@ private:
 	FCenizaKit Kit;
 	ECenizaPrompt Prompt = ECenizaPrompt::Confirm;
 	Ceniza::EGameAction Action = Ceniza::EGameAction::Interact;
+	bool bOverScene = false;
 	TSharedPtr<SBox> Holder;
 };

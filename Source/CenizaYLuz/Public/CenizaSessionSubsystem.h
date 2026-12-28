@@ -42,6 +42,9 @@ public:
 	/** What the next level should do at its start (the arena from the menu, the start screen when leaving it). */
 	void SetEntry(ECenizaEntry NewEntry) { Entry = NewEntry; }
 
+	/** True the first time it is asked in this run of the game: the short opening with the logotype plays once per start. */
+	bool TakeBootIntro() { return !bBootIntroTaken && (bBootIntroTaken = true); }
+
 	/** True if a valid `-Character=` argument chose the character (non-Shipping builds only): the game then skips the menus. */
 	bool WasCharacterForced() const { return bForcedByCommandLine; }
 
@@ -49,4 +52,5 @@ private:
 	FName CharacterId;
 	ECenizaEntry Entry = ECenizaEntry::Menus;
 	bool bForcedByCommandLine = false;
+	bool bBootIntroTaken = false;
 };

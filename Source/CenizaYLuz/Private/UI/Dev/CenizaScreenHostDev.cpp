@@ -67,8 +67,7 @@ void FCenizaScreenHost::HideUiTest()
 	}
 	Stack->Clear();
 	Controller.SetPause(false);
-	Root->SetVisibility(EVisibility::Collapsed);
-	ApplyInputMode(nullptr);
+	LeaveMenuInput();
 }
 
 namespace

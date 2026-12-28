@@ -140,8 +140,9 @@ public:
 
 	/** The shop of a merchant and what can be done there. */
 	void GetOffers(FName Vendor, TArray<Ceniza::FShopOffer>& Out) const;
-	Ceniza::EShopStatus BuyEntry(FName Entry);
-	bool SellOne(FName Item);
+	/** Buys or sells up to Quantity and saves once. Returns how many. */
+	int32 BuyEntry(FName Entry, int32 Quantity);
+	int32 SellItem(FName Item, int32 Quantity);
 
 	/** Text key that says what happened ("Inventory.Drunk", "Inventory.FullLife"...). */
 	FName DrinkPotion();
@@ -155,6 +156,8 @@ public:
 
 	/** Development (CenizaZoneDebug.cpp): learns an ability, solves a puzzle of this zone, goes to a zone, moves the hero. */
 	bool DebugLearn(FName Ability);
+	/** Puts items in the bag, by the rules of a chest. */
+	bool DebugGive(FName Item, int32 Amount);
 	bool DebugSolve(FName PuzzleId);
 	bool DebugTravel(FName ToZone, FName ToEntry);
 	bool DebugPlace(const FVector2D& At, double YawDegrees);

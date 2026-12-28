@@ -212,8 +212,51 @@ void SCenizaPage::ReleaseConfirm()
 	HeldItem.Reset();
 }
 
-TSharedRef<SWidget> SCenizaPage::MakeActionBar(const TArray<FCenizaBarAction>& Actions, float LineWidth)
+int32 SCenizaPage::GetFocusedIndex() const
 {
+	// Asked every frame by the action bar: no search through Slate's focus path.
+	for (int32 Index = 0; Index < Entries.Num(); ++Index)
+	{
+		const TSharedPtr<SCenizaFocusable> Item = Entries[Index].Item.Pin();
+		if (Item.IsValid() && Item->HasKeyboardFocus())
+		{
+			return Index;
+		}
+	}
+	return LastIndex;
+}
+
+void SCenizaPage::FocusIndex(int32 Index)
+{
+	FocusEntry(Ceniza::NearestFocus(Index, Entries.Num(), [this](int32 Other) { return IsUsable(Other); }));
+}
+
+FText SCenizaPage::GetConfirmLabel(FText ScreenLabel) const
+{
+	const int32 Index = GetFocusedIndex();
+	if (Entries.IsValidIndex(Index))
+	{
+		if (const TSharedPtr<SCenizaFocusable> Item = Entries[Index].Item.Pin())
+		{
+			const TOptional<FText> Hint = Item->GetConfirmHint();
+			if (Hint.IsSet())
+			{
+				return Hint.GetValue();
+			}
+		}
+	}
+	return ScreenLabel;
+}
+
+TSharedRef<SWidget> SCenizaPage::MakeActionBar(TArray<FCenizaBarAction> Actions, float LineWidth)
+{
+	for (FCenizaBarAction& Action : Actions)
+	{
+		if (Action.Prompt == ECenizaPrompt::Confirm)
+		{
+			Action.LiveLabel = TAttribute<FText>::CreateSP(this, &SCenizaPage::GetConfirmLabel, Action.Label);
+		}
+	}
 	const TSharedRef<SCenizaActionBar> Bar = SNew(SCenizaActionBar, Kit).Actions(Actions).LineWidth(LineWidth);
 	ActionBar = Bar;
 	return Bar;
@@ -245,7 +288,7 @@ void SCenizaPage::PlayClose(FSimpleDelegate OnDone)
 
 EActiveTimerReturnType SCenizaPage::WaitForClose(double CurrentTime, float DeltaTime)
 {
-	if (FSlateApplication::Get().GetCurrentTime() - ClosingAt < Kit.Motion().Close)
+	if (FSlateApplication::Get().GetCurrentTime() - ClosingAt < GetPageMotion().Close)
 	{
 		return EActiveTimerReturnType::Continue;
 	}
@@ -256,7 +299,7 @@ EActiveTimerReturnType SCenizaPage::WaitForClose(double CurrentTime, float Delta
 float SCenizaPage::GetOpenShare() const
 {
 	const bool bClosing = ClosingAt >= 0.0;
-	const float Duration = bClosing ? Kit.Motion().Close : Kit.Motion().Open;
+	const float Duration = bClosing ? GetPageMotion().Close : GetPageMotion().Open;
 	const double From = bClosing ? ClosingAt : OpenedAt;
 	if (Duration <= 0.0f || From < 0.0)
 	{
@@ -268,12 +311,12 @@ float SCenizaPage::GetOpenShare() const
 
 FLinearColor SCenizaPage::GetFadeTint() const
 {
-	return FLinearColor(1.0f, 1.0f, 1.0f, GetOpenShare());
+	return CenizaUi::Color::Fade(GetOpenShare());
 }
 
 TOptional<FSlateRenderTransform> SCenizaPage::GetSlide() const
 {
-	return FSlateRenderTransform(FVector2f(0.0f, Kit.Motion().Slide * (1.0f - GetOpenShare())));
+	return FSlateRenderTransform(FVector2f(0.0f, GetPageMotion().Slide * (1.0f - GetOpenShare())));
 }
 
 FReply SCenizaPage::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)

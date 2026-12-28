@@ -89,14 +89,32 @@ bool FCenizaUiInputReader::HandleKeyDownEvent(FSlateApplication& SlateApp, const
 	const FKey Key = InKeyEvent.GetKey();
 	if (IsStickAsKey(Key))
 	{
-		return !Stack->IsEmpty();
+		return (Gate && Gate(false)) || !Stack->IsEmpty();
 	}
 	const EUiCommand Command = GetCommand(InKeyEvent);
 	Report(Device->State.OnKey(Key.IsGamepadKey(), Ceniza::IsRepeatingCommand(Command), SlateApp.GetCursorPos()));
+	// Window shortcuts (Alt+F4, Alt+Enter) are never held back.
+	if (!InKeyEvent.IsAltDown() && Gate && Gate(!InKeyEvent.IsRepeat()))
+	{
+		return true;
+	}
 
+	if (InKeyEvent.IsRepeat() && Used.Contains(Key))
+	{
+		return true;
+	}
+	const auto Use = [this, &Key]()
+	{
+		Used.AddUnique(Key);
+		return true;
+	};
+	if (OnKeyDown && OnKeyDown(InKeyEvent))
+	{
+		return Use();
+	}
 	if (Stack->IsEmpty())
 	{
-		return OnKeyDown ? OnKeyDown(InKeyEvent) : false;
+		return false;
 	}
 	const TSharedPtr<SCenizaPage> Top = Stack->GetTop();
 	if (Top.IsValid() && Top->TakesAnyKey() && !IsTyping(SlateApp))
@@ -106,7 +124,11 @@ bool FCenizaUiInputReader::HandleKeyDownEvent(FSlateApplication& SlateApp, const
 		{
 			Top->Handle(EUiCommand::Confirm);
 		}
-		return true;
+		return Use();
+	}
+	if (Top.IsValid() && !IsTyping(SlateApp) && Top->HandleKey(InKeyEvent))
+	{
+		return Use();
 	}
 	if (Command == EUiCommand::None || IsTyping(SlateApp))
 	{
@@ -118,12 +140,13 @@ bool FCenizaUiInputReader::HandleKeyDownEvent(FSlateApplication& SlateApp, const
 		Repeat.Press(Command, SlateApp.GetCurrentTime());
 		Send(Command);
 	}
-	return true;
+	return Use();
 }
 
 bool FCenizaUiInputReader::HandleKeyUpEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent)
 {
 	const EUiCommand Command = GetCommand(InKeyEvent);
+	Used.Remove(InKeyEvent.GetKey());
 	Repeat.Release(Command);
 	if (const TSharedPtr<SCenizaPage> Page = Stack->GetTop())
 	{
@@ -160,6 +183,10 @@ bool FCenizaUiInputReader::HandleAnalogInputEvent(FSlateApplication& SlateApp, c
 	const FKey Key = InAnalogInputEvent.GetKey();
 	const float Value = InAnalogInputEvent.GetAnalogValue();
 	Report(Device->State.OnAnalog(Value, SlateApp.GetCursorPos()));
+	if (Gate && Gate(false))
+	{
+		return true;
+	}
 	if (Stack->IsEmpty())
 	{
 		return false;
@@ -199,12 +226,23 @@ bool FCenizaUiInputReader::HandleMouseMoveEvent(FSlateApplication& SlateApp, con
 bool FCenizaUiInputReader::HandleMouseButtonDownEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent)
 {
 	Report(Device->State.OnMouseButton(MouseEvent.GetScreenSpacePosition()));
-	return false;
+	return (Gate && Gate(true)) || UseMouseButton(MouseEvent.GetEffectingButton());
+}
+
+bool FCenizaUiInputReader::HandleMouseButtonDoubleClickEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent)
+{
+	return (Gate && Gate(true)) || UseMouseButton(MouseEvent.GetEffectingButton());
+}
+
+bool FCenizaUiInputReader::UseMouseButton(const FKey& Button) const
+{
+	const TSharedPtr<SCenizaPage> Page = Stack->GetTop();
+	return Page.IsValid() && Page->HandleMouseButton(Button);
 }
 
 bool FCenizaUiInputReader::HandleMouseWheelOrGestureEvent(
 	FSlateApplication& SlateApp, const FPointerEvent& InWheelEvent, const FPointerEvent* InGestureEvent)
 {
 	Report(Device->State.OnMouseButton(InWheelEvent.GetScreenSpacePosition()));
-	return false;
+	return Gate && Gate(false);
 }

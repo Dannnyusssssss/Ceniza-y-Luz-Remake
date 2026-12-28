@@ -11,15 +11,15 @@ class SCenizaSelector;
 /**
  * The notice of the first start, over the scene: content and photosensitivity, with the three accessibility settings that
  * matter before anything else. They apply as they are chosen. It waits for the player, with the focus on the button that
- * goes on; the words scroll if they do not fit.
+ * goes on; the words scroll if they do not fit. Opened again from the settings, it can also be left with Back.
  */
 class SCenizaNoticePage : public SCenizaPage
 {
 public:
 	SLATE_BEGIN_ARGS(SCenizaNoticePage) {}
 	SLATE_EVENT(FSimpleDelegate, OnAccepted)
-	/** A setting changed: the host applies what the screens themselves do not. */
-	SLATE_EVENT(FSimpleDelegate, OnSettingsChanged)
+	/** Set when it is read again: Back closes it. */
+	SLATE_EVENT(FSimpleDelegate, OnBack)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs, const FCenizaKit& InKit);
@@ -41,29 +41,7 @@ private:
 	EActiveTimerReturnType Rebuild(double CurrentTime, float DeltaTime);
 
 	FSimpleDelegate OnAccepted;
-	FSimpleDelegate OnSettingsChanged;
+	FSimpleDelegate OnClose;
 	TSharedPtr<SCenizaSelector> SizeSelector;
 	bool bRebuildPending = false;
-};
-
-/** The short notice of the later starts: one sentence, gone after a few seconds or with any key or button. */
-class SCenizaBriefNoticePage : public SCenizaPage
-{
-public:
-	SLATE_BEGIN_ARGS(SCenizaBriefNoticePage) {}
-	SLATE_EVENT(FSimpleDelegate, OnDone)
-	SLATE_END_ARGS()
-
-	void Construct(const FArguments& InArgs, const FCenizaKit& InKit);
-
-	virtual bool TakesAnyKey() const override { return true; }
-	virtual void Handle(Ceniza::EUiCommand Command) override { Finish(); }
-	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
-
-private:
-	EActiveTimerReturnType Count(double CurrentTime, float DeltaTime);
-	void Finish();
-
-	FSimpleDelegate OnDone;
-	float Shown = 0.0f;
 };

@@ -108,6 +108,18 @@ bool UCenizaZoneSubsystem::DebugLearn(FName Ability)
 	return true;
 }
 
+bool UCenizaZoneSubsystem::DebugGive(FName Item, int32 Amount)
+{
+	if (Phase != EPhase::Running || Amount <= 0 || !Catalog->FindItem(Item))
+	{
+		return false;
+	}
+	GrantItem(Adventure->GetProgress(), *Catalog, Item, Amount);
+	RefreshHero(false);
+	Autosave();
+	return true;
+}
+
 bool UCenizaZoneSubsystem::DebugSolve(FName PuzzleId)
 {
 	TArray<FName> Opened;

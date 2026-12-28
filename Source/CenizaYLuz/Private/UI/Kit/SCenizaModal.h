@@ -4,6 +4,8 @@
 
 #include "SCenizaPage.h"
 
+class SCenizaSelector;
+
 /** One answer of a modal question. */
 struct FCenizaModalChoice
 {
@@ -22,6 +24,10 @@ public:
 	SLATE_BEGIN_ARGS(SCenizaModal) : _InitialChoice(0) {}
 	SLATE_ARGUMENT(FText, Title)
 	SLATE_ARGUMENT(FText, Message)
+	/** A line that follows the choice (a total). */
+	SLATE_ATTRIBUTE(FText, Note)
+	/** A value asked before answering (a quantity): left and right change it whatever has the focus. */
+	SLATE_ARGUMENT(TSharedPtr<SCenizaSelector>, Selector)
 	SLATE_ARGUMENT(TArray<FCenizaModalChoice>, Choices)
 	SLATE_ARGUMENT(int32, InitialChoice)
 	/** The words of the two hints under the question. */
@@ -32,6 +38,10 @@ public:
 
 	void Construct(const FArguments& InArgs, const FCenizaKit& InKit);
 
+	virtual void Handle(Ceniza::EUiCommand Command) override;
+
 private:
 	void ConfirmFocused();
+
+	TSharedPtr<SCenizaSelector> Selector;
 };

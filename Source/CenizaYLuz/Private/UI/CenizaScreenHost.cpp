@@ -1,10 +1,7 @@
 #include "CenizaScreenHost.h"
 
-#include "CenizaAdventureSubsystem.h"
-#include "CenizaArenaSubsystem.h"
 #include "CenizaDisplaySettings.h"
 #include "CenizaPlayerController.h"
-#include "CenizaSettingsChoices.h"
 #include "CenizaSettingsSubsystem.h"
 #include "CenizaTextSubsystem.h"
 #include "Engine/Engine.h"
@@ -12,13 +9,14 @@
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
-#include "SCenizaScreen.h"
 #include "Front/SCenizaBootFade.h"
+#include "Front/SCenizaBootIntro.h"
+#include "Front/SCenizaReminder.h"
 #include "Kit/CenizaUiInputReader.h"
 #include "Kit/CenizaUiStack.h"
+#include "Kit/SCenizaModal.h"
 #include "Kit/SCenizaPage.h"
-#include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SDPIScaler.h"
+#include "Settings/SCenizaSettingsPage.h"
 #include "Widgets/SOverlay.h"
 
 using namespace Ceniza;
@@ -60,24 +58,34 @@ bool FCenizaScreenHost::Install()
 		return false;
 	}
 
-	// Two layers: the older screens, enlarged whole by the text size, and the stack of the kit, which is not.
 	Stack = MakeShared<FCenizaUiStack>();
-	SAssignNew(Root, SOverlay) +
-		SOverlay::Slot()[SNew(SDPIScaler)
-				.DPIScale_Lambda([this]() { return TextScale; })[SNew(SOverlay) + SOverlay::Slot()[SAssignNew(ScreenBox, SBox)] +
-																 SOverlay::Slot()[SAssignNew(SettingsBox, SBox)] +
-																 SOverlay::Slot()[SAssignNew(ConfirmBox, SBox)]]] +
-		SOverlay::Slot()[Stack->MakeWidget()] + SOverlay::Slot()[SAssignNew(BootFade, SCenizaBootFade)];
+	SAssignNew(Root, SOverlay) + SOverlay::Slot()[Stack->MakeWidget()] + SOverlay::Slot()[SAssignNew(BootFade, SCenizaBootFade)] +
+		SOverlay::Slot()[SAssignNew(Reminder, SCenizaReminder)
+				.InView_Lambda(
+					[this]() { return Flow.Get() == EScreen::Start && !Flow.IsSettingsOpen() && Stack->GetTop() == MenuPage.Pin(); })] +
+		SOverlay::Slot()[SAssignNew(BootIntro, SCenizaBootIntro)];
 	Root->SetVisibility(EVisibility::Collapsed);
 	GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(), ScreensZOrder);
 
 	const FCenizaUiContext Context = MakeContext();
 	Input = MakeShared<FCenizaUiInputReader>(Device, Stack.ToSharedRef(), Context.Texts, Context.Settings);
 	Input->OnKeyDown = [this](const FKeyEvent& Event) { return !Event.IsRepeat() && HandlePauseKeyInMenu(Event.GetKey()); };
+	// While the opening is up every press is its own: it skips, and reaches nothing behind.
+	Input->Gate = [this](bool bPress)
+	{
+		if (!IsIntroPlaying())
+		{
+			return false;
+		}
+		if (bPress)
+		{
+			BootIntro->Skip();
+		}
+		return true;
+	};
 	FSlateApplication::Get().RegisterInputPreProcessor(Input);
 
 	bInstalled = true;
-	RefreshTextScale();
 	return true;
 }
 
@@ -91,6 +99,8 @@ void FCenizaScreenHost::Remove()
 	// The menus' frame limit leaves with them: the next level sets its own.
 	CenizaDisplay::SetMenuFrameLimit(false);
 	BootFade.Reset();
+	BootIntro.Reset();
+	Reminder.Reset();
 	if (Input.IsValid() && FSlateApplication::IsInitialized())
 	{
 		FSlateApplication::Get().UnregisterInputPreProcessor(Input);
@@ -106,16 +116,49 @@ void FCenizaScreenHost::Remove()
 		GEngine->GameViewport->RemoveViewportWidgetContent(Root.ToSharedRef());
 	}
 	Root.Reset();
-	ScreenBox.Reset();
-	SettingsBox.Reset();
-	ConfirmBox.Reset();
-	CurrentScreen.Reset();
 }
 
-void FCenizaScreenHost::Begin(bool bSkipMenus)
+void FCenizaScreenHost::Begin(bool bSkipMenus, bool bBootIntro)
 {
-	Flow.Begin(bSkipMenus);
+	const FCenizaUiContext Context = MakeContext();
+	const bool bNoticeSeen = Context.Settings && Context.Settings->GetSettings().bNoticeSeen;
+	Flow.Begin(bSkipMenus, bNoticeSeen);
+	bReminderDue = !bSkipMenus && bNoticeSeen;
+	// Before the screens: the scene behind must know that the opening covers it.
+	if (bBootIntro && !bSkipMenus && bInstalled)
+	{
+		PlayIntro();
+	}
 	Show();
+	if (!IsIntroPlaying())
+	{
+		ShowReminderIfDue();
+	}
+}
+
+void FCenizaScreenHost::PlayIntro()
+{
+	const FCenizaUiContext Context = MakeContext();
+	FBootIntroOptions Options;
+	Options.bReduceMotion = Context.Settings && Context.Settings->IsReduceMotion();
+	Options.bReduceFlashing = Context.Settings && Context.Settings->IsReduceFlashing();
+	BootIntro->Play(Options, FSimpleDelegate::CreateSP(this, &FCenizaScreenHost::ShowReminderIfDue));
+}
+
+bool FCenizaScreenHost::IsIntroPlaying() const
+{
+	return BootIntro.IsValid() && BootIntro->IsPlaying();
+}
+
+void FCenizaScreenHost::ShowReminderIfDue()
+{
+	if (!bReminderDue || Flow.Get() != EScreen::Start || !Reminder.IsValid())
+	{
+		return;
+	}
+	bReminderDue = false;
+	const FCenizaUiContext Context = MakeContext();
+	Reminder->Show(MakeKit(), Context.T("Notice.Short"));
 }
 
 void FCenizaScreenHost::BeginAtStart()
@@ -160,32 +203,15 @@ FCenizaKit FCenizaScreenHost::MakeKit() const
 	return Kit;
 }
 
-void FCenizaScreenHost::RefreshTextScale()
-{
-	const FCenizaUiContext Context = MakeContext();
-	const ETextSize Size = Context.Settings ? Context.Settings->GetSettings().TextSize : ETextSize::Normal;
-	TextScale = static_cast<float>(GetTextScale(Size));
-}
-
 void FCenizaScreenHost::Show()
 {
 	if (!bInstalled)
 	{
 		return;
 	}
-	const FCenizaUiContext Context = MakeContext();
-	const FCenizaScreenActions Actions = MakeActions();
-
-	// A screen of the older layer replaces whatever the kit's stack had.
 	Stack->Clear();
-	ConfirmBox->SetContent(SNullWidget::NullWidget);
-	SettingsBox->SetContent(SNullWidget::NullWidget);
-	ScreenBox->SetEnabled(true);
-	ScreenBox->SetVisibility(EVisibility::SelfHitTestInvisible);
-	bConfirmOpen = false;
 	UpdateScene();
 
-	TSharedPtr<SCenizaScreen> Screen;
 	switch (Flow.Get())
 	{
 		case EScreen::Notice:
@@ -194,59 +220,44 @@ void FCenizaScreenHost::Show()
 			ShowFront();
 			return;
 		case EScreen::Paused:
-			Screen = CenizaScreens::MakePause(Context, Actions, bFocusLossPause);
-			break;
+			ShowPauseMenu();
+			return;
 		case EScreen::Dead:
-		{
-			const UWorld* World = Controller.GetWorld();
-			const UCenizaArenaSubsystem* Arena = World ? World->GetSubsystem<UCenizaArenaSubsystem>() : nullptr;
-			Screen = CenizaScreens::MakeDeath(Context, Actions, Arena && Arena->IsWaveMode());
-			break;
-		}
+			ShowDeathMenu();
+			return;
 		case EScreen::Panel:
-			Screen = MakePanel(Context);
-			break;
+			ShowPanel();
+			return;
 		case EScreen::Playing:
-			break;
+			LeaveMenuInput();
+			return;
 	}
-
-	CurrentScreen = Screen;
-	TopDefaultFocus = Screen.IsValid() ? Screen->GetDefaultFocus() : nullptr;
-	ScreenBox->SetContent(Screen.IsValid() ? Screen.ToSharedRef() : SNullWidget::NullWidget);
-	Root->SetVisibility(Screen.IsValid() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed);
-	ApplyInputMode(Screen.IsValid() ? Screen->GetDefaultFocus() : nullptr);
 }
 
-void FCenizaScreenHost::ApplyInputMode(const TSharedPtr<SWidget>& WidgetToFocus)
+void FCenizaScreenHost::EnterMenuInput()
 {
-	if (!WidgetToFocus.IsValid())
-	{
-		// Back in the game: the game owns the input and the cursor is hidden.
-		Controller.SetInputMode(FInputModeGameOnly());
-		Controller.SetShowMouseCursor(false);
-		return;
-	}
+	Root->SetVisibility(EVisibility::SelfHitTestInvisible);
+	// Set before the screen is pushed: the screen then takes the focus.
 	FInputModeUIOnly Mode;
-	Mode.SetWidgetToFocus(WidgetToFocus);
 	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	Controller.SetInputMode(Mode);
 	Controller.SetShowMouseCursor(true);
-	FocusWidget(WidgetToFocus);
 }
 
-void FCenizaScreenHost::FocusWidget(const TSharedPtr<SWidget>& Widget)
+void FCenizaScreenHost::LeaveMenuInput()
 {
-	if (Widget.IsValid() && FSlateApplication::IsInitialized())
-	{
-		FSlateApplication::Get().SetKeyboardFocus(Widget, EFocusCause::SetDirectly);
-	}
+	// Back in the game: the game owns the input and the cursor is hidden.
+	Root->SetVisibility(EVisibility::Collapsed);
+	Controller.SetInputMode(FInputModeGameOnly());
+	Controller.SetShowMouseCursor(false);
 }
 
-void FCenizaScreenHost::ShowPause(bool bByFocusLoss)
+void FCenizaScreenHost::ShowPause(EPauseReason Reason)
 {
-	bFocusLossPause = bByFocusLoss;
+	PauseReason = Reason;
 	if (Flow.Pause())
 	{
+		PauseFocus = ECenizaPauseItem::Resume;
 		Show();
 	}
 	else if (Flow.Get() == EScreen::Paused)
@@ -257,65 +268,115 @@ void FCenizaScreenHost::ShowPause(bool bByFocusLoss)
 
 void FCenizaScreenHost::HidePause()
 {
+	if (Flow.IsPanelFromPause() && Flow.ClosePanel())
+	{
+		PanelView = EPanelView::None;
+	}
 	// Back closes the settings first and then the pause menu itself.
 	for (int32 Guard = 0; Guard < 2 && Flow.Get() == EScreen::Paused; ++Guard)
 	{
 		Flow.Back();
 	}
-	bFocusLossPause = false;
 	Show();
 }
 
 void FCenizaScreenHost::RefocusMenu()
 {
-	if (!bInstalled || !Flow.IsMenuUp() || !FSlateApplication::IsInitialized())
+	if (!bInstalled || !IsMenuUp() || !FSlateApplication::IsInitialized())
 	{
 		return;
 	}
 	if (const TSharedPtr<SCenizaPage> Page = Stack->GetTop())
 	{
 		Page->EnsureFocus();
-		return;
 	}
-	const TSharedPtr<SWidget> Focused = FSlateApplication::Get().GetKeyboardFocusedWidget();
-	if (Focused.IsValid() && Focused->SupportsKeyboardFocus())
+}
+
+void FCenizaScreenHost::Ask(
+	const FText& Title, const FText& Message, const FText& Yes, const FText& No, bool bDangerous, TFunction<void()> OnYes)
+{
+	// One question at a time.
+	const TSharedPtr<SCenizaPage> Open = Question.Pin();
+	if (Open.IsValid() && Stack->GetTop() == Open)
 	{
 		return;
 	}
-	if (TopDefaultFocus.IsValid())
-	{
-		ApplyInputMode(TopDefaultFocus.Pin());
-	}
+	const FCenizaUiContext Context = MakeContext();
+	const FSimpleDelegate Close = FSimpleDelegate::CreateSPLambda(this, [this]() { Stack->Pop(); });
+	TArray<FCenizaModalChoice> Choices;
+	Choices.Add({No, false, Close});
+	Choices.Add({Yes, bDangerous,
+		FSimpleDelegate::CreateSPLambda(this,
+			[this, OnYes]()
+			{
+				// Closing the question may destroy this delegate and what it holds.
+				const TFunction<void()> Do = OnYes;
+				Stack->Pop();
+				Do();
+			})});
+	const TSharedRef<SCenizaModal> Modal = SNew(SCenizaModal, MakeKit())
+											   .Title(Title)
+											   .Message(Message)
+											   .Choices(Choices)
+											   .InitialChoice(0)
+											   .ConfirmHint(Context.T("ActionBar.Confirm"))
+											   .BackHint(Context.T("Select.Back"))
+											   .OnBack(Close);
+	Question = Modal;
+	Stack->Push(Modal);
 }
 
 bool FCenizaScreenHost::HandlePauseKeyInMenu(const FKey& Key)
 {
+	const EScreen Screen = Flow.Get();
 	// In a panel of the adventure Escape and the gamepad's B close it; the other pause keys open the pause menu over it.
-	const bool bFromPanel = Flow.Get() == EScreen::Panel && Key != EKeys::Escape && Key != EKeys::Gamepad_FaceButton_Right;
-	if ((Flow.Get() != EScreen::Paused && !bFromPanel) || Flow.IsSettingsOpen() || bConfirmOpen)
+	const bool bPanel = Screen == EScreen::Panel;
+	if ((Screen != EScreen::Paused && !bPanel) || (bPanel && (Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right)))
 	{
 		return false;
 	}
+	const TSharedPtr<SCenizaSettingsPage> Settings = SettingsPage.Pin();
 	const FCenizaUiContext Context = MakeContext();
-	if (!Context.Settings)
+	// A control waiting for its key takes this one too.
+	if (!Context.Settings || (Settings.IsValid() && Settings->IsCapturing()))
 	{
 		return false;
 	}
 	const FString Name = Key.GetFName().ToString();
-	for (const FString& Slot : Context.Settings->GetSettings().Bindings.Get(EGameAction::Pause).Slots)
+	const FInputBindings& Bindings = Context.Settings->GetSettings().Bindings;
+	for (const FString& Slot : Bindings.Get(EGameAction::Pause).Slots)
 	{
-		if (!Slot.IsEmpty() && Slot == Name)
+		if (Slot.IsEmpty() || Slot != Name)
 		{
-			if (bFromPanel)
+			continue;
+		}
+		if (bPanel)
+		{
+			// The inventory opened from the pause is one step into it; any other panel gets the pause over it.
+			if (Flow.IsPanelFromPause())
 			{
-				Controller.PauseFromPanel();
+				ClosePanel();
 			}
 			else
 			{
-				Controller.ResumeGame();
+				Controller.PauseFromPanel();
 			}
 			return true;
 		}
+		const TSharedPtr<SCenizaPage> Top = Stack->GetTop();
+		if (!Top.IsValid() || Top == PausePage.Pin())
+		{
+			Controller.ResumeGame();
+			return true;
+		}
+		// Deeper in, it steps back one level; a key that also moves through the menus keeps doing that.
+		const EUiCommand Command = GetUiCommand(Name, Bindings, false);
+		if (Command != EUiCommand::None && Command != EUiCommand::Back)
+		{
+			return false;
+		}
+		Top->Handle(EUiCommand::Back);
+		return true;
 	}
 	return false;
 }

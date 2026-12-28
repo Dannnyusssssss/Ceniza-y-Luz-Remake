@@ -62,6 +62,7 @@ FReply SCenizaFocusable::OnFocusReceived(const FGeometry& MyGeometry, const FFoc
 {
 	OnFocusChanged(true);
 	OnItemFocused.ExecuteIfBound(SharedThis(this));
+	OnFocusArrived.ExecuteIfBound();
 	return FReply::Handled();
 }
 

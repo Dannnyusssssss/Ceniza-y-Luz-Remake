@@ -70,21 +70,33 @@ TSharedRef<SCenizaRowButton> SCenizaMenuPage::AddChoice(
 	return Row;
 }
 
-void SCenizaMenuPage::AddDetail(const TSharedRef<SCenizaList>& List, const TSharedRef<SCenizaRowButton>& Row, const TArray<FText>& Lines)
+void SCenizaMenuPage::AddSummary(const TSharedRef<SCenizaList>& List, const TArray<FText>& Lines)
 {
+	if (Lines.IsEmpty())
+	{
+		return;
+	}
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 	for (const FText& Line : Lines)
 	{
 		Box->AddSlot().AutoHeight()[CenizaKit::Text(Kit, ETextStyle::Label, Line, Color::Cream(), true)];
 	}
+	Box->SetVisibility(EVisibility::HitTestInvisible);
+	List->Add(Box, FMargin(RowTextInset, 0.0f, Metric::RowPaddingX, Metric::SmallGap));
+}
+
+TSharedRef<SWidget> SCenizaMenuPage::MakeHint(const TSharedRef<SCenizaRowButton>& Row, const FText& Words) const
+{
+	const TSharedRef<STextBlock> Line = CenizaKit::Text(Kit, ETextStyle::Label, Words, Color::Cream(), true);
 	const TWeakPtr<SCenizaRowButton> Owner = Row;
-	Box->SetVisibility(TAttribute<EVisibility>::CreateLambda(
+	Line->SetVisibility(TAttribute<EVisibility>::CreateLambda(
 		[Owner]()
 		{
 			const TSharedPtr<SCenizaRowButton> Pinned = Owner.Pin();
-			return Pinned.IsValid() && Pinned->HasKeyboardFocus() ? EVisibility::HitTestInvisible : EVisibility::Hidden;
+			// Collapsed: it keeps no room under the list, and the rows hang from the top, so none of them moves.
+			return Pinned.IsValid() && Pinned->HasKeyboardFocus() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 		}));
-	List->Add(Box, FMargin(RowTextInset, 0.0f, Metric::RowPaddingX, Metric::SmallGap));
+	return Line;
 }
 
 TSharedRef<SWidget> SCenizaMenuPage::MakeColumn(const FCenizaMenuView& View)
@@ -98,10 +110,11 @@ TSharedRef<SWidget> SCenizaMenuPage::MakeColumn(const FCenizaMenuView& View)
 	if (View.Save != Ceniza::ESaveState::None)
 	{
 		const bool bUnreadable = View.Save == Ceniza::ESaveState::Unreadable;
-		AddDetail(List, AddChoice(List, ECenizaMenuItem::Continue, TEXT("Menu.Continue"), bUnreadable), View.Summary);
+		AddChoice(List, ECenizaMenuItem::Continue, TEXT("Menu.Continue"), bUnreadable);
+		AddSummary(List, View.Summary);
 	}
 	AddChoice(List, ECenizaMenuItem::NewGame, TEXT("Menu.NewGame"));
-	AddDetail(List, AddChoice(List, ECenizaMenuItem::Arena, TEXT("Menu.Arena")), {MenuText(Kit, TEXT("Menu.Arena.Hint"))});
+	const TSharedRef<SCenizaRowButton> Arena = AddChoice(List, ECenizaMenuItem::Arena, TEXT("Menu.Arena"));
 	AddChoice(List, ECenizaMenuItem::Settings, TEXT("Menu.Settings"));
 	AddChoice(List, ECenizaMenuItem::Credits, TEXT("Menu.Credits"));
 	AddChoice(List, ECenizaMenuItem::Quit, TEXT("Menu.Quit"));
@@ -116,7 +129,9 @@ TSharedRef<SWidget> SCenizaMenuPage::MakeColumn(const FCenizaMenuView& View)
 			.Padding(Metric::MarkGutter, 0.0f, 0.0f, Metric::Gap)[SNew(SBox)
 					.WidthOverride(Height * Metric::LogoAspect)
 					.HeightOverride(Height)[SNew(SImage).Image(CenizaUiArt::Brush(CenizaUiArt::EArt::Logo))]] +
-		SVerticalBox::Slot().FillHeight(1.0f)[List];
+		SVerticalBox::Slot().FillHeight(1.0f)[List] +
+		SVerticalBox::Slot().AutoHeight().Padding(
+			RowTextInset, Metric::SmallGap, Metric::RowPaddingX, 0.0f)[MakeHint(Arena, MenuText(Kit, TEXT("Menu.Arena.Hint")))];
 	Column = Built;
 	return Built;
 }

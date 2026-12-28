@@ -35,8 +35,12 @@ public:
 	SLATE_ARGUMENT(bool, OverScene)
 	/** Shows one state for good and takes no focus (samples of the states). */
 	SLATE_ARGUMENT(TOptional<ECenizaRowState>, Preview)
+	/** A drawing at the left end. */
+	SLATE_NAMED_SLOT(FArguments, Leading)
 	/** Something at the right end (a value). */
 	SLATE_NAMED_SLOT(FArguments, Trailing)
+	/** Something under the words, across the row. */
+	SLATE_NAMED_SLOT(FArguments, Below)
 	SLATE_EVENT(FSimpleDelegate, OnPressed)
 	SLATE_END_ARGS()
 
@@ -45,6 +49,9 @@ public:
 	virtual bool SupportsKeyboardFocus() const override { return !Preview.IsSet(); }
 
 	virtual void Activate() override;
+
+	/** Nothing to confirm on a row that is not available. */
+	virtual TOptional<FText> GetConfirmHint() const override;
 
 	ECenizaRowState GetState() const;
 

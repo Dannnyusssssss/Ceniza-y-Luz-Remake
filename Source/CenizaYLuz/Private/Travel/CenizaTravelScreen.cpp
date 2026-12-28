@@ -94,6 +94,15 @@ FText UCenizaTravelSubsystem::ZoneName(FName Zone) const
 	return Texts && Def ? Texts->Get(Def->NameKey) : FText::FromName(Zone);
 }
 
+FText UCenizaTravelSubsystem::ZonePhrase(FName Zone, EPlaceForm Form) const
+{
+	const UCenizaTextSubsystem* Texts = GetGameInstance()->GetSubsystem<UCenizaTextSubsystem>();
+	UCenizaAdventureSubsystem* Adventure = GetGameInstance()->GetSubsystem<UCenizaAdventureSubsystem>();
+	const FGameCatalog* Catalog = Adventure ? Adventure->GetCatalog() : nullptr;
+	const FZoneDef* Def = Catalog ? Catalog->FindZone(Zone) : nullptr;
+	return Texts && Def ? Texts->Get(PlaceFormKey(Def->NameKey, Form)) : FText::FromName(Zone);
+}
+
 FCenizaTravelCardText UCenizaTravelSubsystem::MakeCard(ETravelKind Kind, const FTrip& ForTrip) const
 {
 	FCenizaTravelCardText Card;

@@ -16,7 +16,7 @@ namespace CenizaKit
 			.Font(TextFont(Style, Kit.TextSize))
 			.ColorAndOpacity(Color)
 			.ShadowOffset(FVector2D(0.0, bShadow ? Metric::TextShadowOffset : 0.0))
-			.ShadowColorAndOpacity(bShadow ? Color::Ink(Metric::TextShadowOpacity) : Clear)
+			.ShadowColorAndOpacity(bShadow ? Color::Ink(Metric::TextShadowOpacity) : Color::Ink(0.0f))
 			.AutoWrapText(true)
 			.WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping);
 	}

@@ -48,6 +48,25 @@ namespace CenizaUiArt
 		PadMenu,
 		/** The title's logotype: the one image with letters, drawn untinted. */
 		Logo,
+		/** A piece of life: the white fill, tinted by the game, and its outline, untinted. Both share one canvas. */
+		HeartFill,
+		HeartLine,
+		/** Drawings in colour: tinted white, or grey to dim them. */
+		Sparks,
+		Pulse,
+		Dash,
+		Potion,
+		/** The Blade's temple, one drawing per level, in order. */
+		Temple,
+		Temple2,
+		Temple3,
+		Temple4,
+		Temple5,
+		Talisman,
+		Fragment,
+		KeyClaro,
+		SealLight,
+		Blade,
 		Count
 	};
 
@@ -57,6 +76,13 @@ namespace CenizaUiArt
 	/** Draws a brush filling a rectangle (design pixels, local to Geometry). Nine-slice pieces keep their corners. */
 	void Paint(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry, const FVector2f& Offset, const FVector2f& Size,
 		EArt Art, const FLinearColor& Tint);
+
+	/** Paint over a ring of solid Tinta of this thickness, for a drawing straight over the scene. Uses Layer and Layer + 1. */
+	void PaintRinged(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry, const FVector2f& Offset,
+		const FVector2f& Size, EArt Art, const FLinearColor& Tint, float Ring);
+
+	/** The name of a drawing's texture, after T_UI_. */
+	const TCHAR* TextureName(EArt Art);
 
 	/** A plain rectangle of one colour. */
 	void PaintSolid(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry, const FVector2f& Offset,

@@ -7,6 +7,7 @@
 #include "CenizaPlayerCharacter.h"
 #include "CenizaSessionSubsystem.h"
 #include "CenizaSettingsSubsystem.h"
+#include "CenizaTextFormat.h"
 #include "CenizaTravelRules.h"
 #include "CenizaTravelSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -151,7 +152,7 @@ void UCenizaZoneSubsystem::UpdatePrompt()
 			if (const FZoneDef* Zone = Catalog->FindZone(Exit->ToZone))
 			{
 				Next.Key = TEXT("Travel.GoTo");
-				Next.ArgKey = Zone->NameKey;
+				Next.ArgKey = PlaceFormKey(Zone->NameKey, EPlaceForm::To);
 				Next.bPlain = true;
 			}
 		}

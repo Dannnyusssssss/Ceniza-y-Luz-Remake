@@ -4,21 +4,19 @@
 #include "Widgets/DeclarativeSyntaxSupport.h"
 #include "Widgets/SLeafWidget.h"
 
+#include "Kit/CenizaUiArt.h"
+
 /**
- * The wait of an ability as a shape that fills from the bottom: a circle for the Pulse, an arrowhead for the Dash. Ready, it is
- * full and its outline thick and white; the HUD also writes "ready" or the seconds beside it, so nothing is told by colour alone.
+ * The wait of an ability on its own drawing: grey while it waits, its colours coming back from the bottom up, whole when it is
+ * ready. The HUD also writes "ready" or the seconds beside it, so nothing is told by colour alone.
  */
 class SCenizaAbilityDial : public SLeafWidget
 {
 public:
-	enum class EShape : uint8
-	{
-		Circle,
-		Arrow
-	};
-
-	SLATE_BEGIN_ARGS(SCenizaAbilityDial) : _Shape(EShape::Circle), _FractionLeft(0.0f) {}
-	SLATE_ARGUMENT(EShape, Shape)
+	SLATE_BEGIN_ARGS(SCenizaAbilityDial) : _Art(CenizaUiArt::EArt::Pulse), _Size(56.0f), _FractionLeft(0.0f) {}
+	SLATE_ARGUMENT(CenizaUiArt::EArt, Art)
+	/** Side of the drawing, in design pixels. */
+	SLATE_ARGUMENT(float, Size)
 	/** Share of the wait left: 1 just used, 0 ready. */
 	SLATE_ATTRIBUTE(float, FractionLeft)
 	SLATE_END_ARGS()
@@ -30,7 +28,7 @@ public:
 	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
 
 private:
-	/** The outline in a box of 1 x 1, y down. Built once. */
-	TArray<FVector2f> Outline;
+	CenizaUiArt::EArt Art = CenizaUiArt::EArt::Pulse;
+	float Size = 56.0f;
 	TAttribute<float> FractionLeft;
 };

@@ -1,13 +1,14 @@
 #include "SCenizaBossBar.h"
 
 #include "CenizaHudParts.h"
+#include "CenizaUiStyle.h"
 #include "Rendering/DrawElements.h"
 
 namespace
 {
 	/** Sizes in design pixels. */
-	constexpr float BarWidth = 440.0f;
-	constexpr float BarHeight = 28.0f;
+	constexpr float BarWidth = 720.0f;
+	constexpr float BarHeight = CenizaHudParts::BossBarHeight;
 	constexpr float FrameThickness = 2.0f;
 	constexpr float ArmorFrameThickness = 5.0f;
 	constexpr float HatchGap = 14.0f;
@@ -47,11 +48,14 @@ int32 SCenizaBossBar::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedG
 			OutDrawElements, Layer, AllottedGeometry.ToPaintGeometry(), MoveTemp(Points), ESlateDrawEffect::None, Color, true, Thickness);
 	};
 
+	// Its frame is double: light inside, dark around it, so it is seen over any scene.
+	const float Outer = CenizaHudParts::BarRim;
+	Box(LayerId, FVector2f(-Outer), Size + FVector2f(2.0f * Outer), CenizaUi::Color::Ink());
 	Box(LayerId, FVector2f::ZeroVector, Size, CenizaHudParts::BossTrack);
 	const float Fill = Size.X * FMath::Clamp(Fraction.Get(0.0f), 0.0f, 1.0f);
 	if (Fill > 0.0f)
 	{
-		Box(LayerId + 1, FVector2f::ZeroVector, FVector2f(Fill, Size.Y), CenizaUi::AccentColor);
+		Box(LayerId + 1, FVector2f::ZeroVector, FVector2f(Fill, Size.Y), CenizaUi::Color::Light());
 	}
 
 	const bool bArmored = Armored.Get(false);
@@ -76,13 +80,13 @@ int32 SCenizaBossBar::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedG
 	const float MarkX = Size.X * FMath::Clamp(Mark.Get(0.0f), 0.0f, 1.0f);
 	if (MarkX > 0.0f)
 	{
-		Box(LayerId + 3, FVector2f(MarkX - MarkThickness * 0.5f, 0.0f), FVector2f(MarkThickness, Size.Y), CenizaUi::FrameColor);
+		Box(LayerId + 3, FVector2f(MarkX - MarkThickness * 0.5f, 0.0f), FVector2f(MarkThickness, Size.Y), CenizaUi::Color::Cream());
 	}
 
 	const float Edge = bArmored ? ArmorFrameThickness : FrameThickness;
-	Box(LayerId + 4, FVector2f::ZeroVector, FVector2f(Size.X, Edge), CenizaUi::FrameColor);
-	Box(LayerId + 4, FVector2f(0.0f, Size.Y - Edge), FVector2f(Size.X, Edge), CenizaUi::FrameColor);
-	Box(LayerId + 4, FVector2f::ZeroVector, FVector2f(Edge, Size.Y), CenizaUi::FrameColor);
-	Box(LayerId + 4, FVector2f(Size.X - Edge, 0.0f), FVector2f(Edge, Size.Y), CenizaUi::FrameColor);
+	Box(LayerId + 4, FVector2f::ZeroVector, FVector2f(Size.X, Edge), CenizaUi::Color::Cream());
+	Box(LayerId + 4, FVector2f(0.0f, Size.Y - Edge), FVector2f(Size.X, Edge), CenizaUi::Color::Cream());
+	Box(LayerId + 4, FVector2f::ZeroVector, FVector2f(Edge, Size.Y), CenizaUi::Color::Cream());
+	Box(LayerId + 4, FVector2f(Size.X - Edge, 0.0f), FVector2f(Edge, Size.Y), CenizaUi::Color::Cream());
 	return LayerId + 5;
 }

@@ -103,7 +103,7 @@ void SCenizaTwinItem::Construct(const FArguments& InArgs, const FCenizaKit& InKi
 	Name->SetShadowOffset(FVector2D(0.0, Metric::TextShadowOffset));
 	// The shadow only makes sense over the scene, not on the light plate of the focus.
 	Name->SetShadowColorAndOpacity(
-		TAttribute<FLinearColor>::CreateLambda([this]() { return IsCurrent() ? Clear : Color::Ink(Metric::TextShadowOpacity); }));
+		TAttribute<FLinearColor>::CreateLambda([this]() { return Color::Ink(IsCurrent() ? 0.0f : Metric::TextShadowOpacity); }));
 
 	const auto Line = [this, TextWidth, &WithFocus](ETextStyle Style, const FText& Content, const FLinearColor& Tint)
 	{

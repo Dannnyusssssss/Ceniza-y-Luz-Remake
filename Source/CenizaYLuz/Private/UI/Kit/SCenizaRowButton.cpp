@@ -42,7 +42,7 @@ void SCenizaRowButton::Construct(const FArguments& InArgs, const FCenizaKit& InK
 		// The shadow only makes sense over the scene, not on the light plate of the focus.
 		Label->SetShadowOffset(FVector2D(0.0, Metric::TextShadowOffset));
 		Label->SetShadowColorAndOpacity(
-			TAttribute<FLinearColor>::CreateLambda([this]() { return IsOnPlate() ? Clear : Color::Ink(Metric::TextShadowOpacity); }));
+			TAttribute<FLinearColor>::CreateLambda([this]() { return Color::Ink(IsOnPlate() ? 0.0f : Metric::TextShadowOpacity); }));
 	}
 
 	TSharedRef<SHorizontalBox> Line = SNew(SHorizontalBox);
@@ -53,7 +53,17 @@ void SCenizaRowButton::Construct(const FArguments& InArgs, const FCenizaKit& InK
 			.VAlign(VAlign_Center)
 			.Padding(0.0f, 0.0f, Metric::SmallGap, 0.0f)[Icon(CenizaUiArt::EArt::Lock, EVisibility::HitTestInvisible)];
 	}
-	TSharedRef<SWidget> Words = SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Label] + SVerticalBox::Slot().AutoHeight()[Reason];
+	if (InArgs._Leading.Widget != SNullWidget::NullWidget)
+	{
+		Line->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.0f, 0.0f, Metric::SmallGap, 0.0f)[InArgs._Leading.Widget];
+	}
+	const TSharedRef<SVerticalBox> Stacked =
+		SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[Label] + SVerticalBox::Slot().AutoHeight()[Reason];
+	if (InArgs._Below.Widget != SNullWidget::NullWidget)
+	{
+		Stacked->AddSlot().AutoHeight().Padding(0.0f, Metric::SmallGap, 0.0f, 0.0f)[InArgs._Below.Widget];
+	}
+	TSharedRef<SWidget> Words = Stacked;
 	if (InArgs._Trailing.Widget != SNullWidget::NullWidget)
 	{
 		TArray<FString> Parts;
@@ -150,6 +160,11 @@ TOptional<FSlateRenderTransform> SCenizaRowButton::GetShift() const
 		Amount = bAside ? Progress : 1.0f - Progress;
 	}
 	return FSlateRenderTransform(FVector2f(Metric::FocusShift * Amount, 0.0f));
+}
+
+TOptional<FText> SCenizaRowButton::GetConfirmHint() const
+{
+	return bUnavailable ? TOptional<FText>(FText::GetEmpty()) : SCenizaFocusable::GetConfirmHint();
 }
 
 void SCenizaRowButton::Activate()

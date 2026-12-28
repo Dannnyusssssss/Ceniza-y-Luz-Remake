@@ -123,6 +123,11 @@ void ACenizaPlayerController::OnTravelEnded()
 	{
 		Hero->ClearHeldInput();
 	}
+	if (bGamepadLostOnTravel)
+	{
+		bGamepadLostOnTravel = false;
+		PauseForLostGamepad(true);
+	}
 }
 
 void ACenizaPlayerController::PauseForLostFocus()

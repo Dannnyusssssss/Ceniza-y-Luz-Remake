@@ -63,8 +63,13 @@ private:
 	TSharedRef<SWidget> MakeFoot(const FCenizaMenuView& View);
 	TSharedRef<SCenizaRowButton> AddChoice(
 		const TSharedRef<SCenizaList>& List, ECenizaMenuItem Item, const TCHAR* Key, bool bUnavailable = false);
-	/** Lines under a row that show while it has the focus; their room is always kept, so the list does not jump. */
-	void AddDetail(const TSharedRef<SCenizaList>& List, const TSharedRef<SCenizaRowButton>& Row, const TArray<FText>& Lines);
+	/** Lines that stay under a row (the summary of the saved game, or why it is not available). */
+	void AddSummary(const TSharedRef<SCenizaList>& List, const TArray<FText>& Lines);
+	/**
+	 * A line that shows while its row has the focus, in a place of its own under the list: the rows stay evenly spaced and
+	 * nothing moves when it appears.
+	 */
+	TSharedRef<SWidget> MakeHint(const TSharedRef<SCenizaRowButton>& Row, const FText& Words) const;
 	void ConfirmFocused();
 
 	FOnChosen OnChosen;

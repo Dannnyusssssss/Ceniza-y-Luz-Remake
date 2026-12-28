@@ -103,6 +103,7 @@ ACenizaMenuStage* ACenizaMenuStage::Open(UWorld& World, bool& bOutNew)
 	{
 		Stage->Dress(Twin);
 	}
+	Stage->ShowBlades(false);
 	bOutNew = true;
 	return Stage;
 }
@@ -153,6 +154,14 @@ void ACenizaMenuStage::Dress(int32 Twin)
 	}
 	CenizaCharacterAssets::ApplyBlade(*Blades[Twin], Body, Id);
 	PlayIdle(Twin);
+}
+
+void ACenizaMenuStage::ShowBlades(bool bShow)
+{
+	for (UStaticMeshComponent* Blade : Blades)
+	{
+		Blade->SetVisibility(bShow);
+	}
 }
 
 void ACenizaMenuStage::PlayIdle(int32 Twin)

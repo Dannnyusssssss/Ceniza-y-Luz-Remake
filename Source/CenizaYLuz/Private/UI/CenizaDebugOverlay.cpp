@@ -13,6 +13,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Misc/App.h"
+#include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/Text/STextBlock.h"
@@ -89,9 +90,10 @@ public:
 		Controller = InController;
 		ChildSlot[SNew(SBorder)
 				.BorderImage(CenizaUi::Solid())
-				.BorderBackgroundColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.82f))
-				.Padding(FMargin(
-					12.0f, 8.0f))[SAssignNew(Text, STextBlock).Font(CenizaUi::Font(OverlayFontSize)).ColorAndOpacity(FLinearColor::White)]];
+				.BorderBackgroundColor(CenizaUi::Color::Ink(0.82f))
+				.Padding(FMargin(12.0f, 8.0f))[SAssignNew(Text, STextBlock)
+						.Font(FCoreStyle::GetDefaultFontStyle("Regular", OverlayFontSize))
+						.ColorAndOpacity(CenizaUi::Color::Cream())]];
 		Refresh(0.0, 0.0f);
 		RegisterActiveTimer(RefreshSeconds, FWidgetActiveTimerDelegate::CreateSP(this, &SCenizaDebugPanel::Refresh));
 	}

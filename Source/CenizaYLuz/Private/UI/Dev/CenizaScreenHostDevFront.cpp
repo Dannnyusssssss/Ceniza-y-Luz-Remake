@@ -20,6 +20,8 @@
 #include "CenizaSettingsSubsystem.h"
 
 #include "../CenizaScreenHost.h"
+#include "../Front/SCenizaBootIntro.h"
+#include "../Front/SCenizaReminder.h"
 #include "../Front/SCenizaSelectPage.h"
 #include "../Kit/CenizaUiStack.h"
 
@@ -29,6 +31,9 @@
  *     Select, SelectCiro, SelectRapid (ten quick changes), SelectModal, SelectArena, SelectVeils (without its words) and
  *     SelectBack (from the arena option to Ciro and back to the menu)
  *   Ceniza.MenuDrift <-1..1|off>    holds the menu camera at one point of its swing
+ *   Ceniza.Intro <seconds|off>      holds the opening with the logotype at that moment (with the settings in use)
+ *   Ceniza.TextSize <0|1|2>         changes the player's text size (only with a throwaway -userdir: it is saved)
+ * Brief is the title of a later start, with the reminder of the notice.
  * The first one writes settings and a saved game, so it only runs with a throwaway -userdir that holds both files.
  */
 
@@ -75,11 +80,13 @@ bool FCenizaScreenHost::DebugShowFront(const FString& Screen, Ceniza::ETextSize 
 		return false;
 	}
 
+	DebugHoldIntro(-1.0);
+	Reminder->Hide();
+
 	Ceniza::FSettings Settings = Context.Settings->GetSettings();
 	Settings.TextSize = TextSize;
 	Settings.bNoticeSeen = Screen != TEXT("Notice");
 	Context.Settings->SetSettings(Settings);
-	RefreshTextScale();
 
 	if (Screen == TEXT("MenuNoSave"))
 	{
@@ -99,7 +106,7 @@ bool FCenizaScreenHost::DebugShowFront(const FString& Screen, Ceniza::ETextSize 
 	bCorruptNoticeDone = true;
 	bDataCleared = false;
 	MenuFocus = ECenizaMenuItem::Default;
-	if (Screen == TEXT("Notice") || Screen == TEXT("Brief"))
+	if (Screen == TEXT("Notice"))
 	{
 		Flow.Begin(false);
 	}
@@ -108,6 +115,11 @@ bool FCenizaScreenHost::DebugShowFront(const FString& Screen, Ceniza::ETextSize 
 		Flow.BeginAtStart();
 	}
 	Show();
+	if (Screen == TEXT("Brief"))
+	{
+		bReminderDue = true;
+		ShowReminderIfDue();
+	}
 
 	if (Screen == TEXT("Credits"))
 	{
@@ -136,6 +148,33 @@ bool FCenizaScreenHost::DebugShowFront(const FString& Screen, Ceniza::ETextSize 
 			Menu->DebugHideWords();
 		}
 	}
+	return true;
+}
+
+void FCenizaScreenHost::DebugHoldIntro(double Seconds)
+{
+	if (!bInstalled)
+	{
+		return;
+	}
+	const FCenizaUiContext Context = MakeContext();
+	Ceniza::FBootIntroOptions Options;
+	Options.bReduceMotion = Context.Settings && Context.Settings->IsReduceMotion();
+	Options.bReduceFlashing = Context.Settings && Context.Settings->IsReduceFlashing();
+	Root->SetVisibility(EVisibility::SelfHitTestInvisible);
+	BootIntro->DebugHold(Options, Seconds);
+}
+
+bool FCenizaScreenHost::DebugSetTextSize(Ceniza::ETextSize TextSize)
+{
+	const FCenizaUiContext Context = MakeContext();
+	if (!Context.Settings || !IsThrowaway(Context.Settings->GetFilePath()))
+	{
+		return false;
+	}
+	Ceniza::FSettings Settings = Context.Settings->GetSettings();
+	Settings.TextSize = TextSize;
+	Context.Settings->SetSettings(Settings);
 	return true;
 }
 
@@ -200,6 +239,33 @@ namespace
 		}
 	}
 
+	FCenizaScreenHost* ScreensOf(const UWorld* World)
+	{
+		const ACenizaPlayerController* Controller = World ? Cast<ACenizaPlayerController>(World->GetFirstPlayerController()) : nullptr;
+		return Controller ? Controller->DebugGetScreens() : nullptr;
+	}
+
+	void RunIntro(const TArray<FString>& Args, UWorld* World)
+	{
+		FCenizaScreenHost* Screens = ScreensOf(World);
+		if (!Screens || Args.IsEmpty())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Ceniza.Intro <seconds|off>"));
+			return;
+		}
+		Screens->DebugHoldIntro(Args[0] == TEXT("off") ? -1.0 : FMath::Clamp(FCString::Atod(*Args[0]), 0.0, 5.0));
+	}
+
+	void RunTextSize(const TArray<FString>& Args, UWorld* World)
+	{
+		FCenizaScreenHost* Screens = ScreensOf(World);
+		const int32 Size = Args.IsValidIndex(0) ? FMath::Clamp(FCString::Atoi(*Args[0]), 0, 2) : 0;
+		if (!Screens || Args.IsEmpty() || !Screens->DebugSetTextSize(static_cast<Ceniza::ETextSize>(Size)))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Ceniza.TextSize <0|1|2>, with a throwaway -userdir"));
+		}
+	}
+
 	void RunMenuDrift(const TArray<FString>& Args, UWorld* World)
 	{
 		ACenizaMenuStage* Stage = World ? ACenizaMenuStage::Find(*World) : nullptr;
@@ -219,6 +285,12 @@ namespace
 	FAutoConsoleCommandWithWorldAndArgs FrontCommand(TEXT("Ceniza.Front"),
 		TEXT("Front screen with made-up data (needs -userdir). Usage: Ceniza.Front <screen> [0|1|2]"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&RunFront));
+	FAutoConsoleCommandWithWorldAndArgs IntroCommand(TEXT("Ceniza.Intro"),
+		TEXT("Holds the opening with the logotype. Usage: Ceniza.Intro <seconds|off>"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&RunIntro));
+	FAutoConsoleCommandWithWorldAndArgs TextSizeCommand(TEXT("Ceniza.TextSize"),
+		TEXT("Changes the text size (throwaway -userdir only). Usage: Ceniza.TextSize <0|1|2>"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&RunTextSize));
 	FAutoConsoleCommandWithWorldAndArgs MenuDriftCommand(TEXT("Ceniza.MenuDrift"),
 		TEXT("Holds the menu camera. Usage: Ceniza.MenuDrift <-1..1|off>"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&RunMenuDrift));

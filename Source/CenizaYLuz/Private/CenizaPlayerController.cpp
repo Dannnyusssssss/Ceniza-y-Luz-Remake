@@ -18,6 +18,7 @@
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "InputAction.h"
 #include "Kismet/KismetSystemLibrary.h"
 
@@ -68,6 +69,8 @@ void ACenizaPlayerController::BeginPlay()
 		ActivationHandle = FSlateApplication::Get().OnApplicationActivationStateChanged().AddUObject(
 			this, &ACenizaPlayerController::OnApplicationActivationChanged);
 	}
+	DeviceHandle = IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().AddUObject(
+		this, &ACenizaPlayerController::OnInputDeviceChanged);
 
 	// The screens need a window; without one (tests, servers) the game runs with no menus.
 	if (IsLocalController() && FSlateApplication::IsInitialized() && !IsRunningCommandlet())
@@ -95,10 +98,12 @@ void ACenizaPlayerController::BeginPlay()
 			}
 			else
 			{
-				Screens->Begin(
-					(Session && Session->WasCharacterForced()) || Entry == ECenizaEntry::Arena || Entry == ECenizaEntry::Adventure);
+				const bool bSkipMenus =
+					(Session && Session->WasCharacterForced()) || Entry == ECenizaEntry::Arena || Entry == ECenizaEntry::Adventure;
+				// The opening with the logotype belongs to the start of the game, never to coming back to the menu.
+				Screens->Begin(bSkipMenus, !bSkipMenus && Session && Session->TakeBootIntro());
 			}
-			Hud = MakeShared<FCenizaHud>(*this);
+			Hud = MakeShared<FCenizaHud>(*this, Screens->GetDevice());
 			if (!Hud->Install())
 			{
 				Hud.Reset();
@@ -118,6 +123,8 @@ void ACenizaPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		FSlateApplication::Get().OnApplicationActivationStateChanged().Remove(ActivationHandle);
 	}
 	ActivationHandle.Reset();
+	IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().Remove(DeviceHandle);
+	DeviceHandle.Reset();
 
 #if !UE_BUILD_SHIPPING
 	DebugOverlay.Reset();
@@ -233,6 +240,41 @@ void ACenizaPlayerController::OnApplicationActivationChanged(bool bIsActive)
 	ApplyPauseState();
 }
 
+void ACenizaPlayerController::OnInputDeviceChanged(EInputDeviceConnectionState NewState, FPlatformUserId User, FInputDeviceId Device)
+{
+	// The keyboard and mouse never go away: what does is a gamepad.
+	if (NewState == EInputDeviceConnectionState::Disconnected)
+	{
+		PauseForLostGamepad(Screens.IsValid() && Screens->GetDevice()->Get() == EUiDevice::Gamepad);
+	}
+}
+
+void ACenizaPlayerController::PauseForLostGamepad(bool bGamepadInUse)
+{
+	if (IsTravelling())
+	{
+		bGamepadLostOnTravel |= bGamepadInUse;
+		return;
+	}
+	if (ShouldPauseForGamepadLoss(bGamepadInUse, IsGameplayActive()))
+	{
+		PauseState.OnGamepadLost();
+		UE_LOG(LogCenizaPause, Log, TEXT("The gamepad in use went away: game paused."));
+		ApplyPauseState();
+	}
+}
+
+#if !UE_BUILD_SHIPPING
+void ACenizaPlayerController::DebugLoseGamepad()
+{
+	if (Screens.IsValid())
+	{
+		Screens->GetDevice()->State.OnKey(true, true, FVector2D::ZeroVector);
+	}
+	PauseForLostGamepad(true);
+}
+#endif
+
 void ACenizaPlayerController::ApplyPauseState()
 {
 	const bool bPaused = PauseState.IsPaused();
@@ -249,7 +291,7 @@ void ACenizaPlayerController::ApplyPauseState()
 	{
 		if (bPaused)
 		{
-			Screens->ShowPause(PauseState.WasPausedByFocusLoss());
+			Screens->ShowPause(PauseState.GetReason());
 		}
 		else
 		{

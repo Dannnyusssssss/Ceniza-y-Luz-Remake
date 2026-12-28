@@ -196,29 +196,25 @@ void UCenizaZoneSubsystem::GetOffers(FName Vendor, TArray<FShopOffer>& Out) cons
 	}
 }
 
-EShopStatus UCenizaZoneSubsystem::BuyEntry(FName Entry)
+int32 UCenizaZoneSubsystem::BuyEntry(FName Entry, int32 Quantity)
 {
-	if (Phase != EPhase::Running)
-	{
-		return EShopStatus::Unknown;
-	}
-	const EShopStatus Status = Buy(Adventure->GetProgress(), *Catalog, Entry);
-	if (Status == EShopStatus::Ok)
+	const int32 Bought = Phase == EPhase::Running ? BuyUpTo(Adventure->GetProgress(), *Catalog, Entry, Quantity) : 0;
+	if (Bought > 0)
 	{
 		RefreshHero(false);
 		Autosave();
 	}
-	return Status;
+	return Bought;
 }
 
-bool UCenizaZoneSubsystem::SellOne(FName Item)
+int32 UCenizaZoneSubsystem::SellItem(FName Item, int32 Quantity)
 {
-	if (Phase != EPhase::Running || !Sell(Adventure->GetProgress(), *Catalog, Item))
+	const int32 Sold = Phase == EPhase::Running ? SellUpTo(Adventure->GetProgress(), *Catalog, Item, Quantity) : 0;
+	if (Sold > 0)
 	{
-		return false;
+		Autosave();
 	}
-	Autosave();
-	return true;
+	return Sold;
 }
 
 FName UCenizaZoneSubsystem::DrinkPotion()

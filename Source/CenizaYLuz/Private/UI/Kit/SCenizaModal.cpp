@@ -9,6 +9,7 @@
 #include "SCenizaList.h"
 #include "SCenizaPanel.h"
 #include "SCenizaRowButton.h"
+#include "SCenizaSelector.h"
 #include "SCenizaThread.h"
 #include "SCenizaVeil.h"
 
@@ -27,6 +28,18 @@ void SCenizaModal::Construct(const FArguments& InArgs, const FCenizaKit& InKit)
 	{
 		Body->Add(CenizaKit::Paragraph(Kit, ETextStyle::Body, InArgs._Message, Color::Cream()),
 			FMargin(Metric::MarkGutter, 0.0f, 0.0f, Metric::Gap));
+	}
+	Selector = InArgs._Selector;
+	if (Selector.IsValid())
+	{
+		AddItem(Selector.ToSharedRef());
+		Body->AddItem(Selector.ToSharedRef(), FMargin(0.0f, 0.0f, 0.0f, Metric::SmallGap));
+	}
+	if (InArgs._Note.IsBound() || !InArgs._Note.Get().IsEmpty())
+	{
+		const TSharedRef<STextBlock> Note = CenizaKit::Text(Kit, ETextStyle::Data, FText::GetEmpty(), Color::Cream());
+		Note->SetText(InArgs._Note);
+		Body->Add(Note, FMargin(Metric::MarkGutter, 0.0f, 0.0f, Metric::Gap));
 	}
 	for (int32 Index = 0; Index < Choices.Num(); ++Index)
 	{
@@ -60,6 +73,17 @@ void SCenizaModal::Construct(const FArguments& InArgs, const FCenizaKit& InKit)
 								 .VAlign(
 									 VAlign_Center)[SNew(SBox).WidthOverride(Metric::ModalWidth)[SNew(SCenizaPanel).Opacity(1.0f)[Body]]] +
 							 SVerticalBox::Slot().AutoHeight().Padding(0.0f, Metric::SmallGap, 0.0f, 0.0f)[MakeActionBar(Actions)]]);
+}
+
+void SCenizaModal::Handle(Ceniza::EUiCommand Command)
+{
+	const bool bSide = Command == Ceniza::EUiCommand::Left || Command == Ceniza::EUiCommand::Right;
+	if (bSide && Selector.IsValid())
+	{
+		Selector->HandleSide(Command == Ceniza::EUiCommand::Left ? -1 : 1);
+		return;
+	}
+	SCenizaPage::Handle(Command);
 }
 
 void SCenizaModal::ConfirmFocused()

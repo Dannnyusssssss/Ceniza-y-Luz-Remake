@@ -18,8 +18,14 @@ public:
 	FCenizaUiInputReader(const TSharedRef<FCenizaUiDevice>& InDevice, const TSharedRef<FCenizaUiStack>& InStack,
 		UCenizaTextSubsystem* InTexts, UCenizaSettingsSubsystem* InSettings);
 
-	/** Returns true to keep a key from the widgets (the screens not built with the kit). */
+	/** Asked before the screens: true if it used the key (the pause key over a menu). */
 	TFunction<bool(const FKeyEvent&)> OnKeyDown;
+
+	/**
+	 * Asked before anything else, with true for a new press (a key, a button or a click) and false for the rest (a repeat, a
+	 * stick, the wheel). Returning true swallows the input.
+	 */
+	TFunction<bool(bool bPress)> Gate;
 
 	virtual void Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor) override;
 	virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override;
@@ -27,6 +33,7 @@ public:
 	virtual bool HandleAnalogInputEvent(FSlateApplication& SlateApp, const FAnalogInputEvent& InAnalogInputEvent) override;
 	virtual bool HandleMouseMoveEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent) override;
 	virtual bool HandleMouseButtonDownEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent) override;
+	virtual bool HandleMouseButtonDoubleClickEvent(FSlateApplication& SlateApp, const FPointerEvent& MouseEvent) override;
 	virtual bool HandleMouseWheelOrGestureEvent(
 		FSlateApplication& SlateApp, const FPointerEvent& InWheelEvent, const FPointerEvent* InGestureEvent) override;
 	virtual const TCHAR* GetDebugName() const override { return TEXT("CenizaUiInputReader"); }
@@ -37,12 +44,15 @@ private:
 	void SetStick(Ceniza::EUiCommand& Held, Ceniza::EUiCommand Command, double Now);
 	void Send(Ceniza::EUiCommand Command);
 	void Report(bool bChanged);
+	bool UseMouseButton(const FKey& Button) const;
 
 	TSharedRef<FCenizaUiDevice> Device;
 	TSharedRef<FCenizaUiStack> Stack;
 	TWeakObjectPtr<UCenizaTextSubsystem> Texts;
 	TWeakObjectPtr<UCenizaSettingsSubsystem> Settings;
 	Ceniza::FUiRepeat Repeat;
+	/** Keys whose press was used here: their system repeats reach nobody, even once that screen is gone. */
+	TArray<FKey, TInlineAllocator<4>> Used;
 	Ceniza::EUiCommand LeftStick = Ceniza::EUiCommand::None;
 	Ceniza::EUiCommand RightStick = Ceniza::EUiCommand::None;
 	float LeftX = 0.0f;

@@ -47,7 +47,8 @@ void UCenizaTravelSubsystem::DebugShow(const FString& What, FName From, FName To
 			const UCenizaTextSubsystem* Texts = GetGameInstance()->GetSubsystem<UCenizaTextSubsystem>();
 			if (What == TEXT("Failed") && Texts)
 			{
-				Layer->SetFailureMessage(FText::Format(Texts->Get(TEXT("Travel.Failed")), ZoneName(To), ZoneName(From)));
+				Layer->SetFailureMessage(FText::Format(
+					Texts->Get(TEXT("Travel.Failed")), ZonePhrase(To, Ceniza::EPlaceForm::The), ZonePhrase(From, Ceniza::EPlaceForm::To)));
 			}
 		}
 	}

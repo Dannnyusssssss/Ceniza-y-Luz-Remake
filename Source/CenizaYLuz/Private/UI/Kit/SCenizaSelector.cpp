@@ -20,6 +20,7 @@ void SCenizaSelector::Construct(const FArguments& InArgs, const FCenizaKit& InKi
 	Values = InArgs._Values;
 	Index = FMath::Clamp(InArgs._Index, 0, FMath::Max(Values.Num() - 1, 0));
 	OnChanged = InArgs._OnChanged;
+	bConfirmCycles = InArgs._ConfirmCycles;
 
 	float Widest = 0.0f;
 	for (const FText& Value : Values)
@@ -90,4 +91,23 @@ void SCenizaSelector::Click(const FPointerEvent& MouseEvent)
 	{
 		HandleSide(1);
 	}
+	else
+	{
+		Activate();
+	}
+}
+
+void SCenizaSelector::Activate()
+{
+	if (bConfirmCycles && Values.Num() > 1)
+	{
+		Index = (Index + 1) % Values.Num();
+		OnChanged.ExecuteIfBound(Index);
+	}
+}
+
+TOptional<FText> SCenizaSelector::GetConfirmHint() const
+{
+	// Without the cycle, Confirm does nothing on a value.
+	return bConfirmCycles ? SCenizaRowButton::GetConfirmHint() : TOptional<FText>(FText::GetEmpty());
 }

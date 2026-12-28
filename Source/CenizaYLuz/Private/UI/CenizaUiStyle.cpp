@@ -1,9 +1,7 @@
 #include "CenizaUiStyle.h"
 
-#include "Brushes/SlateColorBrush.h"
 #include "Engine/Font.h"
 #include "Styling/CoreStyle.h"
-#include "Styling/SlateTypes.h"
 #include "UObject/Package.h"
 
 namespace CenizaUi
@@ -88,36 +86,25 @@ namespace CenizaUi
 		return FSlateFontInfo(Font, Points, Typeface);
 	}
 
+	int32 OutlineFor(float TextHeightPx)
+	{
+		return FMath::Clamp(FMath::RoundToInt(TextHeightPx * Metric::OutlinePerTextPx), Metric::MinOutline, Metric::MaxOutline);
+	}
+
+	FSlateFontInfo OutlinedFont(ETextStyle Style, Ceniza::ETextSize Size)
+	{
+		FSlateFontInfo Result = TextFont(Style, Size);
+		Result.OutlineSettings = FFontOutlineSettings(OutlineFor(TextPx(Style, Size)), Color::Ink());
+		return Result;
+	}
+
 	float RowHeight(Ceniza::ETextSize Size)
 	{
 		return TextPx(ETextStyle::Button, Size) * Metric::RowTextFactor + 2.0f * Metric::RowPaddingY;
 	}
 
-	FSlateFontInfo Font(int32 Size, bool bBold)
-	{
-		return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size);
-	}
-
 	const FSlateBrush* Solid()
 	{
 		return FCoreStyle::Get().GetBrush("WhiteBrush");
-	}
-
-	const FScrollBarStyle& ScrollBarStyle()
-	{
-		static const FScrollBarStyle Style = []
-		{
-			const FSlateColorBrush Track(ScrollTrackColor);
-			const FSlateColorBrush Thumb(ScrollThumbColor);
-			const FSlateColorBrush Held(ScrollThumbHeldColor);
-			return FScrollBarStyle()
-				.SetVerticalBackgroundImage(Track)
-				.SetVerticalTopSlotImage(Track)
-				.SetVerticalBottomSlotImage(Track)
-				.SetNormalThumbImage(Thumb)
-				.SetHoveredThumbImage(Held)
-				.SetDraggedThumbImage(Held);
-		}();
-		return Style;
 	}
 } // namespace CenizaUi

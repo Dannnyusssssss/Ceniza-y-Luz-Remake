@@ -62,6 +62,14 @@ namespace
 		}
 	}
 
+	void LoseGamepad(UWorld* World)
+	{
+		if (ACenizaPlayerController* Controller = FindController(World))
+		{
+			Controller->DebugLoseGamepad();
+		}
+	}
+
 	void SetCamera(const TArray<FString>& Args, UWorld* World)
 	{
 		ACenizaPlayerController* Controller = FindController(World);
@@ -105,6 +113,13 @@ namespace
 		UCenizaZoneSubsystem* Zone = FindZoneSubsystem(World);
 		const bool bDone = Zone && Args.Num() == 1 && Zone->DebugLearn(FName(*Args[0]));
 		UE_LOG(LogTemp, Log, TEXT("Ceniza.Learn (Pulse|Dash, in a zone): %s."), bDone ? TEXT("done") : TEXT("nothing done"));
+	}
+
+	void Give(const TArray<FString>& Args, UWorld* World)
+	{
+		UCenizaZoneSubsystem* Zone = FindZoneSubsystem(World);
+		const bool bDone = Zone && Args.Num() == 2 && Args[1].IsNumeric() && Zone->DebugGive(FName(*Args[0]), FCString::Atoi(*Args[1]));
+		UE_LOG(LogTemp, Log, TEXT("Ceniza.Give <Item> <amount> (in a zone): %s."), bDone ? TEXT("done") : TEXT("nothing done"));
 	}
 
 	void Solve(const TArray<FString>& Args, UWorld* World)
@@ -165,6 +180,9 @@ namespace
 	FAutoConsoleCommandWithWorldAndArgs LearnCommand(TEXT("Ceniza.Learn"), TEXT("Learns an ability. Usage: Ceniza.Learn <Pulse|Dash>"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Learn));
 
+	FAutoConsoleCommandWithWorldAndArgs GiveCommand(TEXT("Ceniza.Give"), TEXT("Puts items in the bag. Usage: Ceniza.Give <Item> <amount>"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Give));
+
 	FAutoConsoleCommandWithWorldAndArgs SolveCommand(TEXT("Ceniza.Solve"),
 		TEXT("Solves a puzzle of this zone. Usage: Ceniza.Solve <PuzzleId>"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Solve));
@@ -195,6 +213,10 @@ namespace
 	FAutoConsoleCommandWithWorld DefeatPlayerCommand(TEXT("Ceniza.DefeatPlayer"),
 		TEXT("Takes all the player's hearts at once (to see the defeat and the death screen)."),
 		FConsoleCommandWithWorldDelegate::CreateStatic(&DefeatPlayer));
+
+	FAutoConsoleCommandWithWorld GamepadLostCommand(TEXT("Ceniza.GamepadLost"),
+		TEXT("Behaves as if the gamepad had just been unplugged while it was the device in use (to see the pause it opens)."),
+		FConsoleCommandWithWorldDelegate::CreateStatic(&LoseGamepad));
 
 	FAutoConsoleCommandWithWorld OverlayCommand(TEXT("Ceniza.Overlay"), TEXT("Shows or hides the debug panel (the same as F3)."),
 		FConsoleCommandWithWorldDelegate::CreateStatic(&ToggleOverlay));

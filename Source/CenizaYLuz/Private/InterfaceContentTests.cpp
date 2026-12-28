@@ -6,6 +6,7 @@
 #include "Serialization/Csv/CsvParser.h"
 
 #include "CenizaContrast.h"
+#include "CenizaTextFormat.h"
 
 #include "UI/CenizaUiStyle.h"
 
@@ -44,6 +45,55 @@ namespace
 			   Extension == TEXT("png");
 	}
 } // namespace
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaPlaceNamesTest, "CenizaYLuz.Data.Interface.PlaceNames", InterfaceTestFlags)
+
+bool FCenizaPlaceNamesTest::RunTest(const FString& Parameters)
+{
+	FString Content;
+	const FString Path = FPaths::Combine(FPaths::ProjectDir(), TEXT("Data"), TEXT("Texts.csv"));
+	if (!TestTrue(TEXT("Data/Texts.csv can be read"), FFileHelper::LoadFileToString(Content, *Path)))
+	{
+		return false;
+	}
+	const FCsvParser Parser(MoveTemp(Content));
+	TMap<FString, FString> Texts;
+	for (const TArray<const TCHAR*>& Row : Parser.GetRows())
+	{
+		if (Row.Num() > 1)
+		{
+			Texts.Add(Row[0], Row[1]);
+		}
+	}
+
+	// Where each place leads to, as it has to read with its article.
+	const TMap<FString, FString> Expected = {{TEXT("Lumbre"), TEXT("Ir a Lumbre")}, {TEXT("Bosque"), TEXT("Ir al Bosque de Luciérnagas")},
+		{TEXT("Cienaga"), TEXT("Ir a la Ciénaga de Ecos")}, {TEXT("Cueva"), TEXT("Ir a la Cueva de Prisma")},
+		{TEXT("Fortaleza"), TEXT("Ir a la Fortaleza del Eclipse")}, {TEXT("Arena"), TEXT("Ir a la Arena de práctica")}};
+	const FString GoTo = Texts.FindRef(TEXT("Travel.GoTo"));
+
+	int32 Places = 0;
+	for (const TPair<FString, FString>& Entry : Texts)
+	{
+		if (!Entry.Key.StartsWith(TEXT("Zone.")) || !Entry.Key.EndsWith(TEXT(".Name")))
+		{
+			continue;
+		}
+		++Places;
+		const FString Zone = Entry.Key.Mid(5, Entry.Key.Len() - 10);
+		const FString To = Texts.FindRef(Ceniza::PlaceFormKey(FName(*Entry.Key), Ceniza::EPlaceForm::To).ToString());
+		const FString The = Texts.FindRef(Ceniza::PlaceFormKey(FName(*Entry.Key), Ceniza::EPlaceForm::The).ToString());
+		TestTrue(FString::Printf(TEXT("%s: its form after a preposition ends with its name"), *Zone), To.EndsWith(Entry.Value));
+		TestTrue(FString::Printf(TEXT("%s: its form with an article ends with its name"), *Zone), The.EndsWith(Entry.Value));
+		const FString* Wanted = Expected.Find(Zone);
+		if (TestNotNull(FString::Printf(TEXT("%s: the test knows how its way reads"), *Zone), Wanted))
+		{
+			TestEqual(Zone, GoTo.Replace(TEXT("{0}"), *To), *Wanted);
+		}
+	}
+	TestEqual(TEXT("Places"), Places, Expected.Num());
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaTextKeysTest, "CenizaYLuz.Data.Interface.TextKeys", InterfaceTestFlags)
 

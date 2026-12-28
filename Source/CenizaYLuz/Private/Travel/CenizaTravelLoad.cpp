@@ -220,7 +220,8 @@ void UCenizaTravelSubsystem::Recover(const TCHAR* Why)
 
 	const UCenizaTextSubsystem* Texts = GetGameInstance()->GetSubsystem<UCenizaTextSubsystem>();
 	UCenizaAdventureSubsystem* Adventure = GetGameInstance()->GetSubsystem<UCenizaAdventureSubsystem>();
-	const FText Destination = Trip.Target == ETarget::Arena && Texts ? Texts->Get(TEXT("Zone.Arena.Name")) : ZoneName(Trip.ToZone);
+	const FText Destination =
+		Trip.Target == ETarget::Arena && Texts ? Texts->Get(TEXT("Zone.Arena.The")) : ZonePhrase(Trip.ToZone, EPlaceForm::The);
 	const bool bHasOrigin = !bSecond && Trip.Target == ETarget::Zone && !Trip.FromZone.IsNone() && !Trip.ReturnEntry.IsNone() &&
 							Adventure && Adventure->IsActive();
 	if (bHasOrigin)
@@ -231,7 +232,8 @@ void UCenizaTravelSubsystem::Recover(const TCHAR* Why)
 		{
 			Adventure->SetPendingNotice(TEXT("World.AutosaveFailed"));
 		}
-		PendingNotice = Texts ? FText::Format(Texts->Get(TEXT("Travel.Failed")), Destination, ZoneName(Trip.FromZone)) : FText();
+		PendingNotice =
+			Texts ? FText::Format(Texts->Get(TEXT("Travel.Failed")), Destination, ZonePhrase(Trip.FromZone, EPlaceForm::To)) : FText();
 		Trip.ToZone = Trip.FromZone;
 		Trip.MapPath = UCenizaAdventureSubsystem::MapPathForZone(Trip.FromZone);
 

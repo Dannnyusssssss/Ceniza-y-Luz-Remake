@@ -3,37 +3,45 @@
 #include "CoreMinimal.h"
 #include "Widgets/SWidget.h"
 
-#include "CenizaAdventureScreens.h"
+#include "CenizaBag.h"
 #include "CenizaDialogue.h"
+#include "CenizaDialogueText.h"
 #include "CenizaEconomy.h"
+#include "CenizaPanelRules.h"
+#include "CenizaPause.h"
 #include "CenizaScreenFlow.h"
-#include "CenizaScreens.h"
+#include "CenizaUiContext.h"
 #include "CenizaZoneSubsystem.h"
 
 #include "Kit/CenizaKit.h"
 
 #include "Front/SCenizaMenuPage.h"
+#include "Pause/SCenizaPausePage.h"
 
 class ACenizaPlayerController;
 class FCenizaUiInputReader;
 class FCenizaUiStack;
-class SBox;
 class SCenizaBootFade;
-class SCenizaScreen;
+class SCenizaBootIntro;
+class SCenizaDialoguePage;
+class SCenizaInventoryPage;
+class SCenizaReminder;
 class SCenizaSelectPage;
+class SCenizaSelector;
+class SCenizaSettingsPage;
+class SCenizaShopPage;
 class SWidget;
 class UCenizaAdventureSubsystem;
 
 /**
- * Shows the screen that belongs to the game's state: notice, start, character choice, pause (and the settings and the yes/no
- * questions over them). Which screen comes after which is Ceniza::FScreenFlow; what each one looks like is CenizaScreens. The
- * host puts the screens in the game window, gives them the focus (so they work with the keyboard and the gamepad as well as the
- * mouse) and switches the player controller between menu and game input. None of the screens has a timer.
+ * Shows the screen that belongs to the game's state: notice, start, character choice, pause, defeat and the panels of the
+ * adventure, with the settings and the yes/no questions over them. Which screen comes after which is Ceniza::FScreenFlow;
+ * what each one looks like is its page, built with the pieces of UI/Kit and held on one stack. The host switches the player
+ * controller between menu and game input. None of the screens has a timer.
  *
- * Each screen belongs to one of two layers, never both: the screens built with the pieces of UI/Kit (the notice, the title
- * menu, the credits, the choice of character and their questions) go on its stack, where the text styles carry the text size; the others
- * (CenizaScreens and the panels) sit under a scaler that enlarges them whole by that setting. Behind the front screens stands the menu
- * stage (ACenizaMenuStage), only while nobody is playing.
+ * Over all of them go, at the start of the game, the opening with the logotype (SCenizaBootIntro) and, on later starts, the
+ * reminder of the notice (SCenizaReminder). Behind the front screens stands the menu stage (ACenizaMenuStage), only while
+ * nobody is playing.
  */
 class FCenizaScreenHost : public TSharedFromThis<FCenizaScreenHost>
 {
@@ -45,8 +53,14 @@ public:
 	bool Install();
 	void Remove();
 
-	/** Starts at the notice (or, with bSkipMenus, straight in the game). */
-	void Begin(bool bSkipMenus);
+	/**
+	 * Starts at the notice, or at the title if it was already accepted (or, with bSkipMenus, straight in the game). With
+	 * bBootIntro the opening with the logotype plays first: only at the start of the game.
+	 */
+	void Begin(bool bSkipMenus, bool bBootIntro);
+
+	/** The device in use, for what is drawn outside the screens (the HUD). */
+	TSharedRef<FCenizaUiDevice> GetDevice() const { return Device; }
 
 	bool IsPlaying() const { return Flow.IsPlaying() && !IsKitScreenUp(); }
 
@@ -66,6 +80,12 @@ public:
 	bool DebugShowFront(const FString& Screen, Ceniza::ETextSize TextSize);
 	/** The choice of character in one of its made-up states (part of DebugShowFront). */
 	void DebugShowSelect(const FString& Screen);
+
+	/** Development: the opening held still at a moment, or put away with a negative one. */
+	void DebugHoldIntro(double Seconds);
+
+	/** Development: the player's text size. False (nothing touched) without a throwaway -userdir: it is saved. */
+	bool DebugSetTextSize(Ceniza::ETextSize TextSize);
 #endif
 
 	/** Starts at the start screen (the player comes back from the arena; the notice was already read). */
@@ -77,8 +97,8 @@ public:
 	/** The player retries: the death screen goes away. */
 	void HideDeath();
 
-	/** The game paused: show the pause menu. */
-	void ShowPause(bool bByFocusLoss);
+	/** The game paused: show the pause menu, which says why if the player did not ask for it. */
+	void ShowPause(Ceniza::EPauseReason Reason);
 
 	/** The game resumed: the menu goes away. */
 	void HidePause();
@@ -110,35 +130,53 @@ private:
 	};
 
 	void Show();
-	void ApplyInputMode(const TSharedPtr<SWidget>& WidgetToFocus);
-	void FocusWidget(const TSharedPtr<SWidget>& Widget);
-	void RefreshTextScale();
+	/** The menus take the input (the screen takes the focus as it is pushed) or give it back to the game. */
+	void EnterMenuInput();
+	void LeaveMenuInput();
 	FCenizaUiContext MakeContext() const;
-	/** CenizaScreenHostActions.cpp: what the screens of the older layer ask for. */
-	FCenizaScreenActions MakeActions();
 	/** What the pieces of the kit need, with the player's text size and motion settings. */
 	FCenizaKit MakeKit() const;
 	bool IsKitScreenUp() const;
 
-	/** CenizaScreenHostOverlays.cpp: the settings and the yes/no questions over a screen. */
+	/** A yes/no question over the screen on top, with the focus on No. One at a time. */
+	void Ask(const FText& Title, const FText& Message, const FText& Yes, const FText& No, bool bDangerous, TFunction<void()> OnYes);
+
+	/** CenizaScreenHostPause.cpp: the pause, what opens from it, and the defeat. */
+	void ShowPauseMenu();
+	FCenizaPauseView MakePauseView() const;
+	void ChooseInPause(ECenizaPauseItem Item);
+	void ShowControls();
+	void OpenInventoryFromPause();
+	void ShowDeathMenu();
+	/** "Retry" or "Back to the start" of the defeat: not taken in the first moment. */
+	void ChooseAfterDeath(bool bRetry);
+	/** The question before leaving the game: when it was saved and what is lost. */
+	void AskToStart(const TCHAR* TitleKey);
+
+	/** CenizaScreenHostSettings.cpp: the settings, what opens from them and the clearing of the data. */
 	void OpenSettings();
 	void CloseSettings();
-	void ShowConfirm(const FText& Message, const FText& Yes, const FText& No, TFunction<void()> OnYes);
-	void CloseConfirm();
+	void ReadNoticeAgain();
+	void CloseNotice();
+	void AskClearData();
 
 	/** CenizaScreenHostStart.cpp: the front of the game (notice, title menu, credits) and the scene behind it. */
 	void ShowFront();
 	void UpdateScene();
 	TSharedRef<SCenizaPage> MakeNotice();
-	void AcceptNotice(bool bFull);
+	void AcceptNotice();
+	void PlayIntro();
+	bool IsIntroPlaying() const;
+	/** The reminder of the notice, on the title, once the opening is over. */
+	void ShowReminderIfDue();
 	FCenizaMenuView MakeMenuView() const;
 	TArray<FText> DescribeSave(const Ceniza::FSaveSummary& Summary, const FString& SavePath) const;
 	void ChooseInMenu(ECenizaMenuItem Item);
 	void ContinueSaved();
 	void AskNewGame();
 	void AskQuit();
-	/** A yes/no question of the kit over the menu, with the focus on No. */
-	void Ask(
+	/** The same question, over the title menu only and written with text keys. */
+	void AskOnMenu(
 		const TCHAR* TitleKey, const TCHAR* MessageKey, const TCHAR* YesKey, const TCHAR* NoKey, bool bDangerous, TFunction<void()> OnYes);
 	void ShowCredits();
 	/** On to the choice of character, for the adventure or for the practice arena. */
@@ -152,47 +190,66 @@ private:
 	void StartChosen(int32 Twin);
 	void LeaveSelect();
 
-	/** CenizaScreenHostPanels.cpp. */
-	TSharedPtr<SCenizaScreen> MakePanel(const FCenizaUiContext& Context);
-	FCenizaShopView MakeShopView(const FCenizaUiContext& Context);
-	FCenizaInventoryView MakeInventoryView(const FCenizaUiContext& Context);
+	/** CenizaScreenHostPanels.cpp: the panels of the adventure, their keys and the text of conversations and signs. */
+	void ShowPanel();
 	bool HandlePanelKey(const FKey& Key);
-	void NextLine();
-	void BuyLine(int32 Index);
-	void SellPotion();
-	void Drink();
+	/** Cuts the current line or sign into pages and starts showing the first. */
+	void StartText();
+	void ShowText();
+	void RefreshText();
+	void AdvanceText();
+	int32 GetShownText() const;
+	static double GetUiTime();
 	UCenizaZoneSubsystem* GetZone() const;
 	UCenizaAdventureSubsystem* GetAdventure() const;
+
+	/** CenizaScreenHostShop.cpp. */
+	void ResetShop();
+	void ShowShop();
+	void RefreshShop();
+	void FocusShopRow(int32 Index);
+	void SetShopTab(int32 Tab);
+	/** A row was confirmed: the question before dealing. */
+	void PressShopRow(int32 Index);
+	void MakeDeal(int32 Index, TWeakPtr<SCenizaSelector> Selector);
+	void CloseDeal();
+
+	/** CenizaScreenHostBag.cpp. */
+	void ShowBag();
+	void RefreshBag();
+	void FocusBagCell(int32 Index);
+	void SetBagTab(int32 Tab);
+	void PressBagCell(int32 Index);
 
 	ACenizaPlayerController& Controller;
 	Ceniza::FScreenFlow Flow;
 
 	TSharedPtr<SWidget> Root;
-	TSharedPtr<SBox> ScreenBox;
-	TSharedPtr<SBox> SettingsBox;
-	TSharedPtr<SBox> ConfirmBox;
-	TSharedPtr<SCenizaScreen> CurrentScreen;
 	TSharedPtr<FCenizaUiInputReader> Input;
 	TSharedPtr<FCenizaUiStack> Stack;
 	TSharedRef<FCenizaUiDevice> Device = MakeShared<FCenizaUiDevice>();
 	TSharedPtr<SCenizaBootFade> BootFade;
+	TSharedPtr<SCenizaBootIntro> BootIntro;
+	TSharedPtr<SCenizaReminder> Reminder;
+	bool bReminderDue = false;
 	TWeakPtr<SCenizaMenuPage> MenuPage;
 	TWeakPtr<SCenizaSelectPage> SelectPage;
 	/** The row of the title menu to come back to. */
 	ECenizaMenuItem MenuFocus = ECenizaMenuItem::Default;
 
-	/** The button that had the focus before the settings or a question opened, to give it back. */
-	TWeakPtr<SWidget> FocusBeforeSettings;
-	TWeakPtr<SWidget> FocusBeforeConfirm;
-	/** The widget that gets the focus back if it is lost: the default one of the screen, dialog or settings on top. */
-	TWeakPtr<SWidget> TopDefaultFocus;
+	TWeakPtr<SCenizaPausePage> PausePage;
+	TWeakPtr<SCenizaSettingsPage> SettingsPage;
+	/** The yes/no question on screen, if any. */
+	TWeakPtr<SCenizaPage> Question;
+	/** The row of the pause menu to come back to. */
+	ECenizaPauseItem PauseFocus = ECenizaPauseItem::Resume;
+	Ceniza::EPauseReason PauseReason = Ceniza::EPauseReason::Player;
+	/** The attack pressed while falling must not choose. */
+	Ceniza::FConfirmGuard DeathGuard;
 
-	float TextScale = 1.0f;
 	bool bInstalled = false;
-	bool bFocusLossPause = false;
 	/** The choice of character that is open is for the practice arena (not the adventure). */
 	bool bArenaIntent = false;
-	bool bConfirmOpen = false;
 	bool bCorruptNoticeDone = false;
 	/** The data was just cleared: the title menu says so. */
 	bool bDataCleared = false;
@@ -200,8 +257,23 @@ private:
 	EPanelView PanelView = EPanelView::None;
 	FCenizaZonePanelRequest Panel;
 	Ceniza::FDialogueCursor Talk;
+	/** The pages of the line or sign on screen, and the text size they were cut for. */
+	Ceniza::FPagedText Paged;
+	Ceniza::ETextSize PagedSize = Ceniza::ETextSize::Normal;
+	/** No deal or drink by a quick second press. */
+	Ceniza::FConfirmGuard DealGuard;
 	TArray<Ceniza::FShopOffer> Offers;
+	TArray<Ceniza::FBagCell> Bag;
+	/** What the last deal or drink said. */
 	FText PanelFeedback;
-	/** Button of the shop that keeps the focus when it is drawn again. */
-	int32 PanelFocus = 0;
+	/** Open tab and focused item of the shop and the inventory, kept while they are drawn again. */
+	int32 ShopTab = 0;
+	int32 ShopFocus = 0;
+	int32 BagTab = 0;
+	int32 BagFocus = 0;
+	/** The balance last shown in the shop, to count from it. */
+	int64 SparksShown = 0;
+	TWeakPtr<SCenizaDialoguePage> DialoguePage;
+	TWeakPtr<SCenizaShopPage> ShopPage;
+	TWeakPtr<SCenizaInventoryPage> BagPage;
 };

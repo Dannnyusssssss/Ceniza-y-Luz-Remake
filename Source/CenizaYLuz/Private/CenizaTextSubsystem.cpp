@@ -106,6 +106,11 @@ FString UCenizaTextSubsystem::GetKeyLabel(const FString& EngineKeyName) const
 	return Key.IsValid() ? Key.GetDisplayName(false).ToString() : EngineKeyName;
 }
 
+FText UCenizaTextSubsystem::Number(int64 Value) const
+{
+	return FText::AsCultureInvariant(Ceniza::FormatWhole(Value, GetString(TEXT("Format.GroupSeparator"))));
+}
+
 FText UCenizaTextSubsystem::GetWithKeys(const FName Key) const
 {
 	if (!Has(Key))

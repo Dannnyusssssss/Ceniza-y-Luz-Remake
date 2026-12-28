@@ -20,15 +20,36 @@ namespace
 	constexpr EAutomationTestFlags BossTestFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter;
 } // namespace
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaBossContrastTest, "CenizaYLuz.Boss.Hud.PanelAndBarContrast", BossTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaBossContrastTest, "CenizaYLuz.Boss.Hud.OutlineContrastAndHeight", BossTestFlags)
 bool FCenizaBossContrastTest::RunTest(const FString& Parameters)
 {
-	// The worst scene behind the panel is a white one.
-	const FLinearColor Panel = CompositeOver(CenizaHudParts::BossPanel, FLinearColor::White);
-	TestTrue(TEXT("The text reads over the panel"), ContrastRatio(CenizaUi::TextColor, Panel) >= 4.5);
-	TestTrue(TEXT("The warning reads over the panel"), ContrastRatio(CenizaUi::AccentColor, Panel) >= 4.5);
-	TestTrue(TEXT("The frame of the bar is seen on the panel"), ContrastRatio(CenizaUi::FrameColor, Panel) >= 3.0);
-	TestTrue(TEXT("The life left stands out from the life lost"), ContrastRatio(CenizaUi::AccentColor, CenizaHudParts::BossTrack) >= 4.5);
+	// Nothing stands behind the HUD: words and bars are read against the solid ring around them.
+	using namespace CenizaUi;
+	for (const ETextSize Size : {ETextSize::Normal, ETextSize::Large, ETextSize::ExtraLarge})
+	{
+		for (const ETextStyle Style : {ETextStyle::Body, ETextStyle::Data, ETextStyle::Label})
+		{
+			const FSlateFontInfo Font = OutlinedFont(Style, Size);
+			const FLinearColor Ring = Font.OutlineSettings.OutlineColor;
+			TestTrue(TEXT("The ring is solid"), Ring.A >= 1.0f);
+			TestTrue(TEXT("The ring is at least 2 px"), Font.OutlineSettings.OutlineSize >= 2);
+			TestTrue(TEXT("And no more than 3 px"), Font.OutlineSettings.OutlineSize <= 3);
+			TestTrue(TEXT("The text reads against its ring"), ContrastRatio(Color::Cream(), Ring) >= 4.5);
+			TestTrue(TEXT("The warning reads against its ring"), ContrastRatio(Color::Light(), Ring) >= 4.5);
+		}
+	}
+	const FLinearColor Ring = Color::Ink();
+	TestTrue(TEXT("The bar's ring is at least 2 px"), CenizaHudParts::BarRim >= 2.0f);
+	TestTrue(TEXT("The frame of the bar is seen against its ring"), ContrastRatio(Color::Cream(), Ring) >= 3.0);
+	TestTrue(TEXT("The fill of the bar is seen against its ring"), ContrastRatio(Color::Light(), Ring) >= 3.0);
+	TestTrue(TEXT("The life left stands out from the life lost"), ContrastRatio(Color::Light(), CenizaHudParts::BossTrack) >= 4.5);
+
+	// The boss stays in sight under its block, even with the largest text: a fifth of a 1080 screen at most.
+	for (const ETextSize Size : {ETextSize::Normal, ETextSize::Large, ETextSize::ExtraLarge})
+	{
+		const float Height = CenizaHudParts::BossBlockHeight(Size);
+		TestTrue(FString::Printf(TEXT("The boss's block is %.0f px: at most 216"), Height), Height <= 0.2f * 1080.0f);
+	}
 	return true;
 }
 

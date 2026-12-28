@@ -28,7 +28,8 @@ struct FCenizaTwinOnScreen
 
 /**
  * The scene behind the menus: the two twins, dressed as the playable character, on marks of the map and seen through a
- * camera of its own that copies one of the map's. It exists only while nobody is playing: the screens create it, and it
+ * camera of its own that copies one of the map's. On the title their hands are empty (the only Blade there is the one on
+ * the altar of the map); theirs show in the selection. It exists only while nobody is playing: the screens create it, and it
  * goes away with its level.
  *
  * The map gives the places by actor tag (a camera and one point per twin, see Content/Python/zones_menu.py), so the same
@@ -106,6 +107,8 @@ private:
 	static constexpr int32 LightsPerTwin = 2;
 
 	void Dress(int32 Twin);
+	/** The Blades in the twins' hands: only the selection shows them. */
+	void ShowBlades(bool bShow);
 	/** The idle clip on its own, as the title shows the twins. */
 	void PlayIdle(int32 Twin);
 	void ApplyDrift();

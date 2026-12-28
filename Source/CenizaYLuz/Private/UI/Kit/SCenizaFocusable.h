@@ -28,8 +28,17 @@ public:
 
 	bool IsHeld() const { return bHeld; }
 
+	/** What the action bar says Confirm does on this item: an empty text hides the hint. */
+	void SetConfirmHint(const FText& Hint) { ConfirmHint = Hint; }
+
+	/** Unset: the screen's own word for Confirm. */
+	virtual TOptional<FText> GetConfirmHint() const { return ConfirmHint; }
+
 	/** The list that holds the item scrolls it into view. */
 	FOnFocusedItem OnItemFocused;
+
+	/** The screen says what the focused item is about. */
+	FSimpleDelegate OnFocusArrived;
 
 	virtual FReply OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
@@ -50,5 +59,6 @@ protected:
 	FCenizaKit Kit;
 
 private:
+	TOptional<FText> ConfirmHint;
 	bool bHeld = false;
 };

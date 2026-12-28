@@ -5,6 +5,7 @@
 #include "Engine/EngineBaseTypes.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 
+#include "CenizaTextFormat.h"
 #include "CenizaTravel.h"
 
 #include "CenizaTravelSubsystem.generated.h"
@@ -144,6 +145,8 @@ private:
 	void OnActivationChanged(bool bActive);
 	FCenizaKit MakeKit() const;
 	FText ZoneName(FName Zone) const;
+	/** The name of a zone as a sentence takes it ("al Bosque de Luciérnagas", "la Cueva de Prisma"). */
+	FText ZonePhrase(FName Zone, Ceniza::EPlaceForm Form) const;
 	FCenizaTravelCardText MakeCard(Ceniza::ETravelKind Kind, const FTrip& ForTrip) const;
 	ACenizaPlayerController* GetController() const;
 	ACenizaPlayerCharacter* GetHero() const;

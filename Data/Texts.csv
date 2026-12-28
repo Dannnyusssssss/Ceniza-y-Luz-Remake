@@ -9,10 +9,6 @@ Character.Ciro.Epithet,El que escucha
 Boss.Guardian.Name,Guardián de Cristal
 Boss.Regent.Name,Regente del Eclipse
 Loading.Progress,Cargando… {0} %
-Menu.Subtitle,La Bruma se llevó a tu gemelo. Toma la Hoja de Luz y ve a buscarlo.
-Menu.NoticeTitle,Aviso de contenido
-Menu.Notice,Fantasía oscura con combate contra criaturas que se desvanecen en ceniza. Sin sangre. Edad orientativa: 13+.
-Menu.ControlsTitle,Controles
 Menu.Start,Empezar
 Menu.Continue,Continuar
 Menu.Save.Place,{0} · {1}
@@ -61,11 +57,13 @@ Select.Choose,Elegir
 Select.Rotate,Girar
 ActionBar.Confirm,Confirmar
 ActionBar.Change,Cambiar
+ActionBar.Tabs,Pestañas
 Pause.Title,Pausa
 Pause.Resume,Reanudar
 Pause.Settings,Ajustes
 Pause.Controls,Controles
 Pause.ToStart,Volver al inicio
+Pause.Inventory,Inventario
 Settings.Title,Ajustes
 Settings.Back,Volver
 Settings.Muted,Silencio
@@ -81,11 +79,10 @@ Settings.Quality.Medium,Media
 Settings.Quality.High,Alta
 Settings.Quality.Epic,Épica
 Settings.Music,Música
-Settings.DynamicResolution,Resolución dinámica (la baja un poco si el juego va por debajo de 50 FPS)
 Settings.FpsLimit,Límite de FPS
-Settings.FpsLimit.Auto,Automático (recomendado)
-Settings.FpsLimit.Saver,Ahorro (menos consumo)
-Settings.FpsLimit.Off,Sin límite (hasta el máximo de la pantalla)
+Settings.FpsLimit.Auto,Automático
+Settings.FpsLimit.Saver,Ahorro
+Settings.FpsLimit.Off,Sin límite
 Settings.TextSize,Tamaño del texto
 Settings.TextSize.Normal,Normal
 Settings.TextSize.Large,Grande
@@ -93,12 +90,21 @@ Settings.TextSize.XLarge,Muy grande
 Settings.DamageTaken,Daño recibido
 Settings.DamageTaken.Normal,Normal
 Settings.DamageTaken.Reduced,Reducido (la mitad)
+Settings.HudAlways,HUD siempre visible
+Settings.DialogueSpeed,Velocidad de diálogo
+Settings.DialogueSpeed.Slow,Lenta
+Settings.DialogueSpeed.Normal,Normal
+Settings.DialogueSpeed.Instant,Instantánea
+Settings.ReadNotice,Volver a leer el aviso
 Settings.SaveFailed,No se pudieron guardar los ajustes. Seguirán activos hasta que cierres el juego.
 Settings.ClearData,Borrar datos guardados
 Settings.ClearConfirm,¿Seguro? Se borrarán los ajustes y la partida guardada.
 Settings.ClearYes,"Sí, borrar"
 Settings.ClearNo,Cancelar
 Settings.Cleared,Datos borrados. Se usan los ajustes iniciales y ya no hay partida guardada.
+Settings.ResetConfirm,¿Restablecer todos los ajustes? Las teclas también vuelven a las de origen.
+Settings.ResetYes,"Sí, restablecer"
+Settings.ResetControlsConfirm,¿Volver a las teclas y botones de origen?
 Hud.DummyName,Muñeco de práctica
 Hud.Health,Vida
 Hud.DummyDown,Muñeco de práctica: reapareciendo…
@@ -154,18 +160,30 @@ Symbol.Sol,del Sol
 Symbol.Luna,de la Luna
 Symbol.Estrella,de la Estrella
 Zone.Lumbre.Name,Lumbre
+Zone.Lumbre.To,a Lumbre
+Zone.Lumbre.The,Lumbre
 Zone.Lumbre.Subtitle,Donde siempre queda una brasa
 Zone.Bosque.Name,Bosque de Luciérnagas
+Zone.Bosque.To,al Bosque de Luciérnagas
+Zone.Bosque.The,el Bosque de Luciérnagas
 Zone.Bosque.Subtitle,Donde la oscuridad se enciende
 Zone.Cienaga.Name,Ciénaga de Ecos
+Zone.Cienaga.To,a la Ciénaga de Ecos
+Zone.Cienaga.The,la Ciénaga de Ecos
 Zone.Cienaga.Subtitle,Donde la voz vuelve sola
 Zone.Cueva.Name,Cueva de Prisma
+Zone.Cueva.To,a la Cueva de Prisma
+Zone.Cueva.The,la Cueva de Prisma
 Zone.Cueva.Subtitle,Donde la luz se parte
 Zone.Fortaleza.Name,Fortaleza del Eclipse
+Zone.Fortaleza.To,a la Fortaleza del Eclipse
+Zone.Fortaleza.The,la Fortaleza del Eclipse
 Zone.Arena.Name,Arena de práctica
-Travel.GoTo,Ir a {0}
+Zone.Arena.To,a la Arena de práctica
+Zone.Arena.The,la Arena de práctica
+Travel.GoTo,Ir {0}
 Travel.Preparing,Preparando el camino…
-Travel.Failed,No se pudo abrir {0}. Has vuelto a {1}.
+Travel.Failed,No se pudo abrir {0}. Has vuelto {1}.
 Travel.FailedMenu,No se pudo abrir {0}. Has vuelto al menú.
 World.Chest.Sparks,Has encontrado {0} chispas.
 World.Chest.Temple,La Hoja de Luz se templa: ahora es de temple {0}.
@@ -286,47 +304,67 @@ Credits.Made,Un juego de Danny Sivinta.
 Credits.Engine,"Ceniza y Luz uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved."
 Credits.Licenses,"Las licencias están en la carpeta Licencias, junto al juego."
 Shop.Title,Tienda de Oren
-Shop.Sparks,Tienes {0} chispas
 Shop.Buy,Comprar
-Shop.Sell,Vender una poción (+{0} chispas)
+Shop.Sell,Vender
 Shop.NoSell,No tienes pociones que vender
 Shop.Close,Salir de la tienda
 Shop.Bought,Has comprado: {0}.
-Shop.Sold,Has vendido una poción.
-Shop.Price,{0} chispas
+Shop.Sold,Has vendido: {0} ×{1}.
 Shop.SoldOut,Agotado
-Shop.Reason.Sparks,Te faltan chispas
 Shop.Reason.Limit,No te caben más
-Shop.Reason.SoldOut,Agotado
+Shop.Reason.SoldOut,No quedan más
 Shop.Item.Potion.Name,Poción
 Shop.Item.Potion.Text,Cura 2 corazones. Se bebe desde el inventario.
 Shop.Item.Temple.Name,Temple de la Hoja
 Shop.Item.Temple.Text,Sube un nivel el temple: la Hoja hace más daño.
 Shop.Item.Talisman.Name,Talismán de Brasa
 Shop.Item.Talisman.Text,La esquiva se recarga un 25 % más rápido.
+Shop.Have,Tienes: {0}
+Shop.TempleName,{0} {1}
+Shop.Left,Te quedarán: {0} chispas
+Shop.Missing,Faltan {0}
+Shop.MissingSparks,Faltan {0} chispas
+Shop.Gain,+{0}
+Shop.Receive,Recibes {0} chispas por cada una
+Shop.Full,Sin sitio
+Shop.Owned,Ya lo tienes
+Shop.Reason.Owned,Ya lo tienes
+Shop.Reason.TempleMax,Tu Hoja ya está al máximo
+Shop.OnlyPotions,Solo se venden pociones: lo demás es único o te hará falta.
+Shop.Quantity,Cantidad
+Shop.TotalBuy,Total: {0} chispas. Te quedarán: {1}.
+Shop.TotalSell,Recibes: {0} chispas.
+Shop.Confirm.Buy,¿Comprar {0}?
+Shop.Confirm.Sell,¿Vender {0}?
+Shop.Cancel,Cancelar
+Shop.BoughtMany,Has comprado: {0} ×{1}.
 Inventory.Title,Inventario
 Inventory.Hearts,Corazones máximos: {0}
 Inventory.Fragments,Fragmentos de corazón: {0} de {1}
 Inventory.Temple,Temple de la Hoja: {0} de {1}
-Inventory.NoBlade,Aún no tienes la Hoja de Luz.
 Inventory.Sparks,Chispas: {0}
 Inventory.Potions,Pociones: {0} de {1}
-Inventory.Drink,Beber una poción
 Inventory.Drunk,Te sientes mejor.
 Inventory.FullLife,Tu vida ya está llena.
 Inventory.NoPotions,No te quedan pociones.
-Inventory.Keys,Llaves
 Inventory.KeyName.LlaveClaro,Llave del Claro
 Inventory.KeyName.SelloBruma,Sello de Luz
-Inventory.Abilities,Habilidades
 Inventory.AbilityName.Pulse,Pulso de Luz ({Key})
 Inventory.AbilityName.Dash,Impulso ({Key})
-Inventory.NoAbilities,Ninguna
-Inventory.NoKeys,Ninguna
-Inventory.Specials,Objetos especiales
-Inventory.Talisman,Talismán de Brasa: la esquiva se recarga antes.
-Inventory.NoSpecials,Ninguno
 Inventory.Close,Cerrar
+Inventory.Tab.Gear,Equipo
+Inventory.Tab.Things,Objetos
+Inventory.Tab.Keys,Claves
+Inventory.Empty.Gear,Aún no llevas equipo. La Hoja de Luz te espera en el santuario de Lumbre.
+Inventory.Empty.Things,No llevas objetos. Oren vende pociones en la aldea.
+Inventory.Empty.Keys,No llevas llaves ni sellos. Algunas puertas los piden.
+Inventory.Blade,Hoja de Luz
+Inventory.BladeText,"Tu arma contra la Bruma. Cuanto mayor es su temple, más daño hace."
+Inventory.TempleShort,Temple {0}
+Inventory.AbilityText.Pulse,Hiere de lejos y enciende antorchas y prismas.
+Inventory.AbilityText.Dash,Te lanza hacia delante: cruza grietas y rompe barreras de cristal.
+Inventory.Share,{0}/{1}
+Inventory.Use,Beber
 Debug.Title,Depuración
 Debug.Fps,FPS
 Debug.Logic,Lógica (ms)
@@ -415,12 +453,13 @@ Date.Month.09,sep
 Date.Month.10,oct
 Date.Month.11,nov
 Date.Month.12,dic
-Pause.Paused,Juego en pausa
 Pause.FocusLost,Juego en pausa: la ventana perdió el foco. Haz clic en ella para volver.
+Pause.GamepadLost,Juego en pausa: se desconectó el mando. Conéctalo o sigue con teclado y ratón.
 Pause.ToStartConfirm,¿Volver al inicio? Perderás lo que no hayas guardado en un faro.
+Pause.ToStartLoss,{0}. Se perderá lo que hayas hecho desde entonces.
+Pause.ToStartArena,¿Volver al inicio? La oleada en curso se pierde.
 Pause.ToStartYes,"Sí, volver al inicio"
 Pause.ToStartNo,Cancelar
-Settings.Apply,Aplicar
 Settings.Reset,Restablecer
 Settings.Corrupt,Los ajustes guardados estaban dañados y se restauraron los valores por defecto.
 Settings.Tab.Graphics,Gráficos
@@ -446,7 +485,6 @@ Settings.Rebind.Replace,Reemplazar
 Settings.Rebind.Cancel,Cancelar
 Settings.Rebind.Unbound,Sin asignar
 Settings.ResetControls,Restaurar por defecto
-Settings.TextSize.Small,Pequeño
 Settings.ColorBlind,Modo daltonismo
 Settings.ColorBlind.Off,Desactivado
 Settings.ColorBlind.Protanopia,Protanopía
@@ -557,7 +595,29 @@ Key.Gamepad_Special_Right,Botón Inicio
 Key.Gamepad_LeftThumbstick,Pulsar palanca izq.
 Key.Gamepad_RightThumbstick,Pulsar palanca der.
 Settings.Help.DamageTaken,"Con «Reducido» los golpes de los enemigos hacen la mitad de daño (siempre un cuarto de corazón como mínimo)."
+Settings.Help.Quality,Nivel de detalle gráfico. Con «Baja» el juego va más fluido en equipos modestos.
+Settings.Help.Resolution,Tamaño de la imagen. Una resolución menor va más fluida.
+Settings.Help.WindowMode,Cómo se muestra el juego: a toda pantalla o en una ventana.
+Settings.Help.VSync,Evita que la imagen se parta al girar la cámara.
+Settings.Help.FpsLimit,Tope de imágenes por segundo. «Automático» es el recomendado y «Ahorro» gasta menos.
+Settings.Help.Master,Volumen de todo el juego.
+Settings.Help.Music,Volumen de la música.
+Settings.Help.Effects,Volumen de los efectos de sonido.
+Settings.Help.Muted,Silencia todo el juego sin perder los volúmenes elegidos.
+Settings.Help.Sensitivity,Lo rápido que gira la cámara con el ratón y con el mando.
+Settings.Help.InvertX,"Con «Sí», mover a un lado gira la cámara hacia el contrario."
+Settings.Help.InvertY,"Con «Sí», mover hacia arriba hace que la cámara mire hacia abajo."
+Settings.Help.ResetControls,Vuelve a las teclas y botones de origen.
+Settings.Help.Binding,"Izquierda y derecha eligen la casilla: dos de teclado y ratón, y dos de mando. Confirma y pulsa la tecla nueva; Escape cancela."
+Settings.Help.HudAlways,"Deja la vida, las chispas y las habilidades a la vista aunque no cambien."
+Settings.Help.DialogueSpeed,Lo rápido que aparecen las palabras en las conversaciones.
+Settings.Help.ReadNotice,Abre otra vez la tarjeta «Antes de empezar».
+Settings.Help.Reset,"Devuelve todos los ajustes, también las teclas, a sus valores iniciales."
+Settings.Help.ClearData,Borra los ajustes y la partida guardada. No se puede deshacer.
+Format.Resolution,{0} x {1}
+Format.Percent,{0} %
 Format.DecimalSeparator,","
+Format.GroupSeparator,.
 Item.Sparks.Text,La moneda de la aldea. La sueltan las criaturas de la Bruma al deshacerse.
 Item.HeartFragment.Name,Fragmento de corazón
 Item.HeartFragment.Text,Cuatro fragmentos te dan un corazón más.
@@ -595,6 +655,7 @@ Dialogue.Mara.Before1,La niebla se llevó hasta los colores de mis telas. Ve a v
 Dialogue.Mara.After1,"Si te cansas, descansa en el faro de la plaza. Te repone y guarda tu camino."
 Dialogue.Mara.After2,Oren tiene pociones en su puesto. Llevar una de más nunca estorba.
 Dialogue.Mara.Finished1,He vuelto a tender las telas al sol. Lumbre vuelve a tener color.
+Dialogue.SignTitle,Letrero
 Prompt.Press,Pulsa {0}: {1}
 Save.Corrupt,"La partida guardada estaba dañada y no se pudo recuperar. Se conserva una copia del archivo (.bak). Puedes empezar una partida nueva."
 Save.Repaired,"Algunos datos de la partida guardada estaban dañados y se corrigieron. Se conserva una copia del archivo original (.bak)."

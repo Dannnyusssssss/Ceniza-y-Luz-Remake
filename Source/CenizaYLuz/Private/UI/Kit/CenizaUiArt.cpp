@@ -71,6 +71,22 @@ namespace CenizaUiArt
 				{TEXT("MandoCrucetaDerecha"), None},
 				{TEXT("MandoMenu"), None},
 				{TEXT("Logo"), None},
+				{TEXT("CorazonRelleno"), None},
+				{TEXT("CorazonContorno"), None},
+				{TEXT("ObjetoChispas"), None},
+				{TEXT("ObjetoPulso"), None},
+				{TEXT("ObjetoImpulso"), None},
+				{TEXT("ObjetoPocion"), None},
+				{TEXT("ObjetoTemple"), None},
+				{TEXT("ObjetoTemple2"), None},
+				{TEXT("ObjetoTemple3"), None},
+				{TEXT("ObjetoTemple4"), None},
+				{TEXT("ObjetoTemple5"), None},
+				{TEXT("ObjetoTalisman"), None},
+				{TEXT("ObjetoFragmentoCorazon"), None},
+				{TEXT("ObjetoLlaveClaro"), None},
+				{TEXT("ObjetoSelloLuz"), None},
+				{TEXT("ObjetoHojaLuz"), None},
 			};
 			return Sources[FMath::Clamp(static_cast<int32>(Art), 0, ArtCount - 1)];
 		}
@@ -127,6 +143,29 @@ namespace CenizaUiArt
 		const float Scale = Drawing->DrawAs == ESlateBrushDrawType::Box ? 1.0f / TextureScale : 1.0f;
 		FSlateDrawElement::MakeBox(Elements, Layer, Geometry.ToPaintGeometry(Size / Scale, FSlateLayoutTransform(Scale, Offset)), Drawing,
 			ESlateDrawEffect::None, Tint);
+	}
+
+	void PaintRinged(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry, const FVector2f& Offset,
+		const FVector2f& Size, EArt Art, const FLinearColor& Tint, float Ring)
+	{
+		if (Ring > 0.0f)
+		{
+			// The drawing itself in Tinta, shifted every eighth of a turn.
+			const FLinearColor Around = CenizaUi::Color::Ink(Tint.A);
+			const float Diagonal = Ring * UE_INV_SQRT_2;
+			const FVector2f Shifts[] = {{Ring, 0.0f}, {-Ring, 0.0f}, {0.0f, Ring}, {0.0f, -Ring}, {Diagonal, Diagonal},
+				{-Diagonal, Diagonal}, {Diagonal, -Diagonal}, {-Diagonal, -Diagonal}};
+			for (const FVector2f& Shift : Shifts)
+			{
+				Paint(Elements, Layer, Geometry, Offset + Shift, Size, Art, Around);
+			}
+		}
+		Paint(Elements, Layer + 1, Geometry, Offset, Size, Art, Tint);
+	}
+
+	const TCHAR* TextureName(EArt Art)
+	{
+		return SourceOf(Art).Name;
 	}
 
 	void PaintSolid(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry, const FVector2f& Offset,

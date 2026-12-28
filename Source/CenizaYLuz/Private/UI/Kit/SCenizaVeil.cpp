@@ -8,8 +8,10 @@ void SCenizaVeil::Construct(const FArguments& InArgs)
 {
 	Fade = InArgs._Fade;
 	Opacity = InArgs._Opacity;
+	bOutset = InArgs._Outset;
 	const float Pad = CenizaUi::Metric::VeilPadding;
-	ChildSlot.Padding(FMargin(Fade.Left + Pad, Fade.Top + Pad, Fade.Right + Pad, Fade.Bottom + Pad))[InArgs._Content.Widget];
+	const FMargin Room = bOutset ? FMargin(0.0f) : Fade;
+	ChildSlot.Padding(FMargin(Room.Left + Pad, Room.Top + Pad, Room.Right + Pad, Room.Bottom + Pad))[InArgs._Content.Widget];
 }
 
 int32 SCenizaVeil::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
@@ -20,9 +22,14 @@ int32 SCenizaVeil::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	const FVector2f ScreenMax(AllottedGeometry.AbsoluteToLocal(MyCullingRect.GetBottomRight()));
 
 	// A side without a fade reaches the edge of the screen.
-	const FVector2f Min(Fade.Left > 0.0f ? 0.0f : FMath::Min(0.0f, ScreenMin.X), Fade.Top > 0.0f ? 0.0f : FMath::Min(0.0f, ScreenMin.Y));
-	const FVector2f Max(
+	FVector2f Min(Fade.Left > 0.0f ? 0.0f : FMath::Min(0.0f, ScreenMin.X), Fade.Top > 0.0f ? 0.0f : FMath::Min(0.0f, ScreenMin.Y));
+	FVector2f Max(
 		Fade.Right > 0.0f ? Size.X : FMath::Max(Size.X, ScreenMax.X), Fade.Bottom > 0.0f ? Size.Y : FMath::Max(Size.Y, ScreenMax.Y));
+	if (bOutset)
+	{
+		Min -= FVector2f(Fade.Left, Fade.Top);
+		Max += FVector2f(Fade.Right, Fade.Bottom);
+	}
 	const FVector2f Area = Max - Min;
 
 	// Fading along both axes (words in the middle of the scene, or a corner) is drawn as a mesh.
@@ -156,7 +163,7 @@ void SCenizaVeil::PaintSoft(FSlateWindowElementList& OutDrawElements, int32 Laye
 		{
 			const FLinearColor Tone = CenizaUi::Color::Ink(Opacity * TintOpacity * Strength(Column.Past, Row.Past));
 			Vertices.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(
-				Transform, FVector2f(Column.At, Row.At), FVector2f::ZeroVector, Tone.ToFColor(true)));
+				Transform, FVector2f(Column.At, Row.At), FVector2f::ZeroVector, CenizaUi::Color::Vertex(Tone)));
 		}
 	}
 	TArray<SlateIndex> Indexes;

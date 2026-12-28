@@ -11,15 +11,18 @@
  * fading to nothing only after that. A side with a fade length fades; a side without one carries on to the edge of the
  * screen. It fades along one axis (a left/right or a top/bottom); a left fade together with a right or a top one fades both
  * axes at once (words in the middle of the scene, or a corner).
+ *
+ * With Outset the fades are drawn around the widget and take no room in the layout: only what it holds, and its margin, do.
  */
 class SCenizaVeil : public SCompoundWidget
 {
 public:
-	SLATE_BEGIN_ARGS(SCenizaVeil) : _Fade(FMargin(0.0f)), _Opacity(CenizaUi::Metric::VeilOpacity) {}
+	SLATE_BEGIN_ARGS(SCenizaVeil) : _Fade(FMargin(0.0f)), _Opacity(CenizaUi::Metric::VeilOpacity), _Outset(false) {}
 	SLATE_DEFAULT_SLOT(FArguments, Content)
 	/** Length of the fade on each side, in design pixels. */
 	SLATE_ARGUMENT(FMargin, Fade)
 	SLATE_ARGUMENT(float, Opacity)
+	SLATE_ARGUMENT(bool, Outset)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -34,4 +37,5 @@ private:
 
 	FMargin Fade;
 	float Opacity = CenizaUi::Metric::VeilOpacity;
+	bool bOutset = false;
 };

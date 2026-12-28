@@ -32,8 +32,27 @@ public:
 	/** A step of most of a page, down (+1) or up (-1). */
 	void ScrollPage(int32 Direction);
 
+	/** A short step, down (+1) or up (-1), for a list with a single item to hold the focus. */
+	void ScrollStep(int32 Direction);
+
+	/** Where the list is scrolled to, to come back to it when the screen is built again. */
+	float GetScrollOffset() const;
+	void SetScrollOffset(float Offset);
+
+	/** True while there is more than fits (its bar is on screen). */
+	bool NeedsScrollBar() const;
+
+	/** Takes everything out of the list. */
+	void Empty();
+
+	/** Scrolls the item wholly into view now and over the next frames, for when it or what is above it is still growing. */
+	void BringIntoView(const TSharedRef<SCenizaFocusable>& Item);
+
 	/** Binds the item to scroll into view on focus, keeping any binding it already had. */
 	void Show(const TSharedRef<SCenizaFocusable>& Item);
+
+	/** It only ticks for the few frames after an item gets the focus (see BringIntoView). */
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
 		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
@@ -47,11 +66,15 @@ private:
 	bool GetThumb(float Height, float& OutTop, float& OutLength) const;
 	/** Scrolls so the thumb's centre is at this height. */
 	void DragTo(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent);
-	void OnItemFocused(const TSharedRef<SCenizaFocusable>& Item);
+	/** Scrolls the item wholly into view, clear of the fades. */
+	void Reveal(const TSharedRef<SCenizaFocusable>& Item);
 	/** The fade of one end and the plain band where its arrow sits. */
 	void PaintEnd(FSlateWindowElementList& OutDrawElements, int32 Layer, const FGeometry& AllottedGeometry, const FVector2f& View,
 		bool bAtTop, float Opacity) const;
 
 	TSharedPtr<SScrollBox> Scroll;
+	/** The item that got the focus, and the frames it still has to be brought into view. */
+	TWeakPtr<SCenizaFocusable> Revealing;
+	int32 RevealFrames = 0;
 	bool bOverScene = false;
 };

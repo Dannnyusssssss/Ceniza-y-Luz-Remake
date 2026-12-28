@@ -31,6 +31,9 @@ public:
 	/** True if ST_Texts has the key. */
 	bool Has(const FName Key) const;
 
+	/** A whole number as every screen writes it (see Ceniza::FormatWhole). */
+	FText Number(int64 Value) const;
+
 	/** The text with the player's keys put in (see Ceniza::FormatKeyHint). Texts with no markers come back as they are. */
 	FText GetWithKeys(const FName Key) const;
 

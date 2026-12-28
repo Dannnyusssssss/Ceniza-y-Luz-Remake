@@ -13,6 +13,9 @@ namespace
 {
 	constexpr float Gutter = Metric::ScrollBarWidth + Metric::ScrollBarSpacing;
 	constexpr float PageShare = 0.6f;
+	constexpr float StepDistance = 96.0f;
+	/** Frames a focused item is brought into view again: wrapped text takes its height after it has been laid out once. */
+	constexpr int32 RevealAgainFrames = 3;
 	/** Scroll distances under this are rounding, not more content. */
 	constexpr float ScrollSlack = 1.0f;
 	/** Over the scene, the band fades out sideways over this much. */
@@ -37,6 +40,7 @@ namespace
 
 void SCenizaList::Construct(const FArguments& InArgs)
 {
+	SetCanTick(false);
 	bOverScene = InArgs._OverScene;
 	ChildSlot.Padding(0.0f, 0.0f, Gutter, 0.0f)[SAssignNew(Scroll, SScrollBox)
 			.Style(&PlainScrollStyle())
@@ -59,19 +63,66 @@ void SCenizaList::AddItem(const TSharedRef<SCenizaFocusable>& Item, const FMargi
 
 void SCenizaList::Show(const TSharedRef<SCenizaFocusable>& Item)
 {
-	Item->OnItemFocused.BindSP(this, &SCenizaList::OnItemFocused);
+	Item->OnItemFocused.BindSP(this, &SCenizaList::BringIntoView);
 }
 
-void SCenizaList::OnItemFocused(const TSharedRef<SCenizaFocusable>& Item)
+void SCenizaList::BringIntoView(const TSharedRef<SCenizaFocusable>& Item)
+{
+	Reveal(Item);
+	// In a list just built, the items above may still grow and push this one out of view.
+	Revealing = Item;
+	RevealFrames = RevealAgainFrames;
+	SetCanTick(true);
+}
+
+void SCenizaList::Reveal(const TSharedRef<SCenizaFocusable>& Item)
 {
 	// Room for the fade, so the focused item is never under it.
 	Scroll->ScrollDescendantIntoView(Item, false, EDescendantScrollDestination::IntoView, EndCover);
+}
+
+void SCenizaList::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
+{
+	const TSharedPtr<SCenizaFocusable> Item = Revealing.Pin();
+	if (RevealFrames > 0 && Item.IsValid())
+	{
+		--RevealFrames;
+		Reveal(Item.ToSharedRef());
+		return;
+	}
+	RevealFrames = 0;
+	SetCanTick(false);
 }
 
 void SCenizaList::ScrollPage(int32 Direction)
 {
 	const float Page = static_cast<float>(Scroll->GetCachedGeometry().GetLocalSize().Y) * PageShare;
 	Scroll->SetScrollOffset(FMath::Clamp(Scroll->GetScrollOffset() + Page * Direction, 0.0f, Scroll->GetScrollOffsetOfEnd()));
+}
+
+void SCenizaList::ScrollStep(int32 Direction)
+{
+	Scroll->SetScrollOffset(FMath::Clamp(Scroll->GetScrollOffset() + StepDistance * Direction, 0.0f, Scroll->GetScrollOffsetOfEnd()));
+}
+
+float SCenizaList::GetScrollOffset() const
+{
+	return Scroll->GetScrollOffset();
+}
+
+void SCenizaList::SetScrollOffset(float Offset)
+{
+	Scroll->SetScrollOffset(FMath::Max(Offset, 0.0f));
+}
+
+bool SCenizaList::NeedsScrollBar() const
+{
+	return Scroll->GetScrollOffsetOfEnd() > ScrollSlack;
+}
+
+void SCenizaList::Empty()
+{
+	Scroll->ClearChildren();
 }
 
 bool SCenizaList::GetThumb(float Height, float& OutTop, float& OutLength) const

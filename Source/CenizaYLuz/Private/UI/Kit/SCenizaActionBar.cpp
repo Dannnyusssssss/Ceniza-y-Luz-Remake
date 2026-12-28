@@ -22,8 +22,17 @@ void SCenizaActionBar::Construct(const FArguments& InArgs, const FCenizaKit& InK
 		const FCenizaBarAction& Action = Actions[Index];
 		const TSharedRef<STextBlock> Label = CenizaKit::Text(InKit, ETextStyle::Label, Action.Label, Color::Cream(), true);
 		Label->SetAutoWrapText(false);
+		TAttribute<EVisibility> Shown = EVisibility::Visible;
+		if (Action.LiveLabel.IsSet())
+		{
+			const TAttribute<FText> Live = Action.LiveLabel;
+			Label->SetText(Live);
+			Shown = TAttribute<EVisibility>::CreateLambda(
+				[Live]() { return Live.Get().IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible; });
+		}
 		const FSimpleDelegate OnClicked = Action.OnClicked;
 		Line->AddSlot().Padding(Metric::ActionGap, Metric::SmallGap, 0.0f, 0.0f)[SNew(SBorder)
+				.Visibility(Shown)
 				.BorderImage(FStyleDefaults::GetNoBrush())
 				.Padding(0.0f)
 				.OnMouseButtonDown_Lambda(

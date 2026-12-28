@@ -6,15 +6,11 @@
 
 #include "CenizaSettings.h"
 
-struct FScrollBarStyle;
 struct FSlateBrush;
 
 /**
- * The one place of the interface's colours, sizes and durations.
- *
- * CenizaUi::Color, ::Metric, ::Motion and the text styles are the current design, used by the pieces in UI/Kit. The loose
- * constants below them are the look of the screens not yet moved to those pieces: they keep their own colours and sizes, and
- * the host enlarges them as a whole with the text size setting. A screen uses one system or the other, never both.
+ * The one place of the interface's colours, sizes and durations: CenizaUi::Color, ::Metric, ::FMotion and the text styles,
+ * used by the pieces in UI/Kit and the screens made of them.
  */
 namespace CenizaUi
 {
@@ -111,6 +107,11 @@ namespace CenizaUi
 		{
 			return Hex(0xC3B4FF);
 		}
+		/** The filled quarters of the life pieces. */
+		inline FLinearColor Heart()
+		{
+			return Hex(0xFF9FAE);
+		}
 		/** Peligro and Bien: states, always with an icon and words. */
 		inline FLinearColor Danger()
 		{
@@ -119,6 +120,21 @@ namespace CenizaUi
 		inline FLinearColor Good()
 		{
 			return Hex(0x93E0A3);
+		}
+		/** A tint that only fades what it is laid over. */
+		inline FLinearColor Fade(float Opacity)
+		{
+			return FLinearColor(1.0f, 1.0f, 1.0f, Opacity);
+		}
+		/** A tint that darkens a drawing: 1 leaves it as it is. */
+		inline FLinearColor Shade(float Amount)
+		{
+			return FLinearColor(Amount, Amount, Amount, 1.0f);
+		}
+		/** The colour of a vertex of a shape drawn by hand. */
+		inline FColor Vertex(const FLinearColor& Tone)
+		{
+			return Tone.ToFColor(true);
 		}
 	} // namespace Color
 
@@ -150,6 +166,14 @@ namespace CenizaUi
 		inline constexpr float VeilOpacity = 0.80f;
 		inline constexpr float TextShadowOffset = 2.0f;
 		inline constexpr float TextShadowOpacity = 0.8f;
+
+		/**
+		 * The solid Tinta ring of what stands straight over the scene while playing (no veil there): its thickness grows with
+		 * the text, within these, in design pixels.
+		 */
+		inline constexpr float OutlinePerTextPx = 1.0f / 16.0f;
+		inline constexpr int32 MinOutline = 2;
+		inline constexpr int32 MaxOutline = 3;
 
 		inline constexpr float ScrollBarWidth = 12.0f;
 		inline constexpr float ScrollBarSpacing = 16.0f;
@@ -189,9 +213,11 @@ namespace CenizaUi
 
 	FMotion GetMotion(bool bReduceMotion);
 
-	/** Seconds: the fade from Tinta when the title appears, and how long the short notice stays. */
+	/** Seconds: the fade from Tinta when the title appears, and how long the reminder of the notice stays. */
 	inline constexpr float BootFadeSeconds = 0.8f;
-	inline constexpr float BriefNoticeSeconds = 4.0f;
+	inline constexpr float BriefNoticeSeconds = 6.0f;
+	/** Seconds the screen of a defeat takes to appear (at once with "Reduce motion"). */
+	inline constexpr float DeathFadeSeconds = 0.8f;
 
 	/** Height of the logo of the title, in design pixels: the larger the text, the less room it takes. */
 	float LogoHeight(Ceniza::ETextSize Size);
@@ -215,41 +241,16 @@ namespace CenizaUi
 	/** The font of a style: Philosopher for Zone, Title and Character; Atkinson Hyperlegible Next for the rest. */
 	FSlateFontInfo TextFont(ETextStyle Style, Ceniza::ETextSize Size);
 
+	/** Thickness of the ring of a text of this height (or of a drawing that goes with it). */
+	int32 OutlineFor(float TextHeightPx);
+
+	/** The font of a style ringed in solid Tinta, for words straight over the scene. */
+	FSlateFontInfo OutlinedFont(ETextStyle Style, Ceniza::ETextSize Size);
+
 	/** Least height of a button or row. */
 	float RowHeight(Ceniza::ETextSize Size);
-
-	// The screens not yet moved to the pieces above.
-
-	inline const FLinearColor Backdrop = FLinearColor(0.055f, 0.043f, 0.070f, 0.97f);
-	inline const FLinearColor PanelColor = FLinearColor(0.110f, 0.092f, 0.140f, 1.0f);
-	inline const FLinearColor ButtonColor = FLinearColor(0.180f, 0.150f, 0.220f, 1.0f);
-	inline const FLinearColor TextColor = FLinearColor(0.957f, 0.929f, 0.878f, 1.0f);
-	inline const FLinearColor TextDimColor = FLinearColor(0.810f, 0.776f, 0.722f, 1.0f);
-	inline const FLinearColor AccentColor = FLinearColor(0.949f, 0.663f, 0.231f, 1.0f);
-	inline const FLinearColor OnAccentColor = FLinearColor(0.102f, 0.071f, 0.031f, 1.0f);
-	inline const FLinearColor FrameColor = FLinearColor(1.0f, 1.0f, 1.0f, 1.0f);
-	inline const FLinearColor NoticeColor = FLinearColor(0.30f, 0.18f, 0.10f, 1.0f);
-	inline const FLinearColor Clear = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
-
-	/** The scroll bar: its thumb (and while held or hovered) over its track. */
-	inline const FLinearColor ScrollTrackColor = FLinearColor(0.015f, 0.012f, 0.022f, 1.0f);
-	inline const FLinearColor ScrollThumbColor = TextColor;
-	inline const FLinearColor ScrollThumbHeldColor = AccentColor;
-
-	/** Font sizes, in the 1080-line design space (the whole screen is scaled by the text size setting). */
-	inline constexpr int32 TitleSize = 56;
-	inline constexpr int32 HeadingSize = 32;
-	inline constexpr int32 BodySize = 24;
-	inline constexpr int32 SmallSize = 20;
-
-	/** Widest text column, in design pixels. */
-	inline constexpr float ColumnWidth = 980.0f;
-
-	FSlateFontInfo Font(int32 Size, bool bBold = false);
 
 	/** A plain white box; tint it with the border's colour. */
 	const FSlateBrush* Solid();
 
-	/** The look of every scroll bar of the menus. */
-	const FScrollBarStyle& ScrollBarStyle();
 } // namespace CenizaUi

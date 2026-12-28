@@ -29,6 +29,6 @@ TSharedRef<SWidget> FCenizaHud::WrapForJourney(const TSharedRef<SWidget>& Conten
 			[this]()
 			{
 				const UCenizaTravelSubsystem* Journeys = GetJourneys();
-				return FLinearColor(1.0f, 1.0f, 1.0f, Journeys ? Journeys->GetHudAlpha() : 1.0f);
+				return CenizaUi::Color::Fade(Journeys ? Journeys->GetHudAlpha() : 1.0f);
 			})[Content];
 }
