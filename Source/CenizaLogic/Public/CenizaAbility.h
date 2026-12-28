@@ -38,7 +38,10 @@ namespace Ceniza
 	/** Numbers of the Pulse (Data/Balance.csv, group Pulse). */
 	struct FPulseParams
 	{
+		/** Wait after firing... */
 		double Cooldown = 0.0;
+		/** ...and the whole wait, counted from the shot, once it lands on an enemy or a boss. Never below Cooldown. */
+		double CombatCooldown = 0.0;
 		double Speed = 0.0;
 		double Range = 0.0;
 		double Radius = 0.0;
@@ -71,6 +74,20 @@ namespace Ceniza
 		{
 			Length = FMath::IsFinite(Seconds) && Seconds > 0.0 ? Seconds : 0.0;
 			Left = Length;
+		}
+
+		/**
+		 * Makes the whole wait Seconds long, counted from the moment it was used, Elapsed seconds ago. It never shortens what is
+		 * left, and the fraction stays the part of that whole wait still to go.
+		 */
+		void Stretch(double Seconds, double Elapsed)
+		{
+			const double Remaining = Seconds - Elapsed;
+			if (FMath::IsFinite(Seconds) && FMath::IsFinite(Remaining) && Elapsed >= 0.0 && Remaining > Left)
+			{
+				Left = Remaining;
+				Length = Seconds;
+			}
 		}
 
 		void Advance(double Dt)

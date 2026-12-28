@@ -65,8 +65,12 @@ namespace
 		return FVector2D(Object.GetNumberField(TEXT("X")), Object.GetNumberField(TEXT("Y")));
 	}
 
-	/** No arrival point nor beacon of a zone is seen by a group of enemies standing at its places. */
-	void CheckArrivals(FAutomationTestBase& Test, const FJsonObject& Zone, const TMap<FString, double>& Ranges)
+	/**
+	 * No arrival point nor beacon of a zone is seen by a group of enemies standing at its places. The game puts each enemy of a
+	 * group `spread` away from its centre, in a direction of its own (Ceniza::GroupPosition), so the nearest any of them can be
+	 * to a spot is the distance to the centre less the spread. Returns how many pairs of spot and group were checked.
+	 */
+	int32 CheckArrivals(FAutomationTestBase& Test, const FJsonObject& Zone, const TMap<FString, double>& Ranges)
 	{
 		const FString ZoneId = Zone.GetStringField(TEXT("id"));
 		int32 Checked = 0;
@@ -75,14 +79,19 @@ namespace
 			const FJsonObject& Group = *GroupValue->AsObject();
 			const FString GroupId = Group.GetStringField(TEXT("id"));
 			double Farthest = 0.0;
+			FString FarSighted;
 			for (const TSharedPtr<FJsonValue>& Kind : Group.GetArrayField(TEXT("kinds")))
 			{
 				const double* Range = Ranges.Find(Kind->AsString());
 				if (!Test.TestNotNull(FString::Printf(TEXT("%s: %s is in Enemies.csv"), *GroupId, *Kind->AsString()), Range))
 				{
-					return;
+					return Checked;
 				}
-				Farthest = FMath::Max(Farthest, *Range);
+				if (*Range > Farthest)
+				{
+					Farthest = *Range;
+					FarSighted = Kind->AsString();
+				}
 			}
 			const double Seen = Group.GetNumberField(TEXT("spread")) + Farthest;
 			for (const TCHAR* Field : {TEXT("entries"), TEXT("beacons")})
@@ -92,13 +101,15 @@ namespace
 					const FJsonObject& Spot = *Value->AsObject();
 					const double Distance = FVector2D::Distance(SpotOf(Spot), SpotOf(Group));
 					++Checked;
-					Test.TestTrue(FString::Printf(TEXT("%s: %s of %s is out of sight of %s (%.0f > %.0f)"), *ZoneId,
-									  *Spot.GetStringField(TEXT("id")), Field, *GroupId, Distance, Seen),
+					Test.TestTrue(
+						FString::Printf(TEXT("%s: %s of %s is out of sight of %s, %s (%.0f > %.0f of range + %.0f of spread)"), *ZoneId,
+							*Spot.GetStringField(TEXT("id")), Field, *GroupId, *FarSighted, Distance, Farthest, Seen - Farthest),
 						Distance > Seen);
 				}
 			}
 		}
-		Test.TestTrue(FString::Printf(TEXT("%s has groups and arrival points to check"), *ZoneId), Checked > 0);
+		Test.TestTrue(FString::Printf(TEXT("%s has arrival points"), *ZoneId), !Zone.GetArrayField(TEXT("entries")).IsEmpty());
+		return Checked;
 	}
 } // namespace
 
@@ -111,14 +122,18 @@ bool FZoneArrivalSafetyTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	// The zones the rule is asked for.
-	TArray<FString> Missing = {TEXT("Bosque"), TEXT("Cienaga"), TEXT("Cueva")};
+	// Every zone of the data is checked. These must be there, and all but the village have enemies to check against.
+	TArray<FString> Missing = {TEXT("Lumbre"), TEXT("Bosque"), TEXT("Cienaga"), TEXT("Cueva")};
+	const TArray<FString> Wild = {TEXT("Bosque"), TEXT("Cienaga"), TEXT("Cueva")};
 	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("zones")))
 	{
 		const FJsonObject& Zone = *Value->AsObject();
-		if (Missing.Remove(Zone.GetStringField(TEXT("id"))) > 0)
+		const FString ZoneId = Zone.GetStringField(TEXT("id"));
+		Missing.Remove(ZoneId);
+		const int32 Checked = CheckArrivals(*this, Zone, Ranges);
+		if (Wild.Contains(ZoneId))
 		{
-			CheckArrivals(*this, Zone, Ranges);
+			TestTrue(FString::Printf(TEXT("%s has groups to check"), *ZoneId), Checked > 0);
 		}
 	}
 	TestEqual(TEXT("Every zone asked for is in the data"), Missing.Num(), 0);

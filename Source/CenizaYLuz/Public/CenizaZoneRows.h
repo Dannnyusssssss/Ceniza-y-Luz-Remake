@@ -118,6 +118,9 @@ struct CENIZAYLUZ_API FCenizaGuardianRow : public FTableRowBase
 	float Stalk = 0.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float Stage2Stalk = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float StalkMaxFactor = 0.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
@@ -134,6 +137,18 @@ struct CENIZAYLUZ_API FCenizaGuardianRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float RangedApproach = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float FarDistance = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float FarSpeed = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float FarStalk = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float FarSpikesLead = 0.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float SecondStageAt = 0.0f;
@@ -170,6 +185,9 @@ struct CENIZAYLUZ_API FCenizaGuardianRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FString Stage2;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FString Far;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float SweepWindup = 0.0f;

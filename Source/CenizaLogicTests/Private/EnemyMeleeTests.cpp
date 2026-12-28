@@ -2,6 +2,8 @@
 #include "CenizaEnemy.h"
 #include "CenizaTestFlags.h"
 
+#include <limits>
+
 #if WITH_DEV_AUTOMATION_TESTS
 
 using namespace Ceniza;
@@ -131,6 +133,46 @@ bool FBruteSlamTest::RunTest(const FString& Parameters)
 	Stay.Strikes = 0;
 	Stay.Tick();
 	TestEqual(TEXT("Outside the area it does not"), Stay.Strikes, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBruteImpactTest, "CenizaYLuz.Logic.Enemy.Brute.HurtsOnlyOnceTheBlowLands", CENIZA_LOGIC_TEST_FLAGS)
+bool FBruteImpactTest::RunTest(const FString& Parameters)
+{
+	FEnemyParams Params = CenizaTest::BruteParams();
+	Params.ImpactDelay = 0.0667;
+
+	FEnemyRun Stay(Params, FVector2D::ZeroVector, FVector2D(200.0, 0.0));
+	Stay.FinishSpawn();
+	Stay.TickUntil(EEnemyPhase::Active);
+	double Before = 0.0;
+	while (Stay.Strikes == 0 && Stay.Enemy.GetPhase() == EEnemyPhase::Active)
+	{
+		Before = Stay.Enemy.GetPhaseTime();
+		Stay.Tick();
+	}
+	TestEqual(TEXT("It lands"), Stay.Strikes, 1);
+	TestTrue(TEXT("Not before the fists"), Stay.Enemy.GetPhaseTime() >= Params.ImpactDelay && Before < Params.ImpactDelay);
+
+	// Who gets out before that takes nothing.
+	FEnemyRun Leave(Params, FVector2D::ZeroVector, FVector2D(200.0, 0.0));
+	Leave.FinishSpawn();
+	Leave.TickUntil(EEnemyPhase::Active);
+	Leave.Tick(3);
+	Leave.Context.PlayerPos = FVector2D(170.0, 400.0);
+	Leave.TickWhile(EEnemyPhase::Active);
+	TestEqual(TEXT("Out in time"), Leave.Strikes, 0);
+
+	for (const double Good : {0.0, 0.0667})
+	{
+		Params.ImpactDelay = Good;
+		TestTrue(FString::Printf(TEXT("%g is accepted"), Good), IsEnemyParamsValid(Params));
+	}
+	for (const double Bad : {-0.01, 0.18, 1.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()})
+	{
+		Params.ImpactDelay = Bad;
+		TestFalse(FString::Printf(TEXT("%g is refused"), Bad), IsEnemyParamsValid(Params));
+	}
 	return true;
 }
 

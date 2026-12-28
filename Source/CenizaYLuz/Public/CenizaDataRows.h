@@ -205,6 +205,10 @@ struct CENIZAYLUZ_API FCenizaEnemyRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float Active = 0.0f;
 
+	/** Time into Active before the blow can hurt, when it visibly lands. 0: from the start. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	float ImpactDelay = 0.0f;
+
 	/** Pause after the attack: the window to strike back. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float Recover = 0.0f;

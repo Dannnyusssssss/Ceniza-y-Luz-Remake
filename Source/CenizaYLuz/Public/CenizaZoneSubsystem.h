@@ -119,7 +119,7 @@ public:
 	/** For the HUD. False while the ability is not learnt; else the share of the wait left (1 just used) and the seconds. */
 	bool GetAbilityState(FName Ability, double& OutFractionLeft, double& OutSecondsLeft) const;
 
-	/** After falling: back to the last beacon with full life (the level may change). */
+	/** After falling: back to the last beacon, or else to the way into this zone, with full life (the level may change). */
 	void RespawnHero();
 
 	int32 GetSparks() const;

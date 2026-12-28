@@ -83,12 +83,26 @@ namespace Ceniza
 		Check.In(TEXT("speed"), P.Speed, 0.0, 1000.0);
 		Check.In(TEXT("awaken"), P.Awaken, 0.0, MaxSeconds);
 		Check.In(TEXT("stalk"), P.Stalk, 0.0, MaxSeconds);
+		Check.In(TEXT("stage2Stalk"), P.Stage2Stalk, 0.0, MaxSeconds);
 		Check.In(TEXT("stalkMaxFactor"), P.StalkMaxFactor, 1.0, 10.0);
 		Check.Above0(TEXT("stalkTurnRate"), P.StalkTurnRate);
 		Check.Above0(TEXT("windupTurnRate"), P.WindupTurnRate);
 		Check.In(TEXT("windupTrackShare"), P.WindupTrackShare, 0.0, 1.0);
 		Check.Above0(TEXT("sweepApproach"), P.SweepApproach);
 		Check.Above0(TEXT("rangedApproach"), P.RangedApproach);
+		Check.In(TEXT("farDistance"), P.FarDistance, FMath::Max(P.SweepApproach, P.Sweep.Reach), MaxMeasure);
+		if (!(P.FarDistance > P.SweepApproach))
+		{
+			OutErrors.Add(TEXT("Guardian farDistance must be above sweepApproach"));
+		}
+		Check.In(TEXT("farSpeed"), P.FarSpeed, P.Speed, 1000.0);
+		Check.Above0(TEXT("farStalk"), P.FarStalk);
+		Check.In(TEXT("farStalk"), P.FarStalk, 0.0, P.Stalk);
+		Check.In(TEXT("farSpikesLead"), P.FarSpikesLead, 0.0, 2.0);
+		if (P.Far.IsEmpty() || P.Far.Num() > MaxGuardianPattern || P.Far.Contains(EGuardianAttack::Sweep))
+		{
+			OutErrors.Add(TEXT("Guardian patterns.far: 1 to 16 attacks, none of them the sweep"));
+		}
 		Check.In(TEXT("secondStageAt"), P.SecondStageAt, 0.05, 0.95);
 		Check.In(TEXT("shielding"), P.Shielding, 0.0, MaxSeconds);
 		Check.In(TEXT("stagger"), P.Stagger, 0.0, MaxSeconds);

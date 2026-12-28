@@ -91,7 +91,7 @@ bool FEnemyRowColumnsTest::RunTest(const FString& Parameters)
 	CheckEnemyColumns(*this, FCenizaEnemyRow::StaticStruct(),
 		{{TEXT("NameKey"), Name}, {TEXT("Behavior"), Name}, {TEXT("MaxHealth"), Float}, {TEXT("Radius"), Float}, {TEXT("Speed"), Float},
 			{TEXT("DetectRange"), Float}, {TEXT("AttackRange"), Float}, {TEXT("Windup"), Float}, {TEXT("Active"), Float},
-			{TEXT("Recover"), Float}, {TEXT("Damage"), Int}, {TEXT("HitRadius"), Float},
+			{TEXT("ImpactDelay"), Float}, {TEXT("Recover"), Float}, {TEXT("Damage"), Int}, {TEXT("HitRadius"), Float},
 			{TEXT("Staggerable"), FBoolProperty::StaticClass()}, {TEXT("KnockbackTaken"), Float}, {TEXT("SparksMin"), Int},
 			{TEXT("SparksMax"), Int}, {TEXT("LungeSpeed"), Float}, {TEXT("CircleRadius"), Float}, {TEXT("CircleTimeMin"), Float},
 			{TEXT("CircleTimeMax"), Float}, {TEXT("DashSpeed"), Float}, {TEXT("SlamReach"), Float}, {TEXT("PreferredRangeMin"), Float},

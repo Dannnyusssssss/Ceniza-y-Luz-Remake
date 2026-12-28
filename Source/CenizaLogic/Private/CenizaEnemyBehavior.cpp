@@ -137,7 +137,8 @@ namespace Ceniza
 				MoveVelocity = AttackDirection * (Behavior == EEnemyBehavior::Charger ? Params.LungeSpeed : Params.DashSpeed);
 				bCommitted = true;
 			}
-			if (bCanStrike && !bStrikeDone && Params.HitRadius > 0.0)
+			// The blow hurts once it has landed, not from the first frame of the attack.
+			if (bCanStrike && !bStrikeDone && Params.HitRadius > 0.0 && EnemyTimeReached(PhaseTime, Params.ImpactDelay))
 			{
 				const FVector2D HitPoint = Behavior == EEnemyBehavior::Brute ? TargetPoint : Position;
 				if (FVector2D::Distance(HitPoint, Context.PlayerPos) <= Params.HitRadius + Context.PlayerRadius)

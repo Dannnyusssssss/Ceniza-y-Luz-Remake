@@ -204,12 +204,17 @@ namespace CenizaWorldData
 			Out.Speed = Row.Speed;
 			Out.Awaken = Row.Awaken;
 			Out.Stalk = Row.Stalk;
+			Out.Stage2Stalk = Row.Stage2Stalk;
 			Out.StalkMaxFactor = Row.StalkMaxFactor;
 			Out.StalkTurnRate = Row.StalkTurnRate;
 			Out.WindupTurnRate = Row.WindupTurnRate;
 			Out.WindupTrackShare = Row.WindupTrackShare;
 			Out.SweepApproach = Row.SweepApproach;
 			Out.RangedApproach = Row.RangedApproach;
+			Out.FarDistance = Row.FarDistance;
+			Out.FarSpeed = Row.FarSpeed;
+			Out.FarStalk = Row.FarStalk;
+			Out.FarSpikesLead = Row.FarSpikesLead;
 			Out.SecondStageAt = Row.SecondStageAt;
 			Out.Shielding = Row.Shielding;
 			Out.Stagger = Row.Stagger;
@@ -244,7 +249,7 @@ namespace CenizaWorldData
 			Out.Shards.Speed = Row.ShardsSpeed;
 			Out.Shards.Radius = Row.ShardsRadius;
 			Out.Shards.Lifetime = Row.ShardsLifetime;
-			return ParsePattern(Row.Stage1, Out.Stage1) && ParsePattern(Row.Stage2, Out.Stage2);
+			return ParsePattern(Row.Stage1, Out.Stage1) && ParsePattern(Row.Stage2, Out.Stage2) && ParsePattern(Row.Far, Out.Far);
 		}
 	} // namespace
 

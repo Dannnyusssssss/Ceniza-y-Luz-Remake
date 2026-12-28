@@ -113,7 +113,7 @@ Hud.BossStagger,Coraza rota: ¡ahora!
 Hud.BossVeil,Velo: enciende los braseros ({0} de {1})
 Hud.BossVeilBroken,Velo roto: ¡ahora!
 Death.Title,Has caído
-Death.Text,La Bruma te ha vencido esta vez. Vuelves al último faro con todo lo que llevabas.
+Death.Text,La Bruma te ha vencido esta vez. Vuelves al último lugar seguro con todo lo que llevabas.
 Death.ArenaText,La Bruma te ha vencido esta vez. Vuelve a intentarlo desde el comienzo de la oleada.
 Death.Retry,Reintentar
 Death.ToStart,Volver al inicio

@@ -80,6 +80,7 @@ namespace CenizaWorldData
 
 			Ceniza::FPulseParams& Pulse = Out.Pulse;
 			Pulse.Cooldown = Read(TEXT("Pulse.Cooldown"), 0.0);
+			Pulse.CombatCooldown = Read(TEXT("Pulse.CombatCooldown"), 0.0);
 			Pulse.Speed = Read(TEXT("Pulse.Speed"), 0.0);
 			Pulse.Range = Read(TEXT("Pulse.Range"), 0.0);
 			Pulse.Radius = Read(TEXT("Pulse.Radius"), 0.0);
@@ -295,13 +296,14 @@ namespace CenizaWorldData
 
 	void GetRequiredRows(TArray<FName>& Out)
 	{
-		for (const TCHAR* Name : {TEXT("Beacon.HealFraction"), TEXT("Potion.HealQuarters"), TEXT("Shop.SellFactor"),
-				 TEXT("Temple.OverflowSparks"), TEXT("Talisman.DodgeCooldownFactor"), TEXT("Heart.FragmentsPerHeart"),
-				 TEXT("Interact.Reach"), TEXT("Interact.ExtraReach"), TEXT("Interact.GateReachFactor"), TEXT("Interact.BlockReachFactor"),
-				 TEXT("Interact.AltarExtraReach"), TEXT("Spark.MagnetRadius"), TEXT("Spark.MagnetSpeed"), TEXT("Spark.PickupRadius"),
-				 TEXT("Spark.SettleTime"), TEXT("Spark.Lifetime"), TEXT("Spark.BurstSpeed"), TEXT("Pulse.Cooldown"), TEXT("Pulse.Speed"),
-				 TEXT("Pulse.Range"), TEXT("Pulse.Radius"), TEXT("Pulse.Damage"), TEXT("Pulse.AimHalfAngle"), TEXT("Pulse.PieceRadius"),
-				 TEXT("Pulse.ShotHeight"), TEXT("Dash.Cooldown"), TEXT("Dash.Distance"), TEXT("Dash.Duration"), TEXT("Dash.MinDistance")})
+		for (const TCHAR* Name :
+			{TEXT("Beacon.HealFraction"), TEXT("Potion.HealQuarters"), TEXT("Shop.SellFactor"), TEXT("Temple.OverflowSparks"),
+				TEXT("Talisman.DodgeCooldownFactor"), TEXT("Heart.FragmentsPerHeart"), TEXT("Interact.Reach"), TEXT("Interact.ExtraReach"),
+				TEXT("Interact.GateReachFactor"), TEXT("Interact.BlockReachFactor"), TEXT("Interact.AltarExtraReach"),
+				TEXT("Spark.MagnetRadius"), TEXT("Spark.MagnetSpeed"), TEXT("Spark.PickupRadius"), TEXT("Spark.SettleTime"),
+				TEXT("Spark.Lifetime"), TEXT("Spark.BurstSpeed"), TEXT("Pulse.Cooldown"), TEXT("Pulse.CombatCooldown"), TEXT("Pulse.Speed"),
+				TEXT("Pulse.Range"), TEXT("Pulse.Radius"), TEXT("Pulse.Damage"), TEXT("Pulse.AimHalfAngle"), TEXT("Pulse.PieceRadius"),
+				TEXT("Pulse.ShotHeight"), TEXT("Dash.Cooldown"), TEXT("Dash.Distance"), TEXT("Dash.Duration"), TEXT("Dash.MinDistance")})
 		{
 			Out.Add(Name);
 		}

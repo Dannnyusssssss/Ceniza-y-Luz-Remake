@@ -44,9 +44,9 @@ namespace Ceniza
 	bool IsEnemyParamsValid(const FEnemyParams& P)
 	{
 		const bool bCommon = Positive(P.MaxHealth) && Positive(P.Radius) && Positive(P.Speed) && Positive(P.DetectRange) &&
-							 Positive(P.AttackRange) && Positive(P.Windup) && Positive(P.Active) && NotNegative(P.Recover) &&
-							 NotNegative(P.Damage) && NotNegative(P.HitRadius) && NotNegative(P.KnockbackTaken) && P.SparksMin >= 0 &&
-							 P.SparksMax >= P.SparksMin;
+							 Positive(P.AttackRange) && Positive(P.Windup) && Positive(P.Active) && NotNegative(P.ImpactDelay) &&
+							 P.ImpactDelay < P.Active && NotNegative(P.Recover) && NotNegative(P.Damage) && NotNegative(P.HitRadius) &&
+							 NotNegative(P.KnockbackTaken) && P.SparksMin >= 0 && P.SparksMax >= P.SparksMin;
 		if (!bCommon)
 		{
 			return false;

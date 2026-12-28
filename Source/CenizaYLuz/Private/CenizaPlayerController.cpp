@@ -374,7 +374,7 @@ void ACenizaPlayerController::RetryAfterDeath()
 	UCenizaZoneSubsystem* Zone = GetWorld()->GetSubsystem<UCenizaZoneSubsystem>();
 	if (Zone && Zone->IsInZone())
 	{
-		// The zone puts the character back at its beacon (the level may change).
+		// The zone puts the character back at its last safe place (the level may change).
 		Zone->RespawnHero();
 		return;
 	}

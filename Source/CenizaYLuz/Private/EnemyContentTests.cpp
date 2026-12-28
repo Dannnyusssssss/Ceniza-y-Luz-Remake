@@ -154,15 +154,15 @@ bool FEnemyClipTimingTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s: the rising clip lasts Enemy.SpawnTime"), KindName),
 			FMath::Abs(Spawn->GetPlayLength() - Rules.SpawnTime) <= EnemyClipTolerance);
 
-		// Impact where the harmful part starts (the start of the clip) and ActiveEnd where it ends (Active later).
+		// The clip starts with Active: Impact where the blow can first hurt (ImpactDelay) and ActiveEnd where Active ends.
 		const double Impact = NotifyTime(*Attack, TEXT("Impact"));
 		const double ActiveEnd = NotifyTime(*Attack, TEXT("ActiveEnd"));
 		TestTrue(FString::Printf(TEXT("%s: the attack has an Impact notify"), KindName), Impact >= 0.0);
 		TestTrue(FString::Printf(TEXT("%s: the attack has an ActiveEnd notify"), KindName), ActiveEnd >= 0.0);
-		TestTrue(FString::Printf(TEXT("%s: Impact is at the start of the attack, to within a frame"), KindName),
-			FMath::Abs(Impact) <= EnemyClipTolerance);
-		TestTrue(FString::Printf(TEXT("%s: ActiveEnd comes Active seconds after Impact, to within a frame"), KindName),
-			FMath::Abs((ActiveEnd - Impact) - Row->Active) <= EnemyClipTolerance);
+		TestTrue(FString::Printf(TEXT("%s: Impact comes ImpactDelay into the attack, to within a frame"), KindName),
+			FMath::Abs(Impact - Row->ImpactDelay) <= EnemyClipTolerance);
+		TestTrue(FString::Printf(TEXT("%s: ActiveEnd comes Active seconds into the attack, to within a frame"), KindName),
+			FMath::Abs(ActiveEnd - Row->Active) <= EnemyClipTolerance);
 	}
 	return true;
 }

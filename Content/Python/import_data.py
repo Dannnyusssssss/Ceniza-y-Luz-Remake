@@ -40,7 +40,7 @@ QUALITY_NAMES = ["Low", "Medium", "High", "Epic"]
 TEXT_COLS = ["Key", "SourceString"]
 BEHAVIORS = ("Charger", "Circler", "Brute", "Shooter")
 ENEMY_COLS = ["Name", "NameKey", "Behavior", "MaxHealth", "Radius", "Speed", "DetectRange", "AttackRange", "Windup", "Active",
-              "Recover", "Damage", "HitRadius", "Staggerable", "KnockbackTaken", "SparksMin", "SparksMax", "LungeSpeed",
+              "ImpactDelay", "Recover", "Damage", "HitRadius", "Staggerable", "KnockbackTaken", "SparksMin", "SparksMax", "LungeSpeed",
               "CircleRadius", "CircleTimeMin", "CircleTimeMax", "DashSpeed", "SlamReach", "PreferredRangeMin",
               "PreferredRangeMax", "ProjectileSpeed", "ProjectileRadius", "ProjectileLifetime", "BodyColor", "AccentColor",
               "GlowColor"]

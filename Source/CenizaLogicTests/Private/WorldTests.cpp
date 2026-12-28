@@ -101,12 +101,52 @@ CENIZA_WORLD_TEST(FBeaconRespawnTest, "CenizaYLuz.Logic.Beacon.FallingKeepsSpark
 	return true;
 }
 
-CENIZA_WORLD_TEST(FBeaconNoneTest, "CenizaYLuz.Logic.Beacon.BeforeAnyBeaconBackToTheStart")
+CENIZA_WORLD_TEST(FBeaconNoneTest, "CenizaYLuz.Logic.Beacon.BeforeAnyBeaconBackToTheWayIntoTheZone")
 {
 	const FGameCatalog Catalog = MakeCatalog();
 	FProgress Progress = NewProgress(Catalog, TEXT("Alba"));
 	EnterZone(Progress, Catalog, {TEXT("Woods"), TEXT("FromVillage")});
+	Progress.Quarters = 1;
+	const FRespawnResult Result = Respawn(Progress, Catalog);
+	TestTrue(TEXT("Where the zone was come into"), Result.Place == FPlace{TEXT("Woods"), TEXT("FromVillage")});
+	TestTrue(TEXT("And it is noted"), Progress.Place == Result.Place);
+	TestEqual(TEXT("Full life"), Progress.Quarters, MaxQuarters(Progress, Catalog));
+	TestTrue(TEXT("Enemies back"), Result.bResetEnemies);
+	return true;
+}
+
+CENIZA_WORLD_TEST(FBeaconNewGameTest, "CenizaYLuz.Logic.Beacon.ANewGameComesBackToTheStart")
+{
+	const FGameCatalog Catalog = MakeCatalog();
+	FProgress Progress = NewProgress(Catalog, TEXT("Alba"));
 	TestTrue(TEXT("Start"), Respawn(Progress, Catalog).Place == FPlace{TEXT("Village"), TEXT("Start")});
+	return true;
+}
+
+CENIZA_WORLD_TEST(FBeaconBadPlaceTest, "CenizaYLuz.Logic.Beacon.AnUnknownPlaceComesBackToTheStart")
+{
+	const FGameCatalog Catalog = MakeCatalog();
+	const FPlace Start{TEXT("Village"), TEXT("Start")};
+	FProgress Progress = NewProgress(Catalog, TEXT("Alba"));
+	Progress.Place = {TEXT("Woods"), TEXT("Nowhere")};
+	TestTrue(TEXT("Unknown arrival point"), Respawn(Progress, Catalog).Place == Start);
+	Progress.Place = {TEXT("Woods"), TEXT("Plaza")};
+	TestTrue(TEXT("Arrival point of another zone"), Respawn(Progress, Catalog).Place == Start);
+	Progress.Place = {TEXT("Moon"), TEXT("Start")};
+	TestTrue(TEXT("Unknown zone"), Respawn(Progress, Catalog).Place == Start);
+	Progress.Place = FPlace();
+	Progress.Beacon = TEXT("B.Nope");
+	TestTrue(TEXT("No place and an unknown beacon"), Respawn(Progress, Catalog).Place == Start);
+	return true;
+}
+
+CENIZA_WORLD_TEST(FBeaconOverZoneTest, "CenizaYLuz.Logic.Beacon.ABeaconWinsOverTheWayIntoAnotherZone")
+{
+	const FGameCatalog Catalog = MakeCatalog();
+	FProgress Progress = NewProgress(Catalog, TEXT("Alba"));
+	RestAtBeacon(Progress, Catalog, TEXT("B.Plaza"), 8);
+	EnterZone(Progress, Catalog, {TEXT("Woods"), TEXT("FromVillage")});
+	TestTrue(TEXT("The beacon"), Respawn(Progress, Catalog).Place == FPlace{TEXT("Village"), TEXT("Plaza")});
 	return true;
 }
 

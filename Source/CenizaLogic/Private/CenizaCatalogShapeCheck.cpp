@@ -39,6 +39,7 @@ namespace Ceniza
 				}
 				const FPulseParams& Pulse = Catalog.Pulse;
 				InRange(TEXT("Pulse.Cooldown"), Pulse.Cooldown, 0.2, 10.0);
+				InRange(TEXT("Pulse.CombatCooldown"), Pulse.CombatCooldown, FMath::Max(Pulse.Cooldown, 0.2), 10.0);
 				InRange(TEXT("Pulse.Speed"), Pulse.Speed, 500.0, 6000.0);
 				InRange(TEXT("Pulse.Range"), Pulse.Range, 500.0, 4000.0);
 				InRange(TEXT("Pulse.Radius"), Pulse.Radius, 5.0, 100.0);

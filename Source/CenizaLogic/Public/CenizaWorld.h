@@ -78,7 +78,10 @@ namespace Ceniza
 	/** Rests at a beacon: heals from CurrentQuarters, remembers it as the place to come back to and asks to save. */
 	CENIZALOGIC_API FRestResult RestAtBeacon(FProgress& Progress, const FGameCatalog& Catalog, FName Beacon, int32 CurrentQuarters);
 
-	/** After falling: back to the last beacon (or the start) with full life. Sparks and items are kept. */
+	/**
+	 * After falling: back to the last beacon; before the first one, to the arrival point the current zone was come into by (or
+	 * the start if that is not a real one). Full life; sparks and items are kept.
+	 */
 	CENIZALOGIC_API FRespawnResult Respawn(FProgress& Progress, const FGameCatalog& Catalog);
 
 	/** How the villagers see the adventure. */

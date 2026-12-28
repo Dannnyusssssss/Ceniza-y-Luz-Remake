@@ -23,7 +23,7 @@ CHEST_COLS = ["Name", "Zone", "Item", "Amount"]
 NPC_COLORS = ["SkinColor", "HairColor", "EyesColor", "IrisColor", "OutfitColor", "OutfitDarkColor", "AccentColor",
               "PantsColor", "BootsColor"]
 NPC_COLS = ["Name", "NameKey", "RoleKey", "Model", "HeightScale"] + NPC_COLORS
-NPC_MODELS = ("Villager", "Oren")
+NPC_MODELS = ("Ilse", "Teo", "Mara", "Oren")
 DIALOGUE_COLS = ["Name", "Npc", "State", "Line", "Speaker", "TextKeyAlba", "TextKeyCiro"]
 STATES = ("Before", "After", "Finished")
 FLAGS = ("BladeTaken", "GameCompleted")
@@ -40,10 +40,10 @@ ATTACKS = ("sweep", "spikes", "shards")
 MAX_PATTERN = 16
 SHAPE_COLS = ["Name", "Zone", "Kind", "Ref", "X", "Y", "HalfX", "HalfY", "Height"]
 # Guardian.json: its numbers and, per attack, the ones of each. The game checks their ranges when it loads them.
-GUARDIAN_NUMBERS = ("maxHealth", "radius", "speed", "awaken", "stalk", "stalkMaxFactor", "stalkTurnRate",
+GUARDIAN_NUMBERS = ("maxHealth", "radius", "speed", "awaken", "stalk", "stage2Stalk", "stalkMaxFactor", "stalkTurnRate",
                     "windupTurnRate", "windupTrackShare", "sweepApproach", "rangedApproach", "secondStageAt",
                     "shielding", "stagger", "staggerDamageFactor", "armorDownTime", "dissolve", "dashHitMargin",
-                    "leaveMargin")
+                    "leaveMargin", "farDistance", "farSpeed", "farStalk", "farSpikesLead")
 GUARDIAN_WHOLE = ("sparksMin", "sparksMax")
 ATTACK_TIMES = ("windup", "active", "recover", "damage")
 ATTACK_NUMBERS = {"sweep": ("reach", "halfArc"), "spikes": ("radius", "count", "spread", "edgeMargin"),
@@ -370,7 +370,7 @@ class _Checker:
                 bad.append(key)
             cols.append(column(key))
             row.append(value)
-        for stage in ("stage1", "stage2"):
+        for stage in ("stage1", "stage2", "far"):
             names = patterns.get(stage)
             if not isinstance(names, list) or not 1 <= len(names) <= MAX_PATTERN or any(n not in ATTACKS for n in names):
                 bad.append("patterns." + stage)

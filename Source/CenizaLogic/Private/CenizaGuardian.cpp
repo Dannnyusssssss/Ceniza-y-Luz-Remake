@@ -62,6 +62,10 @@ namespace Ceniza
 		Health = Params.MaxHealth;
 		Stage = 1;
 		PatternIndex = 0;
+		FarIndex = 0;
+		TrailNext = 0;
+		TrailCount = 0;
+		PlayerPace = FVector2D::ZeroVector;
 		LastSwing = 0;
 		LastShot = 0;
 		ArmorDown = 0.0;
@@ -134,6 +138,7 @@ namespace Ceniza
 		PreviousYaw = Yaw;
 		PreviousPosition = Position;
 		Time += Dt;
+		TrackPlayer(Dt, PlayerPos);
 		const bool bInside = !IsUsableBox(Room) || Room.IsInsideOrOn(PlayerPos);
 
 		if (Phase == EGuardianPhase::Dormant)
@@ -231,6 +236,27 @@ namespace Ceniza
 		}
 	}
 
+	void FGuardian::TrackPlayer(double Dt, const FVector2D& PlayerPos)
+	{
+		PlayerPace = FVector2D::ZeroVector;
+		if (TrailCount == GuardianPaceSteps)
+		{
+			const FVector2D Pace = (PlayerPos - Trail[TrailNext]) / (GuardianPaceSteps * Dt);
+			if (Pace.SizeSquared() <= FMath::Square(MaxGuardianLeadSpeed))
+			{
+				PlayerPace = Pace;
+			}
+		}
+		Trail[TrailNext] = PlayerPos;
+		TrailNext = (TrailNext + 1) % GuardianPaceSteps;
+		TrailCount = FMath::Min(TrailCount + 1, GuardianPaceSteps);
+	}
+
+	bool FGuardian::IsFar(double Distance) const
+	{
+		return Params.FarDistance > 0.0 && !Params.Far.IsEmpty() && Distance > Params.FarDistance;
+	}
+
 	EGuardianAttack FGuardian::NextAttack() const
 	{
 		const TArray<EGuardianAttack>& List = Pattern();
@@ -244,30 +270,51 @@ namespace Ceniza
 		double Distance = FVector2D::Distance(PlayerPos, Position);
 		if (Distance > Wanted)
 		{
-			Position = InsideRoom(Room, Position + (PlayerPos - Position) / Distance * (Params.Speed * Dt), Params.Radius);
+			const double Speed = IsFar(Distance) ? Params.FarSpeed : Params.Speed;
+			Position = InsideRoom(Room, Position + (PlayerPos - Position) / Distance * (Speed * Dt), Params.Radius);
 			Distance = FVector2D::Distance(PlayerPos, Position);
 		}
-		if (IsOver(Time, Params.Stalk) && (Distance <= Wanted || IsOver(Time, Params.Stalk * Params.StalkMaxFactor)))
+		// Far away it does not wait to get there: it answers at range.
+		if (IsFar(Distance))
 		{
-			StartAttack(PlayerPos, StepIndex, Events);
+			if (IsOver(Time, Params.FarStalk))
+			{
+				StartAttack(true, PlayerPos, StepIndex, Events);
+			}
+			return;
+		}
+		const double Pause = Stage == 1 ? Params.Stalk : Params.Stage2Stalk;
+		if (IsOver(Time, Pause) && (Distance <= Wanted || IsOver(Time, Pause * Params.StalkMaxFactor)))
+		{
+			StartAttack(false, PlayerPos, StepIndex, Events);
 		}
 	}
 
-	void FGuardian::StartAttack(const FVector2D& PlayerPos, int64 StepIndex, TArray<FLogicEvent>& Events)
+	void FGuardian::StartAttack(bool bFromAfar, const FVector2D& PlayerPos, int64 StepIndex, TArray<FLogicEvent>& Events)
 	{
-		Attack = NextAttack();
-		++PatternIndex;
+		if (bFromAfar)
+		{
+			Attack = Params.Far[FarIndex % Params.Far.Num()];
+			++FarIndex;
+		}
+		else
+		{
+			Attack = NextAttack();
+			++PatternIndex;
+		}
 		bStruck = false;
 		Spikes.Reset();
 		if (Attack == EGuardianAttack::Spikes)
 		{
-			// One where the player is and the rest around, all inside the room.
+			// One where the player is (from afar, where it is heading) and the rest around, all inside the room.
 			const int32 Count = FMath::Clamp(Params.Spikes.Count, 1, MaxGuardianCount);
-			Spikes.Add(PlayerPos);
+			const FVector2D Centre =
+				bFromAfar ? InsideRoom(Room, PlayerPos + PlayerPace * Params.FarSpikesLead, Params.Spikes.EdgeMargin) : PlayerPos;
+			Spikes.Add(Centre);
 			for (int32 Index = 1; Index < Count; ++Index)
 			{
 				const double Angle = static_cast<double>(Index) / (Count - 1) * UE_DOUBLE_TWO_PI + 0.6;
-				const FVector2D Around = PlayerPos + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Params.Spikes.Spread;
+				const FVector2D Around = Centre + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Params.Spikes.Spread;
 				Spikes.Add(InsideRoom(Room, Around, Params.Spikes.EdgeMargin));
 			}
 		}
@@ -367,6 +414,7 @@ namespace Ceniza
 			Stage = 2;
 			bArmored = true;
 			PatternIndex = 0;
+			FarIndex = 0;
 			Spikes.Reset();
 			Enter(EGuardianPhase::Shielding);
 			Emit(ELogicEventType::BossStage, StepIndex, Events, 2.0f);

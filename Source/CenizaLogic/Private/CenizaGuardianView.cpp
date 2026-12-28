@@ -178,7 +178,15 @@ namespace Ceniza
 		if (bOwnClock)
 		{
 			const double Length = LengthOf(Next.Clip);
-			Clock = bChanged ? 0.0 : Clock + Dt;
+			// Coming faster than its walk (from afar), the walk plays faster too, so the feet do not slide.
+			double Rate = 1.0;
+			const FGuardianParams& Params = Guardian.GetParams();
+			if (Next.Clip == EGuardianClip::Move && Params.Speed > 0.0)
+			{
+				const double Moved = FVector2D::Distance(Guardian.GetPosition(), Guardian.GetPreviousPosition());
+				Rate = FMath::Clamp(Moved / (Params.Speed * Dt), 1.0, FMath::Max(Params.FarSpeed / Params.Speed, 1.0));
+			}
+			Clock = bChanged ? 0.0 : Clock + Dt * Rate;
 			Next.Time = Length > 0.0 ? FMath::Fmod(Clock, Length) : 0.0;
 		}
 		if (bChanged)

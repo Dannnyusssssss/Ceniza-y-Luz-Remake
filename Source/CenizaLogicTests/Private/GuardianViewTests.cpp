@@ -120,6 +120,20 @@ CENIZA_WORLD_TEST(FGuardianViewClipsTest, "CenizaYLuz.Logic.GuardianView.EachPha
 	return true;
 }
 
+CENIZA_WORLD_TEST(FGuardianViewFarWalkTest, "CenizaYLuz.Logic.GuardianView.ItWalksFasterWhenItHurries")
+{
+	FShow Show;
+	// Just far enough, at the other end of the room.
+	Show.Fight.Player = FVector2D(350.0, 0.0);
+	TestTrue(TEXT("Stalks"), Show.RunUntil(EGuardianPhase::Stalk));
+	Show.Tick();
+	Show.Tick();
+	const FGuardianParams& Params = Show.Fight.Boss.GetParams();
+	TestTrue(TEXT("Walking"), Show.Animator.GetClip() == EGuardianClip::Move);
+	TestEqual(TEXT("At the pace of its feet"), Show.Animator.GetPose().Layers[0].Time, TestDt * Params.FarSpeed / Params.Speed, 1.0e-6);
+	return true;
+}
+
 CENIZA_WORLD_TEST(FGuardianViewHurtTest, "CenizaYLuz.Logic.GuardianView.AWoundNeverCutsAWarning")
 {
 	FShow Show;

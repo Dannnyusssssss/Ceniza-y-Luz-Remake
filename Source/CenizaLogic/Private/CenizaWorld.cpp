@@ -174,8 +174,14 @@ namespace Ceniza
 
 	FRespawnResult Respawn(FProgress& Progress, const FGameCatalog& Catalog)
 	{
-		const FBeaconDef* Beacon = Catalog.FindBeacon(Progress.Beacon);
-		Progress.Place = Beacon ? FPlace{Beacon->Zone, Beacon->Entry} : FPlace{Catalog.StartZone, Catalog.StartEntry};
+		if (const FBeaconDef* Beacon = Catalog.FindBeacon(Progress.Beacon))
+		{
+			Progress.Place = {Beacon->Zone, Beacon->Entry};
+		}
+		else if (!HasArrivalPoint(Catalog, Progress.Place))
+		{
+			Progress.Place = {Catalog.StartZone, Catalog.StartEntry};
+		}
 		Progress.Quarters = MaxQuarters(Progress, Catalog);
 		FRespawnResult Result;
 		Result.Place = Progress.Place;

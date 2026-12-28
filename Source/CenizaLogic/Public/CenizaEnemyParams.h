@@ -39,6 +39,8 @@ namespace Ceniza
 		/** Warning before the attack, then the harmful part, then the pause that lets the player counterattack. */
 		double Windup = 0.0;
 		double Active = 0.0;
+		/** Seconds into Active before the blow can hurt: when it visibly lands. 0 = from the start. */
+		double ImpactDelay = 0.0;
 		double Recover = 0.0;
 		double Damage = 0.0;
 		/** Radius of the harmful area around the hit point. 0 = the attack does not hurt by contact (the Shooter). */

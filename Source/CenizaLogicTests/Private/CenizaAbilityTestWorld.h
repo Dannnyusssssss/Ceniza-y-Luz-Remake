@@ -20,7 +20,7 @@ namespace CenizaAbilityTest
 
 	inline FPulseParams PulseNumbers()
 	{
-		return {1.1, 2200.0, 2000.0, 32.0, 14.0, 0.3, 70.0, 110.0};
+		return {1.1, 2.2, 2200.0, 2000.0, 32.0, 14.0, 0.3, 70.0, 110.0};
 	}
 
 	inline FDashParams DashNumbers()
@@ -36,12 +36,17 @@ namespace CenizaAbilityTest
 		P.Speed = 210.0;
 		P.Awaken = 1.8;
 		P.Stalk = 1.3;
+		P.Stage2Stalk = 0.9;
 		P.StalkMaxFactor = 3.0;
 		P.StalkTurnRate = 2.4;
 		P.WindupTurnRate = 2.0;
 		P.WindupTrackShare = 0.6;
 		P.SweepApproach = 360.0;
 		P.RangedApproach = 700.0;
+		P.FarDistance = 600.0;
+		P.FarSpeed = 420.0;
+		P.FarStalk = 0.7;
+		P.FarSpikesLead = 0.9;
 		P.SecondStageAt = 0.5;
 		P.Shielding = 1.8;
 		P.Stagger = 3.2;
@@ -54,6 +59,7 @@ namespace CenizaAbilityTest
 		P.SparksMax = 60;
 		P.Stage1 = {EGuardianAttack::Sweep, EGuardianAttack::Sweep, EGuardianAttack::Spikes};
 		P.Stage2 = {EGuardianAttack::Shards, EGuardianAttack::Sweep, EGuardianAttack::Spikes};
+		P.Far = {EGuardianAttack::Shards, EGuardianAttack::Spikes};
 		P.Sweep.Windup = 1.15;
 		P.Sweep.Active = 0.45;
 		P.Sweep.Recover = 1.5;

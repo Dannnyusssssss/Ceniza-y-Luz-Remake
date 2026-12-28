@@ -57,6 +57,8 @@ namespace Ceniza
 		FVector2D Previous = FVector2D::ZeroVector;
 		FVector2D Direction = FVector2D(1.0, 0.0);
 		double Travelled = 0.0;
+		/** Seconds since it was fired. */
+		double Age = 0.0;
 		double Damage = 0.0;
 		/** Projectiles it has cut already, so one that lingers is not reported again. */
 		TArray<int32, TInlineAllocator<4>> Cut;
@@ -102,7 +104,8 @@ namespace Ceniza
 
 		/**
 		 * Advances Dt seconds: the wait and the shots. Solids are walls, shut gates and solid pieces. Hits are appended to
-		 * OutHits (the caller clears it). Reports PulseEnded and, on a hit, FlashRequested.
+		 * OutHits (the caller clears it). A hit on an enemy or a boss (also one its armour stops) makes the wait the longer
+		 * combat one. Reports PulseEnded and, on a hit, FlashRequested.
 		 */
 		void Advance(double Dt, const FPulseParams& Params, TConstArrayView<FBox2D> Solids, TConstArrayView<FPulseTarget> Targets,
 			int64 Step, TArray<FLogicEvent>& Events, TArray<FPulseHit>& OutHits);

@@ -1,5 +1,7 @@
 #include "CenizaGuardianTestFight.h"
 
+#include <limits>
+
 #if WITH_DEV_AUTOMATION_TESTS
 
 using namespace Ceniza;
@@ -70,7 +72,11 @@ CENIZA_WORLD_TEST(FGuardianSweepTest, "CenizaYLuz.Logic.Guardian.SweepWarnsStrik
 
 CENIZA_WORLD_TEST(FGuardianSpikesTest, "CenizaYLuz.Logic.Guardian.SpikesMarkTheGroundInsideTheRoom")
 {
+	// Its usual pattern: nowhere in this small room counts as far away.
+	FGameCatalog Catalog = MakeAbilityCatalog();
+	Catalog.Guardian.FarDistance = 5000.0;
 	FFight Fight;
+	Fight.Boss.Setup(Catalog.Guardian, Catalog.BossRooms[0], false, BossId);
 	// In a corner of the room, so the spikes around would fall outside it.
 	Fight.Player = FVector2D(1490.0, 790.0);
 	for (int32 Index = 0; Index < 3; ++Index)
@@ -115,6 +121,72 @@ CENIZA_WORLD_TEST(FGuardianStageTest, "CenizaYLuz.Logic.Guardian.SecondStageAtHa
 	TestEqual(TEXT("Starts with shards"), static_cast<int32>(Fight.Boss.GetAttack()), static_cast<int32>(EGuardianAttack::Shards));
 	Fight.RunUntil(EGuardianPhase::Recover);
 	TestEqual(TEXT("A fan of five"), Fight.Shards, 5);
+	return true;
+}
+
+namespace
+{
+	/** From the start of a wait to the next warning, with the player where it is. */
+	double SecondsUntilWarning(FFight& Fight)
+	{
+		int32 Ticks = 0;
+		while (Fight.Boss.GetPhase() == EGuardianPhase::Stalk && Ticks < 6000)
+		{
+			Fight.Tick();
+			++Ticks;
+		}
+		return Ticks * TestDt;
+	}
+} // namespace
+
+CENIZA_WORLD_TEST(FGuardianStagePauseTest, "CenizaYLuz.Logic.Guardian.TheSecondStageWaitsLessBetweenAttacks")
+{
+	FFight Fight;
+	const FGuardianParams Params = GuardianNumbers();
+	TestTrue(TEXT("First wait"), Fight.RunUntil(EGuardianPhase::Stalk));
+	// Within reach of every attack, so only the wait counts.
+	Fight.Player = Fight.Boss.GetPosition() - FVector2D(200.0, 0.0);
+	TestEqual(TEXT("First stage, as before"), SecondsUntilWarning(Fight), Params.Stalk, 2.0 * TestDt);
+	TestTrue(TEXT("Second stage"), Fight.ToSecondStage());
+	Fight.Player = Fight.Boss.GetPosition() - FVector2D(200.0, 0.0);
+	TestEqual(TEXT("Second stage, sooner"), SecondsUntilWarning(Fight), Params.Stage2Stalk, 2.0 * TestDt);
+	return true;
+}
+
+CENIZA_WORLD_TEST(FGuardianStageCapTest, "CenizaYLuz.Logic.Guardian.OutOfReachEachStageCapsItsOwnWait")
+{
+	FGameCatalog Catalog = MakeAbilityCatalog();
+	FGuardianParams& Params = Catalog.Guardian;
+	// It cannot get close: only the longest wait ends it.
+	Params.Speed = 0.0;
+	Params.SweepApproach = 1.0;
+	Params.RangedApproach = 1.0;
+	FFight Fight;
+	Fight.Boss.Setup(Params, Catalog.BossRooms[0], false, BossId);
+	TestTrue(TEXT("First wait"), Fight.RunUntil(EGuardianPhase::Stalk));
+	TestEqual(TEXT("First stage"), SecondsUntilWarning(Fight), Params.Stalk * Params.StalkMaxFactor, 2.0 * TestDt);
+	TestTrue(TEXT("Second stage"), Fight.ToSecondStage());
+	TestEqual(TEXT("Second stage"), SecondsUntilWarning(Fight), Params.Stage2Stalk * Params.StalkMaxFactor, 2.0 * TestDt);
+	return true;
+}
+
+CENIZA_WORLD_TEST(FGuardianStagePauseRangeTest, "CenizaYLuz.Logic.Guardian.ABadSecondStageWaitIsRefused")
+{
+	TArray<FString> Errors;
+	FGuardianParams Params = GuardianNumbers();
+	for (const double Good : {0.0, 0.9, 60.0})
+	{
+		Params.Stage2Stalk = Good;
+		TestTrue(FString::Printf(TEXT("%g is accepted"), Good), ValidateGuardian(Params, Errors));
+	}
+	for (const double Bad : {-0.1, 60.1, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(),
+			 -std::numeric_limits<double>::infinity()})
+	{
+		Params.Stage2Stalk = Bad;
+		Errors.Reset();
+		TestFalse(FString::Printf(TEXT("%g is refused"), Bad), ValidateGuardian(Params, Errors));
+		TestTrue(TEXT("And named"), Errors.Num() == 1 && Errors[0].Contains(TEXT("stage2Stalk")));
+	}
 	return true;
 }
 

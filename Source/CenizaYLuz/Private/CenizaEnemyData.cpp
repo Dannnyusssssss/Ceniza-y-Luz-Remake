@@ -209,6 +209,7 @@ namespace CenizaEnemyData
 		P.AttackRange = Row.AttackRange;
 		P.Windup = Row.Windup;
 		P.Active = Row.Active;
+		P.ImpactDelay = Row.ImpactDelay;
 		P.Recover = Row.Recover;
 		P.Damage = Row.Damage;
 		P.HitRadius = Row.HitRadius;

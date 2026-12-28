@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/StaticArray.h"
 
 #include "CenizaEnemy.h"
 #include "CenizaGuardianParams.h"
@@ -130,7 +131,10 @@ namespace Ceniza
 
 	private:
 		void Enter(EGuardianPhase NewPhase);
-		void StartAttack(const FVector2D& PlayerPos, int64 StepIndex, TArray<FLogicEvent>& Events);
+		void StartAttack(bool bFromAfar, const FVector2D& PlayerPos, int64 StepIndex, TArray<FLogicEvent>& Events);
+		/** Notes where the player is, to know the pace it keeps. */
+		void TrackPlayer(double Dt, const FVector2D& PlayerPos);
+		bool IsFar(double Distance) const;
 		void StepStalk(double Dt, const FVector2D& PlayerPos, int64 StepIndex, TArray<FLogicEvent>& Events);
 		void StepStrike(const FVector2D& PlayerPos, bool bPlayerAlive, int64 StepIndex, TArray<FLogicEvent>& Events, FGuardianOutput& Out);
 		bool ResolveStrike(const FVector2D& PlayerPos, FEnemyStrike& Out) const;
@@ -157,6 +161,13 @@ namespace Ceniza
 		int32 Id = INDEX_NONE;
 		int32 Stage = 1;
 		int32 PatternIndex = 0;
+		/** Where the far pattern is. */
+		int32 FarIndex = 0;
+		/** Where the player was in the last steps (a ring), and the pace that makes, in cm/s. */
+		TStaticArray<FVector2D, GuardianPaceSteps> Trail{InPlace, FVector2D::ZeroVector};
+		int32 TrailNext = 0;
+		int32 TrailCount = 0;
+		FVector2D PlayerPace = FVector2D::ZeroVector;
 		/** The last swing of the Blade and the last shot that landed: one does not let the other count twice. */
 		int32 LastSwing = 0;
 		int32 LastShot = 0;

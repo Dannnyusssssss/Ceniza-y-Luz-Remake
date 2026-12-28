@@ -125,6 +125,7 @@ namespace Ceniza
 		for (int32 Index = 0; Index < Shots.Num(); ++Index)
 		{
 			FPulseShot& Shot = Shots[Index];
+			Shot.Age += Dt;
 			const double Left = Params.Range - Shot.Travelled;
 			const double Length = FMath::Clamp(Params.Speed * Dt, 0.0, FMath::Max(Left, 0.0));
 			const FVector2D From = Shot.Position;
@@ -164,6 +165,11 @@ namespace Ceniza
 				const FPulseTarget& Target = Targets[Reached];
 				OutHits.Add({Shot.Id, Target.Id, Target.Kind, Shot.Position, From, Shot.Damage});
 				Events.Add({ELogicEventType::FlashRequested, Step, Shot.Id, Target.Id, static_cast<float>(EFlashSource::PulseHit)});
+				// In a fight it takes longer to come back; puzzles keep their pace.
+				if (Target.Kind == EPulseTargetKind::Enemy || Target.Kind == EPulseTargetKind::Boss)
+				{
+					Cooldown.Stretch(Params.CombatCooldown, Shot.Age);
+				}
 			}
 			if (Reached != INDEX_NONE || Stop <= Length || Shot.Travelled >= Params.Range - UE_DOUBLE_KINDA_SMALL_NUMBER)
 			{

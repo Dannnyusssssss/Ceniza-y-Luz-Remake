@@ -90,7 +90,7 @@ struct CENIZAYLUZ_API FCenizaNpcRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FName RoleKey;
 
-	/** Villager or Oren. */
+	/** Name of its model: Ilse, Teo, Mara or Oren. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FName Model;
 

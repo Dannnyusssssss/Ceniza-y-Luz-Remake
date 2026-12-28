@@ -268,7 +268,7 @@ bool FWorldBalanceContentTest::RunTest(const FString& Parameters)
 	}
 	TArray<FName> Rows;
 	CenizaWorldData::GetRequiredRows(Rows);
-	TestEqual(TEXT("Thirty four numbers"), Rows.Num(), 34);
+	TestEqual(TEXT("Thirty five numbers"), Rows.Num(), 35);
 	for (const FName Row : Rows)
 	{
 		TestTrue(FString::Printf(TEXT("%s exists"), *Row.ToString()), Tables.Balance->GetRowMap().Contains(Row));

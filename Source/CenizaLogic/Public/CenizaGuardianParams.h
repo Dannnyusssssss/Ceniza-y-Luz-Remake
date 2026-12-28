@@ -61,6 +61,11 @@ namespace Ceniza
 	inline constexpr int32 MaxGuardianPattern = 16;
 	inline constexpr int32 MaxGuardianCount = 16;
 
+	/** Fixed steps the player's pace is measured over: the body moves with the frames, unevenly from one step to the next. */
+	inline constexpr int32 GuardianPaceSteps = 12;
+	/** Faster than this is not running (a Dash, a teleport): the spikes thrown from afar do not lead it. In cm/s. */
+	inline constexpr double MaxGuardianLeadSpeed = 700.0;
+
 	/** Everything about the Guardian (Data/Guardian.json). Centimetres, seconds and radians. */
 	struct FGuardianParams
 	{
@@ -69,9 +74,11 @@ namespace Ceniza
 		double Speed = 0.0;
 		/** Time it takes to wake up when the player enters the room. */
 		double Awaken = 0.0;
-		/** Wait between attacks... */
+		/** Wait between attacks in the first stage... */
 		double Stalk = 0.0;
-		/** ...and at most this many times it while it cannot get close enough. */
+		/** ...and in the second. */
+		double Stage2Stalk = 0.0;
+		/** Either wait lasts at most this many times as long while it cannot get close enough. */
 		double StalkMaxFactor = 0.0;
 		double StalkTurnRate = 0.0;
 		double WindupTurnRate = 0.0;
@@ -80,6 +87,13 @@ namespace Ceniza
 		/** It stops approaching this far, by the attack that comes next. */
 		double SweepApproach = 0.0;
 		double RangedApproach = 0.0;
+		/** Beyond this the player is far: it comes faster and attacks with the Far pattern. */
+		double FarDistance = 0.0;
+		double FarSpeed = 0.0;
+		/** Wait before an attack from afar. */
+		double FarStalk = 0.0;
+		/** Spikes thrown from afar are marked where the player will be in this many seconds at the pace it keeps. */
+		double FarSpikesLead = 0.0;
 		/** Fraction of its health under which the second stage starts. */
 		double SecondStageAt = 0.0;
 		/** Length of the change of stage: it is seen coming and it does not attack. */
@@ -98,6 +112,8 @@ namespace Ceniza
 		/** Fixed patterns, repeated in order, so they can be learnt. */
 		TArray<EGuardianAttack> Stage1;
 		TArray<EGuardianAttack> Stage2;
+		/** The same for a player far away, in either stage. It keeps its own place: the other patterns wait. */
+		TArray<EGuardianAttack> Far;
 		FGuardianSweep Sweep;
 		FGuardianSpikes Spikes;
 		FGuardianShards Shards;
