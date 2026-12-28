@@ -63,10 +63,10 @@ def frames_of(seconds):
 
 
 def timing(row, balance):
-    """Duraciones en fotogramas: Windup, Attack = Active + Recover (impacto al empezar Active), Stagger, Spawn."""
+    """Duraciones en fotogramas: Windup, Attack = Active + Recover (impacto a ImpactDelay del inicio de Active), Stagger, Spawn."""
     windup, active, recover = float(row["Windup"]), float(row["Active"]), float(row["Recover"])
     return {
-        "windup_s": windup, "attack_s": active + recover, "active_s": active,
+        "windup_s": windup, "attack_s": active + recover, "active_s": active, "impact": frames_of(float(row["ImpactDelay"])),
         "stagger_s": balance["Enemy.Stagger"], "spawn_s": balance["Enemy.SpawnTime"],
         "windup": frames_of(windup), "attack": frames_of(active + recover), "active": frames_of(active),
         "stagger": frames_of(balance["Enemy.Stagger"]), "spawn": frames_of(balance["Enemy.SpawnTime"]),
@@ -475,8 +475,8 @@ def prepare_preview(obj, palette, outline):
     pv.add_outline(obj, outline)
 
 
-def contact_sheet(out_path, arm, actions, clips, view, cell=(300, 340)):
-    """Una fila por clip con 6 fotogramas; la banda inferior se pinta naranja en la ventana de impacto."""
+def contact_sheet(out_path, arm, actions, clips, view, cell=(300, 340), shoot=None):
+    """Una fila por clip con 6 fotogramas; la banda inferior se pinta naranja en la ventana de impacto. `shoot` = otra cámara."""
     import numpy as np
 
     angle, target, dist, elev = view
@@ -496,7 +496,7 @@ def contact_sheet(out_path, arm, actions, clips, view, cell=(300, 340)):
         for f in picks:
             bpy.context.scene.frame_set(f)
             path = os.path.join(os.path.dirname(out_path), f"_cell{f}.png")
-            pv.shoot(path, angle, target, dist, size=cell, elevation_deg=elev, lens=60)
+            (shoot or pv.shoot)(path, angle, target, dist, size=cell, elevation_deg=elev, lens=60)
             img = bpy.data.images.load(path)
             w, h = img.size
             px = np.empty(w * h * 4, dtype=np.float32)

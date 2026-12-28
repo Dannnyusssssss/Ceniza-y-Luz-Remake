@@ -7,7 +7,8 @@
 #                                         Anims (the shared A_* clips) needs alba.blend and ciro.blend
 #                                         Each enemy exports SK_<Name>.fbx and its clips A_<Name>_<Clip>.fbx;
 #                                         Projectile exports SM_TiradorProjectile.fbx. Enemy previews: previews\hito3\B\
-#   ./Scripts/art.ps1 -Only Oren          Hito 4 D: Oren | Villager | LumbreProps (previews\hito4\D\)
+#   ./Scripts/art.ps1 -Only Oren          Hito 4 D: Oren | Villager | LumbreProps (previews\hito4\D\); Oren is rebuilt with
+#                                         the twins' tools and its own painted textures (Hito 5.5), about 2 min
 #   ./Scripts/art.ps1 -Only Nature        Hito 4.5 C: tree, grass and hills with their LODs (previews\hito45\C\)
 #   ./Scripts/art.ps1 -Only Village       Hito 4.5 D: wall, house, stall, lantern, curbs, shrub, flowers (previews\hito45\D1\)
 #   ./Scripts/art.ps1 -Only Sanctuary     Hito 4.5 D2: Sanctuary (columns, altar, crystals, well, gates) | Forest (rocks, ruins,
@@ -21,14 +22,20 @@
 #                                         shard and the clips A_Guardian_*; always built from scratch, about 5 min (previews\hito5\G\)
 #   ./Scripts/art.ps1 -Only SkillAnims    Hito 5 G: A_Air (dash and airborne) and A_Pulse (torso layer), shared by the twins; needs
 #                                         alba.blend and ciro.blend and never writes the other clips (previews\hito5\G2\)
+#   ./Scripts/art.ps1 -Only Coloso        Hito 5.5: SK_Coloso with painted textures (T_Coloso_Color, _Masks, _Normal) and its clips;
+#                                         always built from scratch, about 3 min (previews\hito55\B\)
+#   ./Scripts/art.ps1 -Only Brumilla      Hito 5.5: Brumilla | Acechador | Tirador, painted like the Coloso (T_<Name>_Color, _Masks,
+#                                         _Normal) and their clips; always built from scratch, 1 to 4 min each (previews\hito55\D\)
+#   ./Scripts/art.ps1 -Only Ilse          Hito 5.5: Ilse | Teo | Mara, each one with its own mesh, face and painted textures
+#                                         (T_<Name>_Body, _Hair, _Face), about 2 min each (previews\hito55\D\)
 #   ./Scripts/art.ps1 -PreviewsOnly       only renders the previews from the existing .blend files
 #   ./Scripts/art.ps1 -NoPreviews         builds and exports without rendering previews
 #   ./Scripts/art.ps1 -OutRoot <dir>      writes .blend/FBX/textures under <dir>\Art\... instead of the repo (trials)
 # Models listed in $HandEdited were retouched by hand: their .blend is exported as is, never regenerated.
 # Fails with a non-zero exit code if Blender fails or a model breaks its budget or checks.
 param(
-	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims', 'SkillAnims')]
-	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims', 'SkillAnims'),
+	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Ilse', 'Teo', 'Mara', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims', 'SkillAnims')]
+	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Ilse', 'Teo', 'Mara', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims', 'SkillAnims'),
 	[switch]$PreviewsOnly,
 	[switch]$NoPreviews,
 	[string]$PreviewDir = '',
@@ -45,8 +52,10 @@ if (-not (Test-Path $entry -PathType Leaf)) { Fail "No existe $entry." }
 $logDir = Get-OutputDir 'Logs'
 $enemyModels = @('Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile')
 $lumbreModels = @('Oren', 'Villager', 'LumbreProps')  # Hito 4 D
+$folkModels = @('Ilse', 'Teo', 'Mara')  # Hito 5.5
 $sceneryModels = @('Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'NpcAnims')  # Hito 4.5 D2
 $zoneModels = @('Swamp', 'Cave')  # Hito 5 D
+$paintedModels = @('Brumilla', 'Acechador', 'Coloso', 'Tirador')  # Hito 5.5: painted textures, no region colours
 $customPreviewDir = -not [string]::IsNullOrWhiteSpace($PreviewDir)
 if ($customPreviewDir) { New-Item -ItemType Directory -Force -Path $PreviewDir | Out-Null }
 
@@ -55,7 +64,7 @@ foreach ($model in $Only)
 {
 	if (-not $customPreviewDir)
 	{
-		$PreviewDir = if ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } elseif ($lumbreModels -contains $model) { Get-OutputDir 'previews\hito4\D' } elseif ($model -eq 'Nature') { Get-OutputDir 'previews\hito45\C' } elseif ($model -eq 'Village') { Get-OutputDir 'previews\hito45\D1' } elseif ($sceneryModels -contains $model) { Get-OutputDir 'previews\hito45\D2' } elseif ($zoneModels -contains $model) { Get-OutputDir 'previews\hito5\D' } elseif ($model -eq 'Guardian') { Get-OutputDir 'previews\hito5\G' } elseif ($model -eq 'SkillAnims') { Get-OutputDir 'previews\hito5\G2' } else { Get-OutputDir 'previews\hito2\B' }
+		$PreviewDir = if ($model -eq 'Coloso') { Get-OutputDir 'previews\hito55\B' } elseif ($paintedModels -contains $model -or $folkModels -contains $model) { Get-OutputDir 'previews\hito55\D' } elseif ($enemyModels -contains $model) { Get-OutputDir 'previews\hito3\B' } elseif ($lumbreModels -contains $model) { Get-OutputDir 'previews\hito4\D' } elseif ($model -eq 'Nature') { Get-OutputDir 'previews\hito45\C' } elseif ($model -eq 'Village') { Get-OutputDir 'previews\hito45\D1' } elseif ($sceneryModels -contains $model) { Get-OutputDir 'previews\hito45\D2' } elseif ($zoneModels -contains $model) { Get-OutputDir 'previews\hito5\D' } elseif ($model -eq 'Guardian') { Get-OutputDir 'previews\hito5\G' } elseif ($model -eq 'SkillAnims') { Get-OutputDir 'previews\hito5\G2' } else { Get-OutputDir 'previews\hito2\B' }
 	}
 	$mode = if ($PreviewsOnly) { 'previews' } elseif ($HandEdited -contains $model) { 'export' } else { 'generate' }
 	$log = Join-Path $logDir "art_$($model.ToLower()).log"
@@ -87,8 +96,12 @@ foreach ($model in $Only)
 		$size = if ($props -contains 'blade_length_cm') { "largo $($r.blade_length_cm) cm" } else { "alto $($r.size_cm.z) cm" }
 		Write-Host ("  triangulos {0}  huesos {1}  materiales {2} ({3})  {4}" -f $r.triangles, $r.bones,
 			@($r.materials).Count, (@($r.materials) -join ', '), $size)
-		Write-Host ("  esquinas con region no valida: {0} de {1}; regiones usadas: {2}" -f $r.invalid_region_corners, $r.corners,
-			(@($r.regions_used) -join ' '))
+		if ($props -contains 'regions_used')
+		{
+			Write-Host ("  esquinas con region no valida: {0} de {1}; regiones usadas: {2}" -f $r.invalid_region_corners, $r.corners,
+				(@($r.regions_used) -join ' '))
+		}
+		if ($props -contains 'vertex_split') { Write-Host "  vertices $($r.vertex_split.vertices); tras partirlos por normal, UV y color: $($r.vertex_split.split)" }
 		if ($props -contains 'textures')
 		{
 			foreach ($t in @($r.textures)) { Write-Host "  textura $($t.file): $($t.size -join ' x ')" }
@@ -108,6 +121,10 @@ foreach ($model in $Only)
 			if ($vp -contains 'impact_frame') { $line += "; impacto f$($v.impact_frame), fin de Active f$($v.active_end_frame)" }
 			if ($vp -contains 'fbx_frames') { $line += "; FBX $($v.fbx_frames) fotogramas" }
 			if ($vp -contains 'mesh_lowest_cm') { $line += "; punto mas bajo $($v.mesh_lowest_cm) cm" }
+			if ($vp -contains 'foot_slip_cm') { $line += "; pies: patinan $($v.foot_slip_cm) cm por fotograma" }
+			if ($vp -contains 'fists_above_ground_cm') { $line += "; punos sobre el suelo, fotograma a fotograma: $($v.fists_above_ground_cm -join ', ') cm" }
+			if ($vp -contains 'strike_cm') { $line += "; golpe: $($v.strike_before_cm) cm al acabar el aviso y $($v.strike_cm -join ', ') en Active" }
+			if ($vp -contains 'fists_cm') { $line += "; punos en ($($v.fists_cm[0] -join ', ')) y ($($v.fists_cm[1] -join ', ')), dano a $($v.damage_disc_cm[0]) cm con radio $($v.damage_disc_cm[1])" }
 			Write-Host $line
 		}
 	}

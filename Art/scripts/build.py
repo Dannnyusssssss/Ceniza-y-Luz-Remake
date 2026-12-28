@@ -63,10 +63,6 @@ def _enemy(name, height, zmin=(-0.6, 0.6), outline=0.35, kind="enemy", mesh=None
 
 
 MODELS.update({
-    "Brumilla": _enemy("Brumilla", (80.0, 95.0)),
-    "Acechador": _enemy("Acechador", (75.0, 115.0)),
-    "Coloso": _enemy("Coloso", (215.0, 265.0), outline=0.6),
-    "Tirador": _enemy("Tirador", (165.0, 200.0), zmin=(4.0, 25.0)),
     "Projectile": _enemy("Projectile", (55.0, 75.0), zmin=(-40.0, -25.0), kind="projectile",
                          mesh="SM_TiradorProjectile", fbx="Art/export/SM_TiradorProjectile.fbx", row="Tirador",
                          blend="Art/source/tirador_projectile.blend"),
@@ -87,6 +83,20 @@ MODELS.update({
 })
 # --- fin Hito 4 D ---
 
+
+def _folk(name, height):
+    """Entrada de un vecino con malla propia (npcs/folk_kit.py). La altura cuenta con lo que lleva puesto en la cabeza."""
+    return {"blend": f"Art/source/{name.lower()}.blend", "fbx": f"Art/export/SK_{name}.fbx", "kind": "character", "kit": "npc_kit",
+            "module_name": name.lower(), "budget": CHAR_BUDGET, "materials": ["Body", "Hair", "Face"], "regions": NPC_REGIONS,
+            "height": height}
+
+
+MODELS.update({
+    "Ilse": _folk("Ilse", (175.0, 186.0)),
+    "Teo": _folk("Teo", (168.0, 182.0)),
+    "Mara": _folk("Mara", (190.0, 212.0)),
+})
+
 # --- Hito 4.5 C: árbol, hierba y colinas (props/nature.py) ---
 MODELS["Nature"] = {"blend": "Art/source/nature.blend", "fbx": "Art/export", "kind": "props", "kit": "nature"}
 # --- Hito 4.5 D: arquitectura y pueblo (props/village.py) ---
@@ -102,6 +112,11 @@ MODELS["Swamp"] = {"blend": "Art/source/swamp.blend", "fbx": "Art/export", "kind
 MODELS["Cave"] = {"blend": "Art/source/cave.blend", "fbx": "Art/export", "kind": "props", "kit": "cave"}
 # --- Hito 5 G: el Guardián de Cristal, su coraza, la púa, el fragmento y sus clips (enemies/guardian_rig.py) ---
 MODELS["Guardian"] = {"blend": "Art/source/guardian.blend", "fbx": "Art/export", "kind": "props", "kit": "guardian_rig"}
+# --- Hito 5.5: el Coloso de Bruma, con texturas pintadas y 26 huesos (enemies/coloso_rig.py) ---
+MODELS["Coloso"] = {"blend": "Art/source/coloso.blend", "fbx": "Art/export", "kind": "props", "kit": "coloso_rig"}
+# Brumilla, Acechador y Tirador: bruma esculpida con texturas pintadas (enemies/beast_rig.py)
+for _name in ("Brumilla", "Acechador", "Tirador"):
+    MODELS[_name] = {"blend": f"Art/source/{_name.lower()}.blend", "fbx": "Art/export", "kind": "props", "kit": "beast_rig", "module_name": _name.lower()}
 MODELS["NpcAnims"] = {"blend": "Art/source/npc_anims.blend", "fbx": "Art/export", "kind": "props", "kit": "npc_anims"}
 # --- Hito 5 G: los clips de habilidad de los gemelos, A_Air y A_Pulse (characters/skill_anims.py) ---
 MODELS["SkillAnims"] = {"blend": "Art/source/skill_anims.blend", "fbx": "Art/export", "kind": "props", "kit": "skill_anims"}

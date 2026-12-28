@@ -397,7 +397,10 @@ def texture_names(mod, variants):
 
 
 def build_character(mod, variants, export_dir):
-    """Construye la malla, el esqueleto y las texturas. `variants`: [(nombre, paleta)]; la primera es la base."""
+    """Construye la malla, el esqueleto y las texturas. `variants`: [(nombre, paleta)]; la primera es la base.
+    Un módulo con `construct` hace su propia malla y sus texturas (Oren); los demás usan el cuerpo y la cabeza comunes."""
+    if hasattr(mod, "construct"):
+        return mod.construct(variants, export_dir)
     result = assemble(mod)
     mesh, mats = result["mesh"], result["materials"]
     path = lambda n: os.path.join(export_dir, f"{n}.png")

@@ -159,9 +159,10 @@ class Surface:
             out[at] = best
         return out
 
-    def occlusion(self, step=4, rays=28, reach=34.0):
-        """Cielo que ve cada punto (0 a 1), calculado en una rejilla más gruesa."""
-        tree = BVHTree.FromPolygons([tuple(p) for p in self.co], [tuple(int(i) for i in f) for f in self.faces])
+    def occlusion(self, step=4, rays=28, reach=34.0, ghosts=()):
+        """Cielo que ve cada punto (0 a 1), calculado en una rejilla más gruesa. Las piezas `ghosts` no dan sombra a las demás."""
+        solid = [f for f, p in zip(self.faces, self.stock.part) if p not in ghosts] if len(ghosts) else self.faces
+        tree = BVHTree.FromPolygons([tuple(p) for p in self.co], [tuple(int(i) for i in f) for f in solid])
         size, small = self.size, self.size // step
         x, y = self.at % size, self.at // size
         pick = np.flatnonzero((x % step == step // 2) & (y % step == step // 2))
