@@ -30,12 +30,16 @@ namespace Ceniza
 	class FScreenFlow
 	{
 	public:
-		/** Starts at the notice, or straight in the game (a development shortcut). */
-		void Begin(bool bSkipMenus)
+		/**
+		 * Starts at the notice, at the start screen if the notice was already accepted on an earlier start, or straight in the
+		 * game (a development shortcut).
+		 */
+		void Begin(bool bSkipMenus, bool bNoticeSeen = false)
 		{
-			Screen = bSkipMenus ? EScreen::Playing : EScreen::Notice;
+			Screen = bSkipMenus ? EScreen::Playing : (bNoticeSeen ? EScreen::Start : EScreen::Notice);
 			bSettings = false;
 			bPausedFromPanel = false;
+			bPanelFromPause = false;
 		}
 
 		/** Starts at the start screen (coming back from the arena: the notice was already read). */
@@ -43,6 +47,7 @@ namespace Ceniza
 		{
 			Screen = EScreen::Start;
 			bSettings = false;
+			bPanelFromPause = false;
 		}
 
 		EScreen Get() const { return Screen; }
@@ -50,6 +55,9 @@ namespace Ceniza
 		bool IsSettingsOpen() const { return bSettings; }
 
 		bool IsPlaying() const { return Screen == EScreen::Playing; }
+
+		/** True while the panel that is up was opened from the pause menu (it closes back to it). */
+		bool IsPanelFromPause() const { return Screen == EScreen::Panel && bPanelFromPause; }
 
 		/** True while any menu covers the game. */
 		bool IsMenuUp() const { return Screen != EScreen::Playing; }
@@ -77,7 +85,7 @@ namespace Ceniza
 			}
 		}
 
-		/** Back: closes Settings; Select to Start; Paused to where it came from; Panel to Playing. The rest have no back. */
+		/** Back: closes Settings; Select to Start; Paused to where it came from; a panel to where it was opened. */
 		bool Back()
 		{
 			if (bSettings)
@@ -95,8 +103,7 @@ namespace Ceniza
 					bPausedFromPanel = false;
 					return true;
 				case EScreen::Panel:
-					Screen = EScreen::Playing;
-					return true;
+					return ClosePanel();
 				default:
 					return false;
 			}
@@ -120,6 +127,19 @@ namespace Ceniza
 				return false;
 			}
 			Screen = EScreen::Panel;
+			bPanelFromPause = false;
+			return true;
+		}
+
+		/** A panel opens from the pause menu (the inventory): closing it comes back to the pause. */
+		bool OpenPanelFromPause()
+		{
+			if (bSettings || Screen != EScreen::Paused || bPausedFromPanel)
+			{
+				return false;
+			}
+			Screen = EScreen::Panel;
+			bPanelFromPause = true;
 			return true;
 		}
 
@@ -129,14 +149,16 @@ namespace Ceniza
 			{
 				return false;
 			}
-			Screen = EScreen::Playing;
+			Screen = bPanelFromPause ? EScreen::Paused : EScreen::Playing;
+			bPanelFromPause = false;
 			return true;
 		}
 
 		/** The game pauses (key, or the window lost the focus). From Playing or from a panel, which comes back after. */
 		bool Pause()
 		{
-			if (Screen != EScreen::Playing && Screen != EScreen::Panel)
+			// A panel opened from the pause is already part of it: it closes instead.
+			if (Screen != EScreen::Playing && (Screen != EScreen::Panel || bPanelFromPause))
 			{
 				return false;
 			}
@@ -177,6 +199,7 @@ namespace Ceniza
 			Screen = EScreen::Start;
 			bSettings = false;
 			bPausedFromPanel = false;
+			bPanelFromPause = false;
 			return true;
 		}
 
@@ -184,5 +207,6 @@ namespace Ceniza
 		EScreen Screen = EScreen::Notice;
 		bool bSettings = false;
 		bool bPausedFromPanel = false;
+		bool bPanelFromPause = false;
 	};
 } // namespace Ceniza

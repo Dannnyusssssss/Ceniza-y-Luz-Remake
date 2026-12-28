@@ -310,4 +310,19 @@ bool FBindingsTextTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBindingsCancelTest, "CenizaYLuz.Logic.Bindings.GivingUpACapture", CENIZA_LOGIC_TEST_FLAGS)
+bool FBindingsCancelTest::RunTest(const FString& Parameters)
+{
+	for (int32 Slot = 0; Slot < BindingSlotCount; ++Slot)
+	{
+		TestTrue(TEXT("Escape always gives up"), IsCaptureCancel(Slot, TEXT("Escape")));
+	}
+	TestTrue(TEXT("The pad leaves a keyboard slot"), IsCaptureCancel(0, TEXT("Gamepad_FaceButton_Right")));
+	TestTrue(TEXT("With Menu too"), IsCaptureCancel(1, TEXT("Gamepad_Special_Right")));
+	TestFalse(TEXT("B can be bound in a gamepad slot"), IsCaptureCancel(2, TEXT("Gamepad_FaceButton_Right")));
+	TestFalse(TEXT("And Menu"), IsCaptureCancel(3, TEXT("Gamepad_Special_Right")));
+	TestFalse(TEXT("Any other key is the new one"), IsCaptureCancel(0, TEXT("K")));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

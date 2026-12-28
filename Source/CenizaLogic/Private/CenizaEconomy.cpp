@@ -75,7 +75,8 @@ namespace Ceniza
 
 		const int32 Owned = Progress.Inventory.Count(Item->Id);
 		const bool bStockGone = Row->Stock >= 0 && Progress.Purchases.FindRef(Entry) >= Row->Stock;
-		if (bStockGone || (Item->MaxCount == 1 && Owned >= 1))
+		Offer.bOwned = Item->MaxCount == 1 && Owned >= 1;
+		if (bStockGone || Offer.bOwned)
 		{
 			Offer.Status = EShopStatus::SoldOut;
 		}
@@ -170,6 +171,37 @@ namespace Ceniza
 		}
 		AddSparks(Progress, Catalog, SellPrice(Catalog, Item));
 		return true;
+	}
+
+	int32 CountBuyable(const FProgress& Progress, const FGameCatalog& Catalog, FName Entry)
+	{
+		const FItemDef* Item = Catalog.FindItem(OfferFor(Progress, Catalog, Entry).Item);
+		if (!Item)
+		{
+			return 0;
+		}
+		FProgress Trial = Progress;
+		return BuyUpTo(Trial, Catalog, Entry, Item->MaxCount);
+	}
+
+	int32 BuyUpTo(FProgress& Progress, const FGameCatalog& Catalog, FName Entry, int32 Quantity)
+	{
+		int32 Bought = 0;
+		while (Bought < Quantity && Buy(Progress, Catalog, Entry) == EShopStatus::Ok)
+		{
+			++Bought;
+		}
+		return Bought;
+	}
+
+	int32 SellUpTo(FProgress& Progress, const FGameCatalog& Catalog, FName Item, int32 Quantity)
+	{
+		int32 Sold = 0;
+		while (Sold < Quantity && Sell(Progress, Catalog, Item))
+		{
+			++Sold;
+		}
+		return Sold;
 	}
 
 	bool UsePotion(FProgress& Progress, const FGameCatalog& Catalog, FPlayerHealth& Health, int64 Step, TArray<FLogicEvent>& Events)

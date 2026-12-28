@@ -26,6 +26,25 @@ namespace Ceniza
 	 */
 	CENIZALOGIC_API FString FormatDecimal(double Value, int32 MaxDecimals, const FString& Separator);
 
+	/**
+	 * A whole number as the texts write it: all its digits up to 9999 and, from 10 000 on, groups of three with
+	 * GroupSeparator. Never the machine's own grouping.
+	 */
+	CENIZALOGIC_API FString FormatWhole(int64 Value, const FString& GroupSeparator);
+
+	/** How the name of a place is written inside a sentence: after "go" (with its preposition) or with its article alone. */
+	enum class EPlaceForm : uint8
+	{
+		To,
+		The,
+	};
+
+	/**
+	 * The text key of a place's name in one of those forms, from the key of its name: "Zone.Bosque.Name" gives
+	 * "Zone.Bosque.To" or "Zone.Bosque.The". A key that does not end in ".Name" comes back as it is.
+	 */
+	CENIZALOGIC_API FName PlaceFormKey(FName NameKey, EPlaceForm Form);
+
 	/** Where one `{Key}` marker takes its key from: an action and the slot within the device (0 first, 1 second). */
 	struct FKeyHintSource
 	{

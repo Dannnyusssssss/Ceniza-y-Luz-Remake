@@ -33,6 +33,23 @@ bool FScreenFlowOrderTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScreenFlowLaterStartTest, "CenizaYLuz.Logic.Screens.NoticeOnlyOnTheFirstStart", CENIZA_LOGIC_TEST_FLAGS)
+bool FScreenFlowLaterStartTest::RunTest(const FString& Parameters)
+{
+	FScreenFlow Flow;
+	Flow.Begin(false, true);
+	TestEqual(TEXT("With the notice already accepted the title comes first"), Flow.Get(), EScreen::Start);
+	TestTrue(TEXT("From there the choice"), Flow.Advance());
+	TestEqual(TEXT("Select"), Flow.Get(), EScreen::Select);
+
+	// Clearing the data starts over: the whole notice again.
+	Flow.Begin(false, false);
+	TestEqual(TEXT("Not accepted: the notice"), Flow.Get(), EScreen::Notice);
+	Flow.Begin(true, true);
+	TestEqual(TEXT("A shortcut start goes straight in either way"), Flow.Get(), EScreen::Playing);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScreenFlowPauseTest, "CenizaYLuz.Logic.Screens.PauseAndSettings", CENIZA_LOGIC_TEST_FLAGS)
 bool FScreenFlowPauseTest::RunTest(const FString& Parameters)
 {
@@ -208,6 +225,34 @@ bool FScreenFlowPanelTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Pause while playing"), Flow.Pause());
 	TestTrue(TEXT("Back"), Flow.Back());
 	TestEqual(TEXT("The old panel is forgotten"), Flow.Get(), EScreen::Playing);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FScreenFlowPanelFromPauseTest, "CenizaYLuz.Logic.Screens.InventoryFromThePauseGoesBackToIt", CENIZA_LOGIC_TEST_FLAGS)
+bool FScreenFlowPanelFromPauseTest::RunTest(const FString& Parameters)
+{
+	FScreenFlow Flow;
+	Flow.Begin(true);
+	TestFalse(TEXT("Only from the pause"), Flow.OpenPanelFromPause());
+	TestTrue(TEXT("Pause"), Flow.Pause());
+	TestTrue(TEXT("Settings"), Flow.OpenSettings());
+	TestFalse(TEXT("Not under the settings"), Flow.OpenPanelFromPause());
+	TestTrue(TEXT("Back to the pause"), Flow.Back());
+	TestTrue(TEXT("The inventory opens"), Flow.OpenPanelFromPause());
+	TestTrue(TEXT("It knows where it came from"), Flow.IsPanelFromPause());
+	TestFalse(TEXT("It is already part of the pause"), Flow.Pause());
+	TestTrue(TEXT("It closes"), Flow.ClosePanel());
+	TestEqual(TEXT("To the pause"), Flow.Get(), EScreen::Paused);
+	TestTrue(TEXT("Back works the same"), Flow.OpenPanelFromPause() && Flow.Back());
+	TestEqual(TEXT("To the pause again"), Flow.Get(), EScreen::Paused);
+	TestTrue(TEXT("Back resumes"), Flow.Back());
+	TestEqual(TEXT("Playing"), Flow.Get(), EScreen::Playing);
+
+	TestTrue(TEXT("A panel of the game"), Flow.OpenPanel());
+	TestFalse(TEXT("Is not one of the pause"), Flow.IsPanelFromPause());
+	TestTrue(TEXT("Pause over it"), Flow.Pause());
+	TestFalse(TEXT("No second panel over a paused one"), Flow.OpenPanelFromPause());
 	return true;
 }
 

@@ -169,6 +169,22 @@ namespace Ceniza
 		return Text.Replace(TEXT("."), *Separator);
 	}
 
+	FString FormatWhole(int64 Value, const FString& GroupSeparator)
+	{
+		/** Spanish keeps four figures together. */
+		constexpr int32 GroupFrom = 5;
+		FString Digits = FString::Printf(TEXT("%lld"), Value);
+		const bool bNegative = Digits.RemoveFromStart(TEXT("-"));
+		if (Digits.Len() >= GroupFrom)
+		{
+			for (int32 At = Digits.Len() - 3; At > 0; At -= 3)
+			{
+				Digits.InsertAt(At, GroupSeparator);
+			}
+		}
+		return bNegative ? TEXT("-") + Digits : Digits;
+	}
+
 	int32 GetKeyHintSources(const FString& TextKey, FKeyHintSource (&Out)[MaxKeyHints])
 	{
 		for (const FHintRow& Row : HintRows)
@@ -211,5 +227,16 @@ namespace Ceniza
 			Values.Add(MoveTemp(Value));
 		}
 		return ReplaceMarkers(Template, Values, EmptyText);
+	}
+
+	FName PlaceFormKey(FName NameKey, EPlaceForm Form)
+	{
+		FString Key = NameKey.ToString();
+		if (!Key.RemoveFromEnd(TEXT(".Name"), ESearchCase::CaseSensitive))
+		{
+			return NameKey;
+		}
+		Key += Form == EPlaceForm::To ? TEXT(".To") : TEXT(".The");
+		return FName(*Key);
 	}
 } // namespace Ceniza

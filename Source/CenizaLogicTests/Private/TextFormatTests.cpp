@@ -111,4 +111,29 @@ bool FFormatDecimalTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlaceFormKeyTest, "CenizaYLuz.Logic.TextFormat.PlaceForms", CENIZA_LOGIC_TEST_FLAGS)
+bool FPlaceFormKeyTest::RunTest(const FString& Parameters)
+{
+	const FName Name(TEXT("Zone.Bosque.Name"));
+	TestEqual(TEXT("After 'go'"), PlaceFormKey(Name, EPlaceForm::To), FName(TEXT("Zone.Bosque.To")));
+	TestEqual(TEXT("With its article"), PlaceFormKey(Name, EPlaceForm::The), FName(TEXT("Zone.Bosque.The")));
+	TestEqual(TEXT("Another kind of key is left alone"), PlaceFormKey(TEXT("Menu.Arena"), EPlaceForm::To), FName(TEXT("Menu.Arena")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFormatWholeTest, "CenizaYLuz.Logic.TextFormat.WholeNumbers", CENIZA_LOGIC_TEST_FLAGS)
+bool FFormatWholeTest::RunTest(const FString& Parameters)
+{
+	const FString Dot(TEXT("."));
+	TestEqual(TEXT("Zero"), FormatWhole(0, Dot), FString(TEXT("0")));
+	TestEqual(TEXT("Three figures"), FormatWhole(128, Dot), FString(TEXT("128")));
+	TestEqual(TEXT("Four figures go together"), FormatWhole(1100, Dot), FString(TEXT("1100")));
+	TestEqual(TEXT("The last one without separator"), FormatWhole(9999, Dot), FString(TEXT("9999")));
+	TestEqual(TEXT("From ten thousand on"), FormatWhole(10000, Dot), FString(TEXT("10.000")));
+	TestEqual(TEXT("Millions"), FormatWhole(1234567, Dot), FString(TEXT("1.234.567")));
+	TestEqual(TEXT("Negative"), FormatWhole(-25000, Dot), FString(TEXT("-25.000")));
+	TestEqual(TEXT("Another separator"), FormatWhole(12345, FString(TEXT(" "))), FString(TEXT("12 345")));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

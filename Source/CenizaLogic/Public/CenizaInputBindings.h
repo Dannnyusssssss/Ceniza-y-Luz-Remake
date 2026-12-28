@@ -117,6 +117,19 @@ namespace Ceniza
 	/** False for the slots an action does not use (the sticks cover movement and camera on a gamepad). */
 	CENIZALOGIC_API bool IsSlotAvailable(EGameAction Action, int32 Slot);
 
+	/**
+	 * While a slot waits for its new key: true if this one gives up instead. Escape always does; the gamepad's B and Menu
+	 * buttons do on a keyboard slot, so the screen can be left with the pad alone.
+	 */
+	inline bool IsCaptureCancel(int32 Slot, const FString& KeyName)
+	{
+		if (KeyName == TEXT("Escape"))
+		{
+			return true;
+		}
+		return Slot < KeyboardSlotCount && (KeyName == TEXT("Gamepad_FaceButton_Right") || KeyName == TEXT("Gamepad_Special_Right"));
+	}
+
 	/** A required action must always keep at least one binding on each device it uses (so the game can always be played and paused). */
 	CENIZALOGIC_API bool IsRequiredAction(EGameAction Action);
 

@@ -55,6 +55,8 @@ namespace Ceniza
 		FName Item;
 		int32 Price = 0;
 		EShopStatus Status = EShopStatus::Unknown;
+		/** The player already has the only one there can be. */
+		bool bOwned = false;
 	};
 
 	/** State of one row of the shop now. */
@@ -71,6 +73,15 @@ namespace Ceniza
 
 	/** Sells one. False if it cannot be sold or there is none. */
 	CENIZALOGIC_API bool Sell(FProgress& Progress, const FGameCatalog& Catalog, FName Item);
+
+	/** How many of a row can be bought now, one after another, by the rules of Buy. */
+	CENIZALOGIC_API int32 CountBuyable(const FProgress& Progress, const FGameCatalog& Catalog, FName Entry);
+
+	/** Buys up to Quantity of a row. Returns how many were bought. */
+	CENIZALOGIC_API int32 BuyUpTo(FProgress& Progress, const FGameCatalog& Catalog, FName Entry, int32 Quantity);
+
+	/** Sells up to Quantity of an item. Returns how many were sold. */
+	CENIZALOGIC_API int32 SellUpTo(FProgress& Progress, const FGameCatalog& Catalog, FName Item, int32 Quantity);
 
 	/**
 	 * Drinks a potion: heals and uses one. Not used if there is none, the life is full or the player fell.

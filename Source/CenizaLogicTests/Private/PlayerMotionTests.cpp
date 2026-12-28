@@ -207,6 +207,16 @@ bool FPauseStateTest::RunTest(const FString& Parameters)
 	Pause.OnFocusRegained();
 	Pause.Resume();
 	TestFalse(TEXT("An explicit resume works"), Pause.IsPaused());
+
+	TestTrue(TEXT("The gamepad in use pauses the game it plays"), ShouldPauseForGamepadLoss(true, true));
+	TestFalse(TEXT("Not with the keyboard in hand"), ShouldPauseForGamepadLoss(false, true));
+	TestFalse(TEXT("Not in a menu"), ShouldPauseForGamepadLoss(true, false));
+	Pause.OnGamepadLost();
+	TestTrue(TEXT("It pauses"), Pause.IsPaused() && Pause.GetReason() == EPauseReason::GamepadLost);
+	Pause.OnFocusLost();
+	TestTrue(TEXT("The first reason stays"), Pause.GetReason() == EPauseReason::GamepadLost);
+	Pause.Resume();
+	TestTrue(TEXT("Running: no reason"), Pause.GetReason() == EPauseReason::Player);
 	return true;
 }
 

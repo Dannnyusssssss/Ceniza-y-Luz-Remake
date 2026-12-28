@@ -71,6 +71,7 @@ CENIZA_WORLD_TEST(FShopTalismanTest, "CenizaYLuz.Logic.Shop.TalismanIsSoldOnce")
 	FProgress Progress = Rich(Catalog);
 	TestTrue(TEXT("Bought"), Buy(Progress, Catalog, TEXT("Oren.Talisman")) == EShopStatus::Ok);
 	TestTrue(TEXT("Sold out"), Buy(Progress, Catalog, TEXT("Oren.Talisman")) == EShopStatus::SoldOut);
+	TestTrue(TEXT("Sold out because it is already owned"), OfferFor(Progress, Catalog, TEXT("Oren.Talisman")).bOwned);
 	TestEqual(TEXT("Paid once"), GetSparks(Progress, Catalog), 850);
 	TestEqual(TEXT("Purchase remembered"), Progress.Purchases.FindRef(TEXT("Oren.Talisman")), 1);
 	return true;
@@ -85,6 +86,7 @@ CENIZA_WORLD_TEST(FShopStockTest, "CenizaYLuz.Logic.Shop.LimitedStockRunsOut")
 	TestTrue(TEXT("No third"), Buy(Progress, Catalog, TEXT("Peddler.Potion")) == EShopStatus::SoldOut);
 	Progress.Inventory.Remove(TEXT("Potion"), 2);
 	TestTrue(TEXT("Drinking them does not restock"), Buy(Progress, Catalog, TEXT("Peddler.Potion")) == EShopStatus::SoldOut);
+	TestFalse(TEXT("Gone from the stall, not because of what is carried"), OfferFor(Progress, Catalog, TEXT("Peddler.Potion")).bOwned);
 	return true;
 }
 
