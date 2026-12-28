@@ -283,7 +283,7 @@ común. Las curvas se hornean con una clave por fotograma en todos los huesos.
 - **Reposo de los vecinos** (`./Scripts/art.ps1 -Only NpcAnims`): tiene su propio `npc_anims.blend`, así que los clips de los
   gemelos no se vuelven a exportar. Una respiración y un cambio de peso por ciclo de 5 s, con los pies clavados. La comprobación
   mide el deslizamiento de los pies, el cierre del ciclo, el alcance de brazos y piernas y que los huesos sean los de `SK_Alba`,
-  `SK_Oren` y `SK_Villager` (aldeano base, sin uso en el juego). El FBX lleva una clave cada dos fotogramas.
+  `SK_Oren` y `SK_Ilse`. El FBX lleva una clave cada dos fotogramas.
 - **Clips de habilidad** (`./Scripts/art.ps1 -Only SkillAnims`): tienen su propio `skill_anims.blend`, así que los demás clips no
   se vuelven a exportar.
   - `A_Air`: entrada de f0 a f6 (la pose plena llega en f2; el pelo y la capa, en f6), tramo en bucle de f6 a f18 (los dos
@@ -357,12 +357,11 @@ malla deformada no baje del suelo.
 |---|---|---|
 | `./Scripts/art.ps1 -Only Oren` | `npcs/oren.py`, `oren_face.py`, `oren_hair.py`, `oren_outfit.py`, `oren_cloth_paint.py` | `SK_Oren.fbx`, `T_Oren_Face.png`, `T_Oren_Body.png`, `T_Oren_Hair.png` |
 | `./Scripts/art.ps1 -Only Ilse` (o `Teo`, `Mara`) | `npcs/ilse.py` y `ilse_outfit.py` (o los de `teo`, `mara`); comunes: `folk_kit.py`, `folk_face.py` | `SK_<Nombre>.fbx`, `T_<Nombre>_Face.png`, `T_<Nombre>_Body.png`, `T_<Nombre>_Hair.png` |
-| `./Scripts/art.ps1 -Only Villager` | `npcs/villager.py` | `SK_Villager.fbx`, `T_Villager_Face_<Nombre>.png` (una por aldeano). Sin uso en el juego |
 | `./Scripts/art.ps1 -Only LumbreProps` | `props/lumbre_props.py` | `SM_Chest`, `SM_ChestLid`, `SM_Beacon`, `SM_Spark`, `SM_Key`, `SM_Switch`, `SM_PressurePlate` (`.fbx`) |
 
-Los `.blend` son `Art/source/oren.blend`, `ilse.blend`, `teo.blend`, `mara.blend`, `villager.blend` y `lumbre_props.blend`. La parte común de los personajes está en `npcs/npc_kit.py`.
+Los `.blend` son `Art/source/oren.blend`, `ilse.blend`, `teo.blend`, `mara.blend` y `lumbre_props.blend`. La parte común de los personajes está en `npcs/npc_kit.py`.
 
-### Oren, Ilse, Teo, Mara y el aldeano base
+### Oren, Ilse, Teo y Mara
 
 - **Esqueleto:** el de los gemelos, idéntico (79 huesos, misma lista, orden y pose de referencia que `SK_Ciro`; la
   comprobación lo compara hueso a hueso). Se importan sobre `SKEL_Twins` y usan sus clips. El volumen propio
@@ -387,9 +386,6 @@ Los `.blend` son `Art/source/oren.blend`, `ilse.blend`, `teo.blend`, `mara.blend
     a ras de esa misma línea. Donde el pelo roza la piel, el canal **B** apaga el contorno, así no hay borde de casco.
   - **Pelo:** `comb` hace láminas peinadas sin huecos (Ilse y Mara); `braid`, trenzas; `rope`, rizos y puntas. Teo lleva mechones cortos.
   - **Reducción:** `KEEP` simplifica las piezas que se ven poco (manos, botas, revés de las telas). La cara no se simplifica.
-- **Aldeano base (sin uso):** el modelo común anterior a Ilse, Teo y Mara; ninguna fila de `Npcs.csv` lo usa. El cuerpo y el pelo van con colores por
-  región (`M_CharBody`): cada aldeano era una instancia de material con los colores de su fila. Solo el atlas de la
-  cara cambiaba por aldeano (iris y cejas): `T_Villager_Face_<Nombre>`.
 
 ### Objetos de Lumbre
 
@@ -419,7 +415,7 @@ juego enciende o apaga (interruptor, placa, faro). La región va en el canal **R
 | `SM_Switch` | 40 × 40 × 102 | Suelo, centro |
 | `SM_PressurePlate` | 100 × 100 × 8 | Suelo, centro |
 
-Presupuestos: `SK_Oren`, `SK_Ilse`, `SK_Teo` y `SK_Mara` ≤ 60 000 triángulos (los tres últimos rondan los 45 000), `SK_Villager` ≤ 30 000
+Presupuestos: `SK_Oren`, `SK_Ilse`, `SK_Teo` y `SK_Mara` ≤ 60 000 triángulos (los tres últimos rondan los 45 000)
 (≤ 6 materiales, ≤ 90 huesos, texturas ≤ 2048² y las caras pintadas, 4096 × 1024); cada objeto ≤ 5 000 triángulos y ≤ 2 materiales. La comprobación de los objetos mira triángulos, ranuras (cada cara en la de su
 región), regiones válidas, que no haya esqueleto y el origen de cada malla.
 

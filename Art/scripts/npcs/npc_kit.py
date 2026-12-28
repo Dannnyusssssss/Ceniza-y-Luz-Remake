@@ -1,6 +1,6 @@
-"""Personajes no jugables con el esqueleto común de los gemelos (Oren y el aldeano base).
+"""Personajes no jugables con el esqueleto común de los gemelos (Oren, Ilse, Teo y Mara).
 
-Cada personaje es un módulo (`oren.py`, `villager.py`) que describe su cuerpo, peinado, ropa y cara; aquí está lo
+Cada personaje es un módulo (`oren.py`, `ilse.py`…) que describe su cuerpo, peinado, ropa y cara; aquí está lo
 común: colores desde `Data/Npcs.csv`, unión con el esqueleto de 79 huesos (misma lista, orden y pose de referencia
 que Alba y Ciro, así que reutilizan sus clips), oclusión en el canal G, atlas de la cara, texturas pintadas, vistas
 previas y comprobaciones.

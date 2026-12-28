@@ -7,7 +7,7 @@
 #                                         Anims (the shared A_* clips) needs alba.blend and ciro.blend
 #                                         Each enemy exports SK_<Name>.fbx and its clips A_<Name>_<Clip>.fbx;
 #                                         Projectile exports SM_TiradorProjectile.fbx. Enemy previews: previews\hito3\B\
-#   ./Scripts/art.ps1 -Only Oren          Hito 4 D: Oren | Villager | LumbreProps (previews\hito4\D\); Oren is rebuilt with
+#   ./Scripts/art.ps1 -Only Oren          Hito 4 D: Oren | LumbreProps (previews\hito4\D\); Oren is rebuilt with
 #                                         the twins' tools and its own painted textures (Hito 5.5), about 2 min
 #   ./Scripts/art.ps1 -Only Nature        Hito 4.5 C: tree, grass and hills with their LODs (previews\hito45\C\)
 #   ./Scripts/art.ps1 -Only Village       Hito 4.5 D: wall, house, stall, lantern, curbs, shrub, flowers (previews\hito45\D1\)
@@ -34,8 +34,8 @@
 # Models listed in $HandEdited were retouched by hand: their .blend is exported as is, never regenerated.
 # Fails with a non-zero exit code if Blender fails or a model breaks its budget or checks.
 param(
-	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Ilse', 'Teo', 'Mara', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims', 'SkillAnims')]
-	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Ilse', 'Teo', 'Mara', 'Villager', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims', 'SkillAnims'),
+	[ValidateSet('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Ilse', 'Teo', 'Mara', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims', 'SkillAnims')]
+	[string[]]$Only = @('Alba', 'Ciro', 'Blade', 'Dummy', 'Anims', 'Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile', 'Oren', 'Ilse', 'Teo', 'Mara', 'LumbreProps', 'Nature', 'Village', 'Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'Swamp', 'Cave', 'Guardian', 'NpcAnims', 'SkillAnims'),
 	[switch]$PreviewsOnly,
 	[switch]$NoPreviews,
 	[string]$PreviewDir = '',
@@ -51,7 +51,7 @@ $entry = Join-Path $RepoRoot 'Art\scripts\build.py'
 if (-not (Test-Path $entry -PathType Leaf)) { Fail "No existe $entry." }
 $logDir = Get-OutputDir 'Logs'
 $enemyModels = @('Brumilla', 'Acechador', 'Coloso', 'Tirador', 'Projectile')
-$lumbreModels = @('Oren', 'Villager', 'LumbreProps')  # Hito 4 D
+$lumbreModels = @('Oren', 'LumbreProps')  # Hito 4 D
 $folkModels = @('Ilse', 'Teo', 'Mara')  # Hito 5.5
 $sceneryModels = @('Sanctuary', 'Forest', 'Puzzles', 'Trees', 'Houses', 'NpcAnims')  # Hito 4.5 D2
 $zoneModels = @('Swamp', 'Cave')  # Hito 5 D

@@ -19,7 +19,7 @@ import skeleton as sk
 
 FRAMES = 150
 CLIP = "A_NpcIdle"
-MESHES = (("oren", "Oren"), ("villager", "Villager"))           # módulo y modelo de las vistas previas
+MESHES = (("oren", "Oren"), ("ilse", "Ilse"))                   # módulo y modelo de las vistas previas
 
 BASE = {
     "pelvis": (0.0, -0.012, -0.010), "hips": (0.0, 0.0, 0.0),
@@ -160,7 +160,7 @@ def run(args, spec, repo, out_root, report, bld):
 def check_fbx(bld, repo, out_root):
     """Reimporta el FBX: mismos huesos y orden que SK_Alba, duración y raíz quieta."""
     errors = []
-    names = {m: bld.fbx_bone_names(os.path.join(repo, bld.MODELS[m]["fbx"])) for m in ("Alba", "Oren", "Villager")}
+    names = {m: bld.fbx_bone_names(os.path.join(repo, bld.MODELS[m]["fbx"])) for m in ("Alba", "Oren", "Ilse")}
     bld.import_fbx(os.path.join(out_root, "Art", "export", f"{CLIP}.fbx"))
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     first, last = arm.animation_data.action.frame_range

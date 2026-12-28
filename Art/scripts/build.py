@@ -75,9 +75,6 @@ MODELS.update({
     "Oren": {"blend": "Art/source/oren.blend", "fbx": "Art/export/SK_Oren.fbx", "kind": "character", "kit": "npc_kit",
              "module_name": "oren", "budget": CHAR_BUDGET, "materials": ["Body", "Hair", "Face"],
              "regions": NPC_REGIONS, "height": (160.0, 182.0)},
-    "Villager": {"blend": "Art/source/villager.blend", "fbx": "Art/export/SK_Villager.fbx", "kind": "character",
-                 "kit": "npc_kit", "module_name": "villager", "budget": {**CHAR_BUDGET, "triangles": 30000},
-                 "materials": ["Body", "Hair", "Face"], "regions": NPC_REGIONS, "height": (160.0, 182.0)},
     "LumbreProps": {"blend": "Art/source/lumbre_props.blend", "fbx": "Art/export", "kind": "props",
                     "kit": "lumbre_props"},
 })
