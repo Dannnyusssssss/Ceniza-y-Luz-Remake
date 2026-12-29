@@ -6,3 +6,8 @@ HeartFragment,HeartFragment,Item.HeartFragment.Name,Item.HeartFragment.Text,99,f
 KeyClaro,Key,Inventory.KeyName.LlaveClaro,Item.KeyClaro.Text,1,false
 SealLight,Key,Inventory.KeyName.SelloBruma,Item.SealLight.Text,1,false
 Talisman,Special,Shop.Item.Talisman.Name,Shop.Item.Talisman.Text,1,false
+SparkAmulet,Special,Shop.Item.SparkAmulet.Name,Shop.Item.SparkAmulet.Text,1,false
+FirmStone,Special,Shop.Item.FirmStone.Name,Shop.Item.FirmStone.Text,1,false
+SeekerPendant,Special,Item.SeekerPendant.Name,Item.SeekerPendant.Text,1,false
+EchoSeal,Special,Item.EchoSeal.Name,Item.EchoSeal.Text,1,false
+BreakShard,Special,Item.BreakShard.Name,Item.BreakShard.Text,1,false

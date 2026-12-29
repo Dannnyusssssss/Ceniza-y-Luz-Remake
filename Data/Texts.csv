@@ -29,7 +29,7 @@ Controls.Walk.Action,Caminar
 Controls.Camera.Key,{Key} o {Key2}
 Controls.Camera.Action,Mover la cámara
 Controls.Attack.Key,{Key} o {Key2}
-Controls.Attack.Action,Atacar (pulsa varias veces para un combo de 3 golpes)
+Controls.Attack.Action,Atacar (mantén pulsado o pulsa varias veces: combo de 3 golpes)
 Controls.Dodge.Key,{Key}
 Controls.Dodge.Action,Esquivar
 Controls.LockOn.Key,{Key}
@@ -127,6 +127,9 @@ Hud.Pulse,Pulso ({Key})
 Hud.Dash,Impulso ({Key})
 Hud.AbilityReady,listo
 Hud.AbilityWait,espera {0} s
+Hud.Charges,Cargas: {0} de {1}
+Hud.NoCharges,Sin cargas
+Hud.Counter,Contraataque
 Hud.BossLife,{0} · Vida: {1} / {2}
 Hud.BossArmor,Con coraza: rómpela con el Impulso
 Hud.BossStagger,Coraza rota: ¡ahora!
@@ -163,24 +166,29 @@ Zone.Lumbre.Name,Lumbre
 Zone.Lumbre.To,a Lumbre
 Zone.Lumbre.The,Lumbre
 Zone.Lumbre.Subtitle,Donde siempre queda una brasa
+Zone.Lumbre.Travel,El humo de las chimeneas aún sube derecho.
 Zone.Bosque.Name,Bosque de Luciérnagas
 Zone.Bosque.To,al Bosque de Luciérnagas
 Zone.Bosque.The,el Bosque de Luciérnagas
 Zone.Bosque.Subtitle,Donde la oscuridad se enciende
+Zone.Bosque.Travel,Las luciérnagas recuerdan el camino.
 Zone.Cienaga.Name,Ciénaga de Ecos
 Zone.Cienaga.To,a la Ciénaga de Ecos
 Zone.Cienaga.The,la Ciénaga de Ecos
 Zone.Cienaga.Subtitle,Donde la voz vuelve sola
+Zone.Cienaga.Travel,El agua repite lo que callas.
 Zone.Cueva.Name,Cueva de Prisma
 Zone.Cueva.To,a la Cueva de Prisma
 Zone.Cueva.The,la Cueva de Prisma
 Zone.Cueva.Subtitle,Donde la luz se parte
+Zone.Cueva.Travel,Cada cristal guarda un trozo de luz.
 Zone.Fortaleza.Name,Fortaleza del Eclipse
 Zone.Fortaleza.To,a la Fortaleza del Eclipse
 Zone.Fortaleza.The,la Fortaleza del Eclipse
 Zone.Arena.Name,Arena de práctica
 Zone.Arena.To,a la Arena de práctica
 Zone.Arena.The,la Arena de práctica
+Zone.Arena.Travel,"Solo tú, la Hoja y la ceniza."
 Travel.GoTo,Ir {0}
 Travel.Preparing,Preparando el camino…
 Travel.Failed,No se pudo abrir {0}. Has vuelto {1}.
@@ -195,8 +203,10 @@ World.Chest.Key.SelloBruma,Has encontrado el Sello de Luz. Disuelve la Bruma.
 World.Chest.PotionOne,Has encontrado una poción.
 World.Chest.PotionMany,Has encontrado {0} pociones.
 World.Chest.PotionFull,No te caben más pociones: las que sobran se pagan en chispas.
+World.Chest.Talisman,Has encontrado un talismán: {0}.
 World.RestSaved,Descansas junto al faro. Vida recuperada y partida guardada.
 World.RestFailed,Descansas junto al faro. No se pudo guardar la partida.
+World.FirstBeacon,"Los faros curan y guardan tu progreso, pero la Bruma vuelve a reunir a las criaturas de la zona."
 World.AutosaveFailed,No se pudo guardar la partida.
 World.BladeTaken,Has tomado la Hoja de Luz. Ya puedes atacar. El portal del norte se abre.
 World.GateOpen,La puerta se abre.
@@ -319,6 +329,10 @@ Shop.Item.Temple.Name,Temple de la Hoja
 Shop.Item.Temple.Text,Sube un nivel el temple: la Hoja hace más daño.
 Shop.Item.Talisman.Name,Talismán de Brasa
 Shop.Item.Talisman.Text,La esquiva se recarga un 25 % más rápido.
+Shop.Item.SparkAmulet.Name,Amuleto de Chispa
+Shop.Item.SparkAmulet.Text,El Pulso guarda una carga más y recuperas una cada 2 golpes en vez de 3.
+Shop.Item.FirmStone.Name,Piedra de Firmeza
+Shop.Item.FirmStone.Text,"Al volver al juego tras beber una poción, nada te daña durante 1,5 segundos."
 Shop.Have,Tienes: {0}
 Shop.TempleName,{0} {1}
 Shop.Left,Te quedarán: {0} chispas
@@ -351,6 +365,7 @@ Inventory.KeyName.LlaveClaro,Llave del Claro
 Inventory.KeyName.SelloBruma,Sello de Luz
 Inventory.AbilityName.Pulse,Pulso de Luz ({Key})
 Inventory.AbilityName.Dash,Impulso ({Key})
+Inventory.TalismanBusy,"En mitad de un ataque no se cambia de talismán. Cierra el inventario, deja que termine y vuelve a abrirlo."
 Inventory.Close,Cerrar
 Inventory.Tab.Gear,Equipo
 Inventory.Tab.Things,Objetos
@@ -365,6 +380,16 @@ Inventory.AbilityText.Pulse,Hiere de lejos y enciende antorchas y prismas.
 Inventory.AbilityText.Dash,Te lanza hacia delante: cruza grietas y rompe barreras de cristal.
 Inventory.Share,{0}/{1}
 Inventory.Use,Beber
+Inventory.Slot,Ranura {0}
+Inventory.SlotEmpty,Vacía
+Inventory.SlotsUsed,Talismanes equipados: {0} de {1}
+Inventory.Equip,Equipar
+Inventory.Unequip,Quitar
+Inventory.Replace,Sustituir
+Inventory.ReplaceAsk,Las dos ranuras están ocupadas. ¿Cuál cambias por {0}?
+Inventory.Equipped,Equipado
+Inventory.EquippedDone,Has equipado: {0}.
+Inventory.UnequippedDone,Has quitado: {0}.
 Debug.Title,Depuración
 Debug.Fps,FPS
 Debug.Logic,Lógica (ms)
@@ -377,26 +402,6 @@ Debug.Gpu,Gráfica
 Debug.Resolution,Resolución interna
 Debug.Refresh,Refresco de pantalla (Hz)
 Debug.Unknown,desconocida
-Dialogue.Ilse.Before.01.Ilse,"Te he visto levantarte. Bien. Lumbre aún respira, y tú también."
-Dialogue.Ilse.Before.02.Player.Alba,"¡Se lo llevaron, Ilse! Dime por dónde fueron y voy ahora mismo."
-Dialogue.Ilse.Before.02.Player.Ciro,Se han llevado a Alba. Dime por dónde y no me digas que espere.
-Dialogue.Ilse.Before.03.Ilse,"Hacia el norte, a la Fortaleza del Eclipse. Pero con las manos vacías no llegarás ni al bosque."
-Dialogue.Ilse.Before.04.Ilse,"La Hoja de Luz está en el santuario, detrás de mí. Tómala. Te estaba esperando, aunque tardaras en saberlo."
-Dialogue.Ilse.After.01.Ilse,Te queda bien. Prueba el filo con el muñeco del patio antes de salir.
-Dialogue.Ilse.After.02.Ilse,"Si caes, los faros te traerán de vuelta. Descansa en ellos: guardan lo que has hecho y curan lo que te han hecho."
-Dialogue.Ilse.Finished.01.Ilse,La niebla se ha levantado de los montes. Hacía años que no veía el valle entero. Gracias.
-Dialogue.Oren.Before.01.Oren,Ni la Bruma me hace cerrar el puesto. ¿Vienes a mirar o a comprar?
-Dialogue.Oren.Before.02.Player.Alba,"A las dos cosas, si no sales muy caro."
-Dialogue.Oren.Before.02.Player.Ciro,Depende de lo que pidas.
-Dialogue.Oren.After.01.Oren,"Vaya, la Hoja. Con eso sacarás chispas de la Bruma: a mí me sirven igual que las de siempre."
-Dialogue.Oren.Finished.01.Oren,"Sin Bruma se vende menos poción. Tranquilidad, sí; negocio, no. Pasa y mira."
-Dialogue.Teo.Before.01.Teo.Alba,Alba… vi cómo se llevaban a Ciro. Quise gritar y no me salió la voz.
-Dialogue.Teo.Before.01.Teo.Ciro,Ciro… vi cómo se llevaban a Alba. Quise gritar y no me salió la voz.
-Dialogue.Teo.Before.02.Teo,La señora Ilse está junto al santuario. Dijo que fueras en cuanto despertaras.
-Dialogue.Teo.After.01.Teo,En el huerto de la casa del este alguien dejó un cofre. A mí no me dejan abrirlo.
-Dialogue.Teo.After.02.Teo,"Tráelo de vuelta, ¿vale? Y ten cuidado con las piedras del bosque: dicen que hay que tocarlas en orden."
-Dialogue.Teo.Finished.01.Teo.Alba,"¡Has traído a Ciro! Ya me ha contado tres veces lo de la Fortaleza, y cada vez es más larga."
-Dialogue.Teo.Finished.01.Teo.Ciro,¡Has traído a Alba! Dice que la próxima vez no la dejes sola tanto rato.
 Ending.Freed.01.Narrator.Alba,"La Bruma que retenía a Ciro se abrió como una mano cansada, y Alba corrió los últimos pasos."
 Ending.Freed.01.Narrator.Ciro,"La Bruma que retenía a Alba se abrió como una mano cansada, y Ciro corrió los últimos pasos."
 Ending.Freed.02.Sibling.Alba,Alba… sabía que vendrías. Te oía golpear puertas desde aquí arriba.
@@ -623,6 +628,12 @@ Item.HeartFragment.Name,Fragmento de corazón
 Item.HeartFragment.Text,Cuatro fragmentos te dan un corazón más.
 Item.KeyClaro.Text,Abre la puerta del claro interior del bosque.
 Item.SealLight.Text,Disuelve la Bruma que cierra el paso a la Ciénaga.
+Item.SeekerPendant.Name,Colgante del Buscador
+Item.SeekerPendant.Text,Las criaturas sueltan un 35 % más de chispas.
+Item.EchoSeal.Name,Sello del Eco
+Item.EchoSeal.Text,"El contraataque tras una esquiva perfecta multiplica el daño por 2,25 en vez de 1,75."
+Item.BreakShard.Name,Fragmento de Ruptura
+Item.BreakShard.Text,"La coraza rota por el Impulso tarda 11 segundos en volver, en vez de 8, y el aturdimiento dura 1 segundo más."
 Npc.Ilse.Name,Ilse
 Npc.Ilse.Role,guardiana del santuario
 Npc.Teo.Name,Teo

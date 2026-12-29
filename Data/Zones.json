@@ -243,7 +243,8 @@
         {"id": "Bosque.Musgo", "X": 1600, "Y": -2800, "YawDegrees": 90.0},
         {"id": "Bosque.Llave", "X": 3300, "Y": 2600, "YawDegrees": -137.5},
         {"id": "Bosque.Claro", "X": 3000, "Y": -3000, "YawDegrees": 90.0},
-        {"id": "Bosque.Sello", "X": 2650, "Y": -3000, "YawDegrees": 90.0}
+        {"id": "Bosque.Sello", "X": 2650, "Y": -3000, "YawDegrees": 90.0},
+        {"id": "Bosque.Rincon", "X": -3400, "Y": 3000, "YawDegrees": -60.0}
       ],
       "beacons": [
         {"id": "Bosque.Entrada", "X": -3200, "Y": 500, "entry": "Entrada"},
@@ -390,7 +391,8 @@
         {"id": "Cienaga.Raiz", "X": -800, "Y": -3000, "YawDegrees": 90.0},
         {"id": "Cienaga.Alcoba", "X": -2600, "Y": 2800, "YawDegrees": -90.0},
         {"id": "Cienaga.Fragmento", "X": 2600, "Y": 2900, "YawDegrees": -90.0},
-        {"id": "Cienaga.Norte", "X": 2400, "Y": -2900, "YawDegrees": 90.0}
+        {"id": "Cienaga.Norte", "X": 2400, "Y": -2900, "YawDegrees": 90.0},
+        {"id": "Cienaga.Orilla", "X": -3300, "Y": -3000, "YawDegrees": 55.0}
       ],
       "beacons": [
         {"id": "Cienaga.Entrada", "X": -2900, "Y": 600, "entry": "Entrada"},
@@ -538,13 +540,14 @@
       "chests": [
         {"id": "Cueva.Sala", "X": -3200, "Y": -2700, "YawDegrees": 90.0},
         {"id": "Cueva.Tesoro", "X": 950, "Y": 2800, "YawDegrees": -90.0},
-        {"id": "Cueva.Guardian", "X": 3620, "Y": -320, "YawDegrees": 90.0}
+        {"id": "Cueva.Guardian", "X": 3620, "Y": -320, "YawDegrees": 90.0},
+        {"id": "Cueva.Hondon", "X": 1100, "Y": -2900, "YawDegrees": 125.0}
       ],
       "beacons": [
         {"id": "Cueva.Entrada", "X": -3100, "Y": 600, "entry": "Entrada"},
         {"id": "Cueva.Medio", "X": 800, "Y": -500, "entry": "Medio"}
       ],
-      "npcs": [],
+      "npcs": [{"id": "Oren", "X": -3350, "Y": 750, "YawDegrees": -80.0}],
       "gates": [
         {
           "id": "Cueva.Sala",

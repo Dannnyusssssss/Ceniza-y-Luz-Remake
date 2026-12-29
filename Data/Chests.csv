@@ -7,10 +7,13 @@ Bosque.Musgo,Bosque,Sparks,40
 Bosque.Llave,Bosque,KeyClaro,1
 Bosque.Claro,Bosque,HeartFragment,1
 Bosque.Sello,Bosque,SealLight,1
+Bosque.Rincon,Bosque,SeekerPendant,1
 Cienaga.Raiz,Cienaga,Potion,2
 Cienaga.Alcoba,Cienaga,Sparks,60
 Cienaga.Fragmento,Cienaga,HeartFragment,1
 Cienaga.Norte,Cienaga,Temple,1
+Cienaga.Orilla,Cienaga,EchoSeal,1
 Cueva.Sala,Cueva,Potion,2
 Cueva.Tesoro,Cueva,HeartFragment,1
 Cueva.Guardian,Cueva,Temple,1
+Cueva.Hondon,Cueva,BreakShard,1
