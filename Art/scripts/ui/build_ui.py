@@ -23,6 +23,7 @@ import logo  # noqa: E402
 import pieces  # noqa: E402
 import sdf  # noqa: E402
 import sheet  # noqa: E402
+import talismans  # noqa: E402
 
 FONT = "Art/fonts/Philosopher/Philosopher-Bold.ttf"
 MAX_TOTAL_MB = 2.5
@@ -45,6 +46,7 @@ def run(args, report):
     images = {"Logo": (logo.draw(glyphs.Outlines(os.path.join(args.repo, *FONT.split("/")))), (logo.W, logo.H), None)}
     images.update(pieces.build())
     images.update(items.build())
+    images.update(talismans.build())
     total = 0
     for name, (image, size, margins) in images.items():
         file = f"T_UI_{name}.png"

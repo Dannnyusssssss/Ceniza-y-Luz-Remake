@@ -890,8 +890,8 @@ habla de poses de vinculación no válidas. Los clips y las mallas estáticas us
 ## Interfaz: logotipo, piezas e iconos
 
 `./Scripts/art.ps1 -Only Interface` dibuja todas las imágenes de la interfaz por código y las deja en
-`Art/export/ui/T_UI_<Nombre>.png` (59 imágenes, 0,6 MB; tope 2,5 MB). Scripts en `Art/scripts/ui/`: `sdf.py` (formas por
-campos de distancia y PNG sin metadatos), `glyphs.py` (contornos de letra), `logo.py`, `pieces.py`, `items.py` (objetos y corazón de vida) y `sheet.py` (láminas de
+`Art/export/ui/T_UI_<Nombre>.png` (65 imágenes, 0,64 MB; tope 2,5 MB). Scripts en `Art/scripts/ui/`: `sdf.py` (formas por
+campos de distancia y PNG sin metadatos), `glyphs.py` (contornos de letra), `logo.py`, `pieces.py`, `items.py` (objetos y corazón de vida), `talismans.py` (talismanes que se equipan y contraataque) y `sheet.py` (láminas de
 revisión, que se guardan en `%LOCALAPPDATA%\CenizaYLuz-Dev\Captures\ui_*.png`). El resultado es idéntico en cada ejecución.
 
 - Medidas en píxeles lógicos (1080p); cada PNG tiene el **doble** de píxeles.
@@ -929,6 +929,11 @@ Las piezas de cortes, no.
 | `Temple` | `ObjetoTemple` | Yunque y chispa |
 | `Temple`, niveles 2 a 5 de la tienda | `ObjetoTemple2` … `ObjetoTemple5` | Igual, con cinco engastes: encendidos, tantos como el nivel |
 | `Talisman` | `ObjetoTalisman` | Medallón con cordón y brasa |
+| `SparkAmulet` | `ObjetoAmuletoChispa` | Collar abierto con cuatro rombos en abanico |
+| `FirmStone` | `ObjetoPiedraFirmeza` | Peñasco ancho con una gota engastada |
+| `SeekerPendant` | `ObjetoColganteBuscador` | Horquilla de dos ramas con una chispa colgada |
+| `EchoSeal` | `ObjetoSelloEco` | Sello de seis lados y dos ecos sueltos de su canto |
+| `BreakShard` | `ObjetoFragmentoRuptura` | Cristal partido en zigzag y dos esquirlas |
 | `HeartFragment` | `ObjetoFragmentoCorazon` | Corazón con un cuarto lleno |
 | `KeyClaro` | `ObjetoLlaveClaro` | Llave con dos hojas |
 | `SealLight` | `ObjetoSelloLuz` | Disco de canto dentado |
@@ -936,6 +941,7 @@ Las piezas de cortes, no.
 | Hoja de Luz | `ObjetoHojaLuz` | La Hoja del modelo, en diagonal |
 | Pulso de Luz | `ObjetoPulso` | Dos ondas partidas y su centro |
 | Impulso | `ObjetoImpulso` | Punta de cristal, dos lascas y tres estelas |
+| Contraataque | `ObjetoContraataque` | Estallido, giro en U y la Hoja hacia arriba |
 
 Los objetos se dibujan con tinte blanco; para apagarlos basta un tinte gris.
 
