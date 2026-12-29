@@ -42,7 +42,9 @@ Ejemplo: `UnrealEditor.exe CenizaYLuz.uproject -game -Character=Ciro -windowed -
 | `Ceniza.Place <x> <y> [giro]` | Coloca al personaje en un punto del suelo, en centímetros. |
 | `Ceniza.Learn <Pulse\|Dash>` | Aprende el Pulso o el Impulso (dentro de una zona). |
 | `Ceniza.Solve <Puzzle>` | Resuelve un puzzle de la zona en la que está el personaje. |
-| `Ceniza.Boss [damage <puntos>]` | Escribe en el registro el estado del combate con el Guardián; con `damage`, le quita vida. |
+| `Ceniza.Boss [damage <puntos>]` | Escribe en el registro el estado del combate con el Guardián; con `damage`, le quita vida. Una segunda línea dice si la sala está sellada (`seal`), cuántos enemigos invocados quedan (`summons`) y en cuántos puntos de la sala puede aparecer uno (`walkable`, y cuáles no en `blocked`). |
+| `Ceniza.Charges <quedan>` | Empieza un combate con ese número de cargas de Luz (dentro de una partida). Se rellenan al acabar, como al jugar. |
+| `Ceniza.Counter` | Concede el Contraataque de una Esquiva Perfecta. |
 | `Ceniza.DefeatEnemies`, `Ceniza.DefeatPlayer` | Vence a los enemigos activos o deja al personaje sin vida. |
 | `Ceniza.Give <Objeto> <cantidad>` | Mete objetos en la bolsa (dentro de una zona), por ejemplo `Ceniza.Give Sparks 400`. |
 | `Ceniza.State` | Escribe en el registro el progreso de la aventura. |
