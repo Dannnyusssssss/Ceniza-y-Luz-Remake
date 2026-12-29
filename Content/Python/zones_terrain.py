@@ -18,6 +18,9 @@ CLAMP_SOFT = 50.0  # cm over which that growth starts
 POINT_ROOM = {"entries": 150.0, "beacons": 150.0, "chests": 120.0, "npcs": 120.0}
 SPOT_ROOM = 200.0  # dummy and altar
 PUZZLE_ROOM = 150.0  # switches and reset button
+# Added to a zone that was already dressed: they neither level the ground nor count as taken by the seeded decoration
+# (zones_scatter.py), so that the zone keeps its look. Each one stands on gentle ground that the decoration had left free.
+ADDED_LATER = {("Bosque", "Bosque.Rincon"), ("Cienaga", "Cienaga.Orilla"), ("Cueva", "Cueva.Hondon"), ("Cueva", "Oren")}
 
 
 def smooth(t):
@@ -37,7 +40,7 @@ def level_shapes(zone, puzzles):
     boxes = [(b["X"], b["Y"], b["halfX"], b["halfY"]) for key in ("blocks", "gates", "exits") for b in zone[key]]
     boxes += [(s["X"], s["Y"], s["sizeX"] / 2.0, s["sizeY"] / 2.0) for s in zone["structures"]]
     for key, room in POINT_ROOM.items():
-        boxes += [(i["X"], i["Y"], room, room) for i in zone[key]]
+        boxes += [(i["X"], i["Y"], room, room) for i in zone[key] if (zone["id"], i.get("id")) not in ADDED_LATER]
     boxes += [(zone[k]["X"], zone[k]["Y"], SPOT_ROOM, SPOT_ROOM) for k in ("dummy", "altar") if zone[k]]
     for p in puzzles:
         if p["zone"] != zone["id"]:

@@ -8,6 +8,7 @@ import unreal
 
 import zones_village as village
 from zones_common import ELL, load, rot
+from zones_terrain import ADDED_LATER
 
 
 def segment_distance(x, y, p):
@@ -32,6 +33,8 @@ class Spots:
         self.rects += [(s["X"], s["Y"], s["sizeX"] / 2, s["sizeY"] / 2) for s in zone["structures"]]
         for key in ("entries", "chests", "beacons", "npcs", "signs", "crystals", "gates", "enemies"):
             for i in zone.get(key, []):
+                if (zone["id"], i.get("id")) in ADDED_LATER:
+                    continue
                 x, y = SOWN_AT.get(i.get("id"), (i["X"], i["Y"]))
                 self.circles.append((x, y, 220.0))
         for extra in (zone.get("dummy"), zone.get("altar")):
