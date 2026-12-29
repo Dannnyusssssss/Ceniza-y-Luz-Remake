@@ -37,6 +37,13 @@ void UCenizaTravelSubsystem::DebugShow(const FString& What, FName From, FName To
 	FTrip Shown;
 	Shown.FromZone = From;
 	Shown.ToZone = To;
+	if (To == TEXT("Arena"))
+	{
+		// Like the real journey there: no zone to name, only the phrase.
+		Shown.Target = ETarget::Arena;
+		Shown.FromZone = NAME_None;
+		Shown.ToZone = NAME_None;
+	}
 	if (What == TEXT("Card") || What == TEXT("Failed"))
 	{
 		ShowLayer(MakeCard(Ceniza::ETravelKind::Exit, Shown));

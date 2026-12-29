@@ -15,8 +15,8 @@ struct FCenizaTravelCardText
 	FText Origin;
 	/** Empty with nothing to read (the arena, back to the title). */
 	FText Destination;
-	/** The short objective; empty if there is none that fits. */
-	FText Objective;
+	/** A line about the destination; empty if it has none. */
+	FText Phrase;
 	/** The destination's zone, for its accent. */
 	FName Zone;
 };

@@ -153,13 +153,13 @@ TSharedRef<SWidget> SCenizaTravelLayer::MakeWay(const FCenizaKit& Kit, const FCe
 			.HAlign(HAlign_Center)
 			.Padding(0.0f, Metric::Gap)[SNew(SCenizaJourneyThread).Accent(Accent).Progress(Progress).Width(ArrivalThread)];
 	}
-	if (!Card.Objective.IsEmpty())
+	if (!Card.Phrase.IsEmpty())
 	{
 		Way->AddSlot()
 			.AutoHeight()
 			.HAlign(HAlign_Center)
 			.Padding(0.0f, Metric::PanelPadding, 0.0f,
-				0.0f)[Words(Kit, ETextStyle::Body, Card.Objective, Color::Cream(), ObjectiveWrap, ETextJustify::Center)];
+				0.0f)[Words(Kit, ETextStyle::Body, Card.Phrase, Color::Cream(), ObjectiveWrap, ETextJustify::Center)];
 	}
 	return Way;
 }

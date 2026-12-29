@@ -4,7 +4,6 @@
 #include "CenizaArenaSubsystem.h"
 #include "CenizaBossSubsystem.h"
 #include "CenizaEnemyActor.h"
-#include "CenizaObjectives.h"
 #include "CenizaPlayerController.h"
 #include "CenizaSettingsSubsystem.h"
 #include "CenizaTextSubsystem.h"
@@ -26,8 +25,8 @@ namespace
 	/** Draw order: the name of the zone over the HUD and under the menus; the journey over everything of the game. */
 	constexpr int32 BannerZOrder = 6;
 	constexpr int32 LayerZOrder = 100;
-	/** An objective longer than this is not put on the card. */
-	constexpr int32 CardObjectiveLength = 40;
+	/** The arena is not a zone of the catalog; it has its phrase under this name. */
+	const FName ArenaPlace(TEXT("Arena"));
 
 	UGameViewportClient* Viewport()
 	{
@@ -107,6 +106,18 @@ FCenizaTravelCardText UCenizaTravelSubsystem::MakeCard(ETravelKind Kind, const F
 {
 	FCenizaTravelCardText Card;
 	Card.Zone = ForTrip.ToZone;
+	if (ForTrip.Target == ETarget::Title)
+	{
+		return Card;
+	}
+	/* A line about the place; a place without one (not yet written) shows none. */
+	const UCenizaTextSubsystem* Texts = GetGameInstance()->GetSubsystem<UCenizaTextSubsystem>();
+	const FName Place = ForTrip.Target == ETarget::Arena ? ArenaPlace : ForTrip.ToZone;
+	const FName Phrase(*FString::Printf(TEXT("Zone.%s.Travel"), *Place.ToString()));
+	if (Texts && Texts->Has(Phrase))
+	{
+		Card.Phrase = Texts->Get(Phrase);
+	}
 	if (ForTrip.Target != ETarget::Zone)
 	{
 		return Card;
@@ -115,21 +126,6 @@ FCenizaTravelCardText UCenizaTravelSubsystem::MakeCard(ETravelKind Kind, const F
 	if (!ForTrip.FromZone.IsNone() && ForTrip.FromZone != ForTrip.ToZone)
 	{
 		Card.Origin = ZoneName(ForTrip.FromZone);
-	}
-	const UCenizaTextSubsystem* Texts = GetGameInstance()->GetSubsystem<UCenizaTextSubsystem>();
-	UCenizaAdventureSubsystem* Adventure = GetGameInstance()->GetSubsystem<UCenizaAdventureSubsystem>();
-	if (Texts && Adventure && Adventure->IsActive())
-	{
-		const FName Key = CurrentObjective(Adventure->GetProgress());
-		const FName Short(*(Key.ToString() + TEXT(".Short")));
-		if (!Key.IsNone() && Texts->Has(Short))
-		{
-			Card.Objective = Texts->GetWithKeys(Short);
-		}
-		else if (!Key.IsNone() && Texts->GetWithKeys(Key).ToString().Len() <= CardObjectiveLength)
-		{
-			Card.Objective = Texts->GetWithKeys(Key);
-		}
 	}
 	return Card;
 }
