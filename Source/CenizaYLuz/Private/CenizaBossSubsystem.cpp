@@ -93,12 +93,14 @@ bool UCenizaBossSubsystem::Start(ACenizaPlayerCharacter& InHero, const FGameCata
 	ShardPool.Reserve(MaxLiveProjectiles);
 	PrewarmShards(Catalog.Guardian.Shards.Count);
 	RestartPresentation();
+	StartEncounter(Catalog, *Room, Floor);
 	UE_LOG(LogCenizaBoss, Log, TEXT("The Guardian waits in %s (floor %.0f, %d assets missing)."), *Zone.ToString(), Floor, Missing);
 	return true;
 }
 
 void UCenizaBossSubsystem::Stop()
 {
+	StopEncounter();
 	ClearShards();
 	const UWorld* World = GetWorld();
 	if (World && !World->bIsTearingDown)
@@ -139,6 +141,8 @@ void UCenizaBossSubsystem::ResetFight()
 	{
 		Logic.Reset();
 		RestartPresentation();
+		ReleaseEncounter();
+		Encounter.Rearm();
 	}
 }
 
@@ -168,6 +172,11 @@ void UCenizaBossSubsystem::Tick(float DeltaTime)
 	}
 	// Still while a journey has the control (as the enemies of the arena).
 	const bool bHeld = UCenizaTravelSubsystem::HoldsWorld(GetWorld());
+	if (bHeld)
+	{
+		// A journey has the control: nobody stays shut in, whatever happens to it.
+		ReleaseEncounter();
+	}
 	const FFixedStepResult Result = Stepper.Advance(DeltaTime);
 	for (int32 Step = 0; !bHeld && Step < Result.Steps; ++Step)
 	{
@@ -181,10 +190,13 @@ void UCenizaBossSubsystem::RunStep(ACenizaPlayerCharacter& Character)
 	Clock += FixedStepSeconds;
 	const FVector Location = Character.GetActorLocation();
 	StepEvents.Reset();
-	Logic.Step(FixedStepSeconds, FVector2D(Location.X, Location.Y), !Character.IsDefeated(), StepIndex, StepEvents, Output);
+	FVector2D DodgeOrigin;
+	const bool bDodge = Character.GetDodgeOrigin(DodgeOrigin);
+	Logic.Step(FixedStepSeconds, FVector2D(Location.X, Location.Y), !Character.IsDefeated(), StepIndex, StepEvents, Output,
+		bDodge ? &DodgeOrigin : nullptr);
 	Animator.Step(FixedStepSeconds, Logic);
 	React(StepEvents, 0);
-	if (Output.bStrike)
+	if (Output.bStrike || Output.bNearMiss)
 	{
 		Strike(Character, Output.Strike);
 	}
@@ -193,23 +205,32 @@ void UCenizaBossSubsystem::RunStep(ACenizaPlayerCharacter& Character)
 		ThrowShard(Shot);
 	}
 	StepShards(Character);
+	StepEncounter(Character);
 	++StepIndex;
 }
 
 void UCenizaBossSubsystem::Strike(ACenizaPlayerCharacter& Character, const FEnemyStrike& Blow)
 {
+	// A near miss only counts for a perfect dodge: it reaches where the roll started, not the player.
+	FVector2D Reached(Character.GetActorLocation());
+	if (Output.bNearMiss && !Character.GetDodgeOrigin(Reached))
+	{
+		return;
+	}
 	// What covers from an enemy's blade covers from the sweep; the spikes come out of the ground under the player.
 	if (Logic.GetAttack() == EGuardianAttack::Sweep)
 	{
 		UCenizaCombatSubsystem* Combat = GetWorld()->GetSubsystem<UCenizaCombatSubsystem>();
 		const FVector2D At = Logic.GetPosition();
-		const FVector Location = Character.GetActorLocation();
-		if (Combat && Combat->IsBlowCovered(FVector(At.X, At.Y, Guardian->FloorAt(At)), FVector2D(Location.X, Location.Y), PlayerRadius))
+		if (Combat && Combat->IsBlowCovered(FVector(At.X, At.Y, Guardian->FloorAt(At)), Reached, PlayerRadius))
 		{
 			return;
 		}
 	}
-	Character.TakeBlow(Blow.Damage, Blow.From, BossId);
+	if (Output.bNearMiss || !Character.TakeBlow(Blow.Damage, Blow.From, BossId))
+	{
+		Character.NotifyAttackDodged(Blow.Attack);
+	}
 }
 
 void UCenizaBossSubsystem::React(const TArray<FLogicEvent>& Events, int32 FirstEvent)

@@ -69,7 +69,7 @@ namespace Ceniza
 				{
 					bHasPress = false;
 				}
-				else if (bHasPress && bCanAct)
+				if ((bHasPress || bHeld) && bCanAct)
 				{
 					StartStep(0, 0.0, Params, Step, Events);
 				}
@@ -82,7 +82,7 @@ namespace Ceniza
 				if (Time >= Duration - ComboTimeEpsilon)
 				{
 					const double Carry = Time - Duration;
-					if (StepIndex + 1 < ComboStepCount && PressChainsFrom(Params) && bCanAct)
+					if (StepIndex + 1 < ComboStepCount && (bHeld || PressChainsFrom(Params)) && bCanAct)
 					{
 						StartStep(StepIndex + 1, Carry, Params, Step, Events);
 					}
@@ -115,7 +115,7 @@ namespace Ceniza
 				{
 					bHasPress = false;
 				}
-				else if (bHasPress && bCanAct)
+				if ((bHasPress || bHeld) && bCanAct)
 				{
 					StartStep(0, Carry, Params, Step, Events);
 				}

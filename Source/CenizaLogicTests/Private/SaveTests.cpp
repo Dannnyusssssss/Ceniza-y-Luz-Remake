@@ -75,7 +75,7 @@ CENIZA_WORLD_TEST(FSaveStableTest, "CenizaYLuz.Logic.Save.SameProgressSameText")
 	const FString First = SerializeProgress(PlayedGame(Catalog), Catalog);
 	const FString Second = SerializeProgress(ParseProgress(First, Catalog).Progress, Catalog);
 	TestEqual(TEXT("Identical"), First, Second);
-	TestTrue(TEXT("Starts with the version"), First.StartsWith(TEXT("version=2\n")));
+	TestTrue(TEXT("Starts with the version"), First.StartsWith(TEXT("version=3\n")));
 	TestTrue(TEXT("Ends with the end mark"), First.EndsWith(TEXT("end=1\n")));
 	TestTrue(
 		TEXT("Readable with Windows line breaks"), ParseProgress(First.Replace(TEXT("\n"), TEXT("\r\n")), Catalog).RepairedFields == 0);
@@ -96,9 +96,9 @@ CENIZA_WORLD_TEST(FSaveCorruptTest, "CenizaYLuz.Logic.Save.UnreadableTextIsCorru
 	const FGameCatalog Catalog = MakeCatalog();
 	const FString Good = SerializeProgress(PlayedGame(Catalog), Catalog);
 	const FString Cases[] = {FString(), TEXT("   \n\n"), TEXT("not a save"), TEXT("{\"version\":1}"),
-		FString::Printf(TEXT("version=2\n%c%c\n"), 1, 2), FString::ChrN(SaveMaxRawLength + 1, TEXT('a')),
-		Good.Replace(TEXT("version=2"), TEXT("version=3")), Good.Replace(TEXT("version=2"), TEXT("version=-1")),
-		Good.Replace(TEXT("version=2"), TEXT("version=one")), Good.Replace(TEXT("version=2\n"), TEXT(""))};
+		FString::Printf(TEXT("version=3\n%c%c\n"), 1, 2), FString::ChrN(SaveMaxRawLength + 1, TEXT('a')),
+		Good.Replace(TEXT("version=3"), TEXT("version=4")), Good.Replace(TEXT("version=3"), TEXT("version=-1")),
+		Good.Replace(TEXT("version=3"), TEXT("version=one")), Good.Replace(TEXT("version=3\n"), TEXT(""))};
 	const FProgress Default = NewProgress(Catalog, TEXT("Alba"));
 	for (const FString& Text : Cases)
 	{
@@ -230,9 +230,9 @@ CENIZA_WORLD_TEST(FSaveGateConsistencyTest, "CenizaYLuz.Logic.Save.LoadingReopen
 CENIZA_WORLD_TEST(FSaveMigrationTest, "CenizaYLuz.Logic.Save.MigrationStepsAreApplied")
 {
 	const FGameCatalog Catalog = MakeCatalog();
-	const FString Old = Damaged(Catalog, TEXT("item.Sparks"), TEXT("money=123")).Replace(TEXT("version=2"), TEXT("version=0"));
-	// An invented step before the real one of the game.
-	const FSaveMigrationStep Steps[] = {{0, &MoneyToSparks}, GetSaveMigrations()[0]};
+	const FString Old = Damaged(Catalog, TEXT("item.Sparks"), TEXT("money=123")).Replace(TEXT("version=3"), TEXT("version=0"));
+	// An invented step before the real ones of the game.
+	const FSaveMigrationStep Steps[] = {{0, &MoneyToSparks}, GetSaveMigrations()[0], GetSaveMigrations()[1]};
 	const FSaveParseResult Result = ParseProgress(Old, Catalog, Steps);
 	TestFalse(TEXT("Read"), Result.bWasCorrupt);
 	TestTrue(TEXT("Migrated"), Result.bMigrated);
@@ -240,8 +240,8 @@ CENIZA_WORLD_TEST(FSaveMigrationTest, "CenizaYLuz.Logic.Save.MigrationStepsAreAp
 	TestEqual(TEXT("From version"), Result.SourceVersion, 0);
 	TestEqual(TEXT("Value carried over"), CountOf(Result.Progress, TEXT("Sparks")), 123);
 	TestTrue(TEXT("Without a step there is no way up"), ParseProgress(Old, Catalog).bWasCorrupt);
-	TestEqual(TEXT("One step, from version 1"), GetSaveMigrations().Num(), 1);
-	TestEqual(TEXT("It is from 1"), GetSaveMigrations()[0].From, 1);
+	TestEqual(TEXT("Two steps, from versions 1 and 2"), GetSaveMigrations().Num(), 2);
+	TestTrue(TEXT("In order"), GetSaveMigrations()[0].From == 1 && GetSaveMigrations()[1].From == 2);
 	return true;
 }
 

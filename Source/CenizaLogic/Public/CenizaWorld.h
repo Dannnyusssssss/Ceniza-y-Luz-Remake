@@ -25,6 +25,8 @@ namespace Ceniza
 		bool bSave = false;
 		/** The enemies of the zone go back to their places. */
 		bool bResetEnemies = false;
+		/** No beacon had been rested at before: the player is told what beacons do. */
+		bool bFirstBeacon = false;
 	};
 
 	struct FRespawnResult

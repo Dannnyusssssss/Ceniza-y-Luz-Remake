@@ -78,14 +78,26 @@ namespace Ceniza
 		/** Adds a heart container (up to MaxHearts) and fills it. False at the limit. Reports HeartAdded. */
 		bool AddHeart(const FHealthParams& Params, int64 Step, TArray<FLogicEvent>& Events);
 
-		/** Advances Dt seconds: invulnerability, push and time since the defeat. */
+		/** Nothing hurts for this long from now (the Firm Stone after a potion). Never shortens a protection in course. */
+		void Guard(double Seconds);
+
+		/** Advances Dt seconds: invulnerability, protection, push and time since the defeat. */
 		void Advance(double Dt);
 
 		/** Velocity of the push now, in cm/s (zero when none). The game layer adds it to the movement. */
 		FVector2D GetKnockbackVelocity(const FHealthParams& Params) const;
 
 		/** True if a blow would not count right now. */
-		bool IsInvulnerable(bool bDodgeInvulnerable) const { return IsDefeated() || bDodgeInvulnerable || InvulnerableTime > 0.0; }
+		bool IsInvulnerable(bool bDodgeInvulnerable) const
+		{
+			return IsDefeated() || bDodgeInvulnerable || InvulnerableTime > 0.0 || IsGuarded();
+		}
+
+		/** True while the protection of Guard lasts (shown as a steady halo). */
+		bool IsGuarded() const { return GuardTime > 0.0; }
+
+		/** Seconds of protection left. */
+		double GetGuardTime() const { return GuardTime; }
 
 		bool IsDefeated() const { return bDefeated; }
 
@@ -106,6 +118,7 @@ namespace Ceniza
 		int32 Quarters = 0;
 		int32 MaxQuarters = 0;
 		double InvulnerableTime = 0.0;
+		double GuardTime = 0.0;
 		double KnockbackLeft = 0.0;
 		FVector2D KnockbackDirection = FVector2D::ZeroVector;
 		double DefeatedTime = 0.0;

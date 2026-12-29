@@ -46,7 +46,7 @@ void UCenizaZoneSubsystem::StartAbilities()
 	ShotHeights.Reset();
 	const ACenizaPlayerCharacter* Character = Hero.Get();
 	Abilities = FAbilityRunner();
-	Abilities.Enter(*Catalog, ZoneId, Adventure->GetProgress(), Character ? Flat(Character->GetActorLocation()) : FVector2D::ZeroVector);
+	Abilities.Enter(*Catalog, ZoneId, AbilityProgress(), Character ? Flat(Character->GetActorLocation()) : FVector2D::ZeroVector);
 }
 
 void UCenizaZoneSubsystem::StopAbilities()
@@ -107,11 +107,13 @@ FAbilityStart UCenizaZoneSubsystem::StepAbilities(const FAbilityIntent& Intent, 
 {
 	ACenizaPlayerCharacter* Character = Hero.Get();
 	FAbilityStart Start;
-	if (Phase != EPhase::Running || !Character)
+	if (!AbilitiesRun() || !Character)
 	{
 		return Start;
 	}
 	const FVector2D Position = Flat(Character->GetActorLocation());
+	// The barrier of a boss fight stops the Dash and the shots while it stands.
+	Abilities.SetSeal(Boss ? Boss->GetSealArea() : FBox2D(ForceInit));
 	AbilityEvents.Reset();
 	PulseHits.Reset();
 	PulseTargets.Reset();
@@ -129,7 +131,7 @@ FAbilityStart UCenizaZoneSubsystem::StepAbilities(const FAbilityIntent& Intent, 
 		Asked.Body = &Body;
 	}
 	Start = Abilities.TryStart(
-		*Catalog, Adventure->GetProgress(), Asked, Position, PulseTargets,
+		*Catalog, AbilityProgress(), Asked, Position, PulseTargets,
 		[this](const FVector2D& From, const FVector2D& Direction, double Distance) { return SweepDash(From, Direction, Distance); }, Step,
 		AbilityEvents);
 	Abilities.Advance(FixedStepSeconds, *Catalog, PulseTargets, Step, AbilityEvents, PulseHits);
@@ -183,6 +185,10 @@ void UCenizaZoneSubsystem::ApplyPulseHits(int64 Step)
 	UCenizaCombatSubsystem* Combat = GetWorld()->GetSubsystem<UCenizaCombatSubsystem>();
 	for (const FPulseHit& Hit : PulseHits)
 	{
+		if (ACenizaPlayerCharacter* Character = Hero.Get())
+		{
+			Character->NotifyPulseHit(Hit);
+		}
 		switch (Hit.Kind)
 		{
 			case EPulseTargetKind::Enemy:
@@ -299,7 +305,7 @@ void UCenizaZoneSubsystem::EndShotVisuals()
 
 void UCenizaZoneSubsystem::ShowShots(double Alpha)
 {
-	if (Phase != EPhase::Running || !Effects)
+	if (!AbilitiesRun() || !Effects)
 	{
 		return;
 	}
@@ -359,7 +365,7 @@ FName UCenizaZoneSubsystem::GetObjectiveKey() const
 
 bool UCenizaZoneSubsystem::GetAbilityState(FName Ability, double& OutFractionLeft, double& OutSecondsLeft) const
 {
-	if (Phase != EPhase::Running || !Adventure || !Adventure->GetProgress().HasAbility(Ability))
+	if (!AbilitiesRun() || !Adventure || !(bPractice ? PracticeProgress : Adventure->GetProgress()).HasAbility(Ability))
 	{
 		return false;
 	}

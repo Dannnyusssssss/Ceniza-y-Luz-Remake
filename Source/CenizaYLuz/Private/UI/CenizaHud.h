@@ -68,6 +68,11 @@ private:
 	TSharedRef<SWidget> MakeAbilities();
 	TSharedRef<SWidget> MakeLock();
 
+	/** CenizaHudCombat.cpp: the charges of Light and the counter-attack. */
+	void RefreshCombat(double Now);
+	TSharedRef<SWidget> MakeCharges();
+	TSharedRef<SWidget> MakeCounter();
+
 	/** CenizaHudAdventure.cpp: what a zone shows. */
 	void RefreshZone();
 	void RefreshPrompt();
@@ -131,6 +136,13 @@ private:
 	FText PromptText;
 	FText PromptLabel;
 	FAbilityLine Abilities[2];
+	/** The diamonds beside the dial of the Pulse, and the pulse of a shot with no charge. */
+	Ceniza::FChargePips Pips;
+	Ceniza::FDryShotCue DryCue;
+	float DryStrength = 0.0f;
+	/** Time left to the counter-attack, 1 to 0; 0 with none. */
+	float CounterShare = 0.0f;
+	FText ChargesLabel;
 	FText LockName;
 	FName ShownLock;
 	FText LockHint;

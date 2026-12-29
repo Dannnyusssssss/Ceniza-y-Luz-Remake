@@ -69,6 +69,7 @@ namespace Ceniza
 		LastSwing = 0;
 		LastShot = 0;
 		ArmorDown = 0.0;
+		StaggerTime = Params.Stagger;
 		bArmored = false;
 		bStruck = false;
 		Attack = EGuardianAttack::Sweep;
@@ -127,8 +128,8 @@ namespace Ceniza
 		Yaw = WrapAngle(Yaw + FMath::Clamp(Turn, -Rate * Dt, Rate * Dt));
 	}
 
-	void FGuardian::Step(
-		double Dt, const FVector2D& PlayerPos, bool bPlayerAlive, int64 StepIndex, TArray<FLogicEvent>& Events, FGuardianOutput& Out)
+	void FGuardian::Step(double Dt, const FVector2D& PlayerPos, bool bPlayerAlive, int64 StepIndex, TArray<FLogicEvent>& Events,
+		FGuardianOutput& Out, const FVector2D* DodgeOrigin)
 	{
 		Out.Reset();
 		if (!(Dt > 0.0) || !FMath::IsFinite(Dt) || !IsFinitePoint(PlayerPos) || Phase == EGuardianPhase::Defeated)
@@ -194,7 +195,7 @@ namespace Ceniza
 				}
 				break;
 			case EGuardianPhase::Stagger:
-				if (IsOver(Time, Params.Stagger))
+				if (IsOver(Time, StaggerTime))
 				{
 					Enter(EGuardianPhase::Stalk);
 				}
@@ -222,7 +223,7 @@ namespace Ceniza
 				break;
 			}
 			case EGuardianPhase::Strike:
-				StepStrike(PlayerPos, bPlayerAlive, StepIndex, Events, Out);
+				StepStrike(PlayerPos, DodgeOrigin, bPlayerAlive, StepIndex, Events, Out);
 				break;
 			case EGuardianPhase::Recover:
 				if (IsOver(Time, Params.TimingOf(Attack).Recover))
@@ -303,6 +304,7 @@ namespace Ceniza
 			++PatternIndex;
 		}
 		bStruck = false;
+		++AttackSerial;
 		Spikes.Reset();
 		if (Attack == EGuardianAttack::Spikes)
 		{
@@ -322,8 +324,8 @@ namespace Ceniza
 		Emit(ELogicEventType::BossWindup, StepIndex, Events, static_cast<float>(Attack));
 	}
 
-	void FGuardian::StepStrike(
-		const FVector2D& PlayerPos, bool bPlayerAlive, int64 StepIndex, TArray<FLogicEvent>& Events, FGuardianOutput& Out)
+	void FGuardian::StepStrike(const FVector2D& PlayerPos, const FVector2D* DodgeOrigin, bool bPlayerAlive, int64 StepIndex,
+		TArray<FLogicEvent>& Events, FGuardianOutput& Out)
 	{
 		if (!bStruck && Attack == EGuardianAttack::Shards)
 		{
@@ -331,10 +333,18 @@ namespace Ceniza
 			ThrowShards(Out);
 			Emit(ELogicEventType::ProjectileFired, StepIndex, Events);
 		}
-		else if (!bStruck && bPlayerAlive && ResolveStrike(PlayerPos, Out.Strike))
+		else if (!bStruck && bPlayerAlive)
 		{
-			bStruck = true;
-			Out.bStrike = true;
+			if (ResolveStrike(PlayerPos, Out.Strike))
+			{
+				bStruck = true;
+				Out.bStrike = true;
+			}
+			else
+			{
+				Out.bNearMiss = DodgeOrigin && ResolveStrike(*DodgeOrigin, Out.Strike);
+			}
+			Out.Strike.Attack = MakeAttackKey(Id, AttackSerial);
 		}
 		if (IsOver(Time, Params.TimingOf(Attack).Active))
 		{
@@ -380,6 +390,7 @@ namespace Ceniza
 			Spawn.Lifetime = Shards.Lifetime;
 			Spawn.Damage = Shards.Damage;
 			Spawn.SourceId = Id;
+			Spawn.Attack = MakeAttackKey(Id, AttackSerial);
 			Out.Projectiles.Add(Spawn);
 		}
 	}
@@ -423,7 +434,8 @@ namespace Ceniza
 		return Dealt;
 	}
 
-	bool FGuardian::NotifyDash(const FVector2D& From, const FVector2D& To, int64 StepIndex, TArray<FLogicEvent>& Events)
+	bool FGuardian::NotifyDash(
+		const FVector2D& From, const FVector2D& To, int64 StepIndex, TArray<FLogicEvent>& Events, const FGuardianBreakBonus& Bonus)
 	{
 		if (!bArmored || !IsHittable() || !IsFinitePoint(From) || !IsFinitePoint(To) ||
 			DistanceToSegment(Position, From, To) > Params.Radius + Params.DashHitMargin)
@@ -431,7 +443,8 @@ namespace Ceniza
 			return false;
 		}
 		bArmored = false;
-		ArmorDown = Params.ArmorDownTime;
+		ArmorDown = Params.ArmorDownTime + FMath::Max(Bonus.ArmorDown, 0.0);
+		StaggerTime = Params.Stagger + FMath::Max(Bonus.Stagger, 0.0);
 		Spikes.Reset();
 		Enter(EGuardianPhase::Stagger);
 		Emit(ELogicEventType::BossArmorBroken, StepIndex, Events);

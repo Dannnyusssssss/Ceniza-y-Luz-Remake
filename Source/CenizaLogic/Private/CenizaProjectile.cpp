@@ -25,11 +25,13 @@ namespace Ceniza
 		Projectile.Radius = Spawn.Radius;
 		Projectile.Damage = Spawn.Damage;
 		Projectile.LifeLeft = Spawn.Lifetime;
+		Projectile.Attack = Spawn.Attack;
 		Projectiles.Add(Projectile);
 		return Projectile.Id;
 	}
 
-	void FProjectileField::Advance(double Dt, const FProjectileTarget& Target, TArray<FProjectileContact>& OutContacts)
+	void FProjectileField::Advance(
+		double Dt, const FProjectileTarget& Target, TArray<FProjectileContact>& OutContacts, FDodgedAttacks* OutDodged)
 	{
 		if (!(Dt > 0.0) || !FMath::IsFinite(Dt))
 		{
@@ -46,7 +48,8 @@ namespace Ceniza
 				continue;
 			}
 			const double Reach = Projectile.Radius + FMath::Max(Target.Radius, 0.0);
-			if (!Target.bInvulnerable && FVector2D::DistSquared(Projectile.Position, Target.Position) <= Reach * Reach)
+			const bool bReaches = FVector2D::DistSquared(Projectile.Position, Target.Position) <= Reach * Reach;
+			if (bReaches && !Target.bInvulnerable)
 			{
 				FProjectileContact Contact;
 				Contact.ProjectileId = Projectile.Id;
@@ -55,6 +58,11 @@ namespace Ceniza
 				Contact.Position = Projectile.Position;
 				OutContacts.Add(Contact);
 				Projectiles.RemoveAtSwap(Index, EAllowShrinking::No);
+			}
+			else if (OutDodged && Target.bDodgeWindow &&
+					 (bReaches || FVector2D::DistSquared(Projectile.Position, Target.DodgeOrigin) <= Reach * Reach))
+			{
+				OutDodged->AddUnique(Projectile.Attack);
 			}
 		}
 	}

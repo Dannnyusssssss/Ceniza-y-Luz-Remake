@@ -212,6 +212,8 @@ namespace Ceniza
 			return false;
 		}
 		Progress.Inventory.Remove(Potion->Id);
+		// Time only runs in the steps of the game: with the bag open, the protection starts on getting back.
+		Health.Guard(PotionGuardTimeFor(Progress, Catalog));
 		SyncHealth(Progress, Health);
 		return true;
 	}

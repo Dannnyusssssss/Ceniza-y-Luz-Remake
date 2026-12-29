@@ -35,6 +35,7 @@ void UCenizaZoneSubsystem::StartSparks()
 	Sparks.Reset();
 	Stepper.Reset();
 	Rng = FRng(SparkSeed);
+	SparkCarry = 0.0;
 	if (UCenizaCombatSubsystem* Combat = GetWorld()->GetSubsystem<UCenizaCombatSubsystem>())
 	{
 		SparksHandle = Combat->OnSparksDropped.AddUObject(this, &UCenizaZoneSubsystem::ScatterSparks);
@@ -73,7 +74,8 @@ void UCenizaZoneSubsystem::ScatterSparks(int32 EnemyId, int32 Count)
 		return;
 	}
 	const FVector Location = Enemy->GetActorLocation();
-	Sparks.Burst(FVector2D(Location.X, Location.Y), Count, Catalog->Sparks, Rng);
+	const int32 Dropped = ScaleSparkDrop(Adventure->GetProgress(), *Catalog, Count, SparkCarry);
+	Sparks.Burst(FVector2D(Location.X, Location.Y), Dropped, Catalog->Sparks, Rng);
 }
 
 void UCenizaZoneSubsystem::AdvanceSparks(double DeltaSeconds)

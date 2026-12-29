@@ -1,6 +1,7 @@
 #include "CenizaCombatSubsystem.h"
 #include "CenizaFeedbackSubsystem.h"
 #include "CenizaPlayerCharacter.h"
+#include "CenizaTalisman.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 
@@ -15,10 +16,16 @@ void ACenizaPlayerCharacter::ResolveSwing()
 	const FCombo& Combo = Motion.GetCombo();
 	const FVector Feet = GetActorLocation() - FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	const int32 EventsBefore = Events.Num();
-	// The temple of the Blade makes each blow bite harder.
+	// The temple of the Blade makes each blow bite harder, and so does the counter-attack of a perfect dodge.
+	const int32 SwingId = Combo.GetSwingId();
 	FComboStepParams Swing = Combo.GetStepParams(Tuning.Player.Combo);
-	Swing.Damage *= BladeDamageFactor;
-	CombatSubsystem->ResolveSwing(Feet, Motion.GetYaw(), Swing, Combo.GetSwingId(), StepCounter, Events);
+	Swing.Damage *= BladeDamageFactor * Kit.GetBladeFactor(SwingId);
+	int32 Foes = 0;
+	CombatSubsystem->ResolveSwing(Feet, Motion.GetYaw(), Swing, SwingId, StepCounter, Events, Kit.IsCounterBlow(SwingId), &Foes);
+	if (Foes > 0)
+	{
+		Kit.NotifyBladeHit(SwingId);
+	}
 
 	// A blow that landed gives the camera its small kick.
 	for (int32 Index = EventsBefore; Index < Events.Num(); ++Index)
@@ -30,6 +37,11 @@ void ACenizaPlayerCharacter::ResolveSwing()
 			break;
 		}
 	}
+}
+
+bool ACenizaPlayerCharacter::IsMidAttack() const
+{
+	return IsAttackPlaying(Motion, PulseAge, AnimTuning.Anim.ClipLength[static_cast<int32>(EAnimClip::Pulse)]);
 }
 
 void ACenizaPlayerCharacter::StartShake()

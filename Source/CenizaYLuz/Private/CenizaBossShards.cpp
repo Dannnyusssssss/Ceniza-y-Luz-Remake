@@ -87,8 +87,14 @@ void UCenizaBossSubsystem::StepShards(ACenizaPlayerCharacter& Character)
 		Target.Position = FVector2D(Location.X, Location.Y);
 		Target.Radius = PlayerRadius;
 		Target.bInvulnerable = Character.IsInvulnerable();
+		Target.bDodgeWindow = Character.GetDodgeOrigin(Target.DodgeOrigin);
 		Contacts.Reset();
-		Shards.Advance(FixedStepSeconds, Target, Contacts);
+		FDodgedAttacks Dodged;
+		Shards.Advance(FixedStepSeconds, Target, Contacts, &Dodged);
+		for (const uint64 Attack : Dodged)
+		{
+			Character.NotifyAttackDodged(Attack);
+		}
 		for (const FProjectileContact& Contact : Contacts)
 		{
 			Character.TakeBlow(Contact.Damage, Contact.Position, Contact.SourceId);

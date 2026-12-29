@@ -22,7 +22,55 @@ namespace Ceniza
 		Buy,
 		Sell,
 		Drink,
+		Equip,
+		Unequip,
+		Replace,
 	};
+
+	/** What Confirm does with a talisman, on its cell of the grid or on the slot that holds it. */
+	enum class EGearAction : uint8
+	{
+		None,
+		Equip,
+		Unequip,
+		/** Every slot is taken: the player is asked which one it takes the place of. */
+		ChooseSlot,
+	};
+
+	/** A talisman of the grid. */
+	inline EGearAction GetTalismanAction(bool bEquipped, int32 EquippedCount, int32 Slots)
+	{
+		if (bEquipped)
+		{
+			return EGearAction::Unequip;
+		}
+		if (Slots <= 0)
+		{
+			return EGearAction::None;
+		}
+		return EquippedCount < Slots ? EGearAction::Equip : EGearAction::ChooseSlot;
+	}
+
+	/** A slot: what it holds is taken off. The worn ones fill the slots in order. */
+	inline EGearAction GetSlotAction(int32 Slot, int32 EquippedCount)
+	{
+		return Slot >= 0 && Slot < EquippedCount ? EGearAction::Unequip : EGearAction::None;
+	}
+
+	inline EConfirmHint GetGearConfirmHint(EGearAction Action)
+	{
+		switch (Action)
+		{
+			case EGearAction::Equip:
+				return EConfirmHint::Equip;
+			case EGearAction::Unequip:
+				return EConfirmHint::Unequip;
+			case EGearAction::ChooseSlot:
+				return EConfirmHint::Replace;
+			default:
+				return EConfirmHint::None;
+		}
+	}
 
 	/**
 	 * The shop: Focus is the row (OfferCount and past it are the rows that leave). bCanDeal: the offer can be bought or
@@ -83,4 +131,11 @@ namespace Ceniza
 	 * Down from a row over a shorter last one goes to the last cell; down from the last row returns Count (out of the grid).
 	 */
 	CENIZALOGIC_API int32 StepGrid(int32 Index, int32 Count, int32 Columns, int32 Across, int32 Down);
+
+	/**
+	 * The same move in a tab with a row of Slots over its grid of Items. Index: 0 to Slots - 1 are the slots, then the cells
+	 * of the grid, and Slots + Items is the way out under it. Going up from the grid and down from the slots keeps to the
+	 * same side. With no slots it is the grid and its way out.
+	 */
+	CENIZALOGIC_API int32 StepGear(int32 Index, int32 Slots, int32 Items, int32 Columns, int32 Across, int32 Down);
 } // namespace Ceniza

@@ -163,6 +163,7 @@ namespace Ceniza
 		const int32 Before = FMath::Min(CurrentQuarters, Max);
 		const int32 Heal = FMath::CeilToInt32(Max * FMath::Clamp(Catalog.Economy.BeaconHealFraction, 0.0, 1.0));
 		Progress.Quarters = FMath::Min(Before + Heal, Max);
+		Result.bFirstBeacon = Progress.Beacon.IsNone();
 		Progress.Beacon = Beacon;
 		Progress.Place = {Def->Zone, Def->Entry};
 		Result.bRested = true;

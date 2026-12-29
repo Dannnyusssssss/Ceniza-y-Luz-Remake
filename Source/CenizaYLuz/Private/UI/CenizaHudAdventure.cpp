@@ -133,7 +133,11 @@ void FCenizaHud::TakeZoneMessages()
 	while (Zone && Texts && Zone->PopMessage(Message))
 	{
 		FText Text = Texts->GetWithKeys(Message.Key);
-		if (Message.Numbers.Num() == 1)
+		if (!Message.Name.IsNone())
+		{
+			Text = FText::Format(Text, Texts->Get(Message.Name));
+		}
+		else if (Message.Numbers.Num() == 1)
 		{
 			Text = FText::Format(Text, Texts->Number(Message.Numbers[0]));
 		}

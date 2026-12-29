@@ -24,6 +24,8 @@ namespace Ceniza
 		bool bFree = false;
 		/** The temple of the Blade. */
 		double DamageFactor = 1.0;
+		/** The charges of Light the Pulse takes from in a fight, or null: it takes none. */
+		FPulseCharges* Charges = nullptr;
 		/** The boss's body, or null: a Dash goes through it but does not end inside it. */
 		const FSolidCircle* Body = nullptr;
 	};
@@ -60,6 +62,12 @@ namespace Ceniza
 
 		/** A gate opened: what stands is looked at again. */
 		void Refresh(const FGameCatalog& Catalog, const FProgress& Progress);
+
+		/**
+		 * The barrier a boss fight shuts, solid for the Pulse and the Dash (which does not break it) while it stands; a box that
+		 * is not usable: none. It is not part of the progress.
+		 */
+		void SetSeal(const FBox2D& Area);
 
 		/** Back to an arrival point: no shots, no wait, and that is the safe place. */
 		void Reset(const FVector2D& Start);
@@ -99,7 +107,10 @@ namespace Ceniza
 		bool IsDashing() const { return Dash.IsDashing(); }
 
 	private:
+		void AddSeal();
+
 		FZoneObstacles Obstacles;
+		FBox2D Seal{ForceInit};
 		FPulse Pulse;
 		FDash Dash;
 		FCrackGuard Guard;

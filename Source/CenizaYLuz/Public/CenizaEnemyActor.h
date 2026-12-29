@@ -29,7 +29,7 @@ class UMaterialInstanceDynamic;
  * once, Activate puts it in the world and Deactivate gives it back to the pool.
  */
 UCLASS()
-class CENIZAYLUZ_API ACenizaEnemy : public ACharacter
+class CENIZAYLUZ_API ACenizaEnemy : public ACharacter, public Ceniza::IHopGround
 {
 	GENERATED_BODY()
 
@@ -42,8 +42,20 @@ public:
 	 */
 	bool Configure(const FCenizaEnemyDef& InDef, const Ceniza::FEnemyRules& InRules, double AnimFade);
 
-	/** Puts the enemy in the world with the feet at GroundLocation, looking at YawRadians. Roaming: waits Idle for the player. */
-	void Activate(int32 InId, const FVector& GroundLocation, double YawRadians, double HealthFactor, bool bRoaming);
+	/**
+	 * Puts the enemy in the world with the feet at GroundLocation, looking at YawRadians. Roaming: waits Idle for the player; with
+	 * bRises it comes out of the mist first (as the ones that are not roaming always do).
+	 */
+	void Activate(int32 InId, const FVector& GroundLocation, double YawRadians, double HealthFactor, bool bRoaming, bool bRises = false);
+
+	/** Fades into ash without being defeated: no longer in the way of anyone (Ceniza::FEnemy::Vanish). */
+	void Vanish();
+
+	/**
+	 * True if a body of this kind can stand at Spot: floor it can walk on (around FeetZ) right there, with a whole way to it from
+	 * From. It asks the navigation data: not something to call every step.
+	 */
+	bool CanStandAt(const FVector2D& Spot, const FVector2D& From, double FeetZ) const;
 
 	/** Takes it out of the world (hidden, no collision, no tick) so it can be used again. */
 	void Deactivate();
@@ -58,6 +70,9 @@ public:
 	 */
 	void StepLogic(const Ceniza::FEnemyContext& Context, Ceniza::FRng& Rng, int64 StepIndex, TArray<Ceniza::FLogicEvent>& Events,
 		Ceniza::FEnemyOutput& Out);
+
+	/** The leap of the Shooter: true if the floor it walks on goes straight from From to To and no wall is in the way. */
+	virtual bool IsHopClear(int32 EnemyId, const FVector2D& From, const FVector2D& To) const override;
 
 	/** Per frame: facing, animation and material parameters, interpolated Alpha of a step past the last logic step. */
 	void UpdateFrame(float DeltaSeconds, double Alpha);
@@ -133,7 +148,8 @@ private:
 	/** Waypoints around an obstacle, and the next one to reach. Reused: the capacity is kept. */
 	TArray<FVector, TInlineAllocator<16>> PathPoints;
 	int32 PathNext = 0;
-	FCenizaGroundTrace GroundTrace;
+	/** Mutable: asking what is in the way changes nothing seen from outside. */
+	mutable FCenizaGroundTrace GroundTrace;
 	double PathTimer = 0.0;
 	double CapsuleHalfHeight = 0.0;
 

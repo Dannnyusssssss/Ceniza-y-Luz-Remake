@@ -63,6 +63,17 @@ namespace Ceniza
 				}
 				return Message(*(TEXT("World.Chest.Key.") + Name));
 			}
+			case EItemType::Special:
+			{
+				const FItemDef* Item = Catalog.FindItem(Grant.Item);
+				if (!Item)
+				{
+					return FZoneMessage();
+				}
+				FZoneMessage Out = Message(TEXT("World.Chest.Talisman"));
+				Out.Name = Item->NameKey;
+				return Out;
+			}
 			default:
 				return FZoneMessage();
 		}

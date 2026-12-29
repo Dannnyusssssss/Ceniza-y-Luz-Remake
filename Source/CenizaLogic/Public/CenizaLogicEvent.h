@@ -28,9 +28,9 @@ namespace Ceniza
 		PlayerHealed,
 		/** The player gained a heart container. Value = hearts now. */
 		HeartAdded,
-		/** An enemy began the warning of its attack (SourceId = the enemy). */
+		/** An enemy began the warning of its attack (SourceId = the enemy, Value = 1 if it is a stone wave, else 0). */
 		EnemyWindupStarted,
-		/** The harmful part of an enemy attack began (SourceId = the enemy). */
+		/** The harmful part of an enemy attack began (SourceId = the enemy, Value = 1 if it is a stone wave, else 0). */
 		EnemyAttackStarted,
 		/** A hit interrupted an enemy (TargetId = the enemy). */
 		EnemyStaggered,
@@ -74,6 +74,24 @@ namespace Ceniza
 		BossDefeated,
 		/** It went back to sleep because the player left the room. */
 		BossReset,
+		/** A Pulse was asked for with no charge of Light: nothing is fired. */
+		PulseEmpty,
+		/** An attack was dodged at the last moment (FCombatKit). */
+		PerfectDodge,
+		/** An enemy leapt back from the player (SourceId = the enemy). */
+		EnemyHopStarted,
+		/** The front of an enemy took only part of a Pulse (TargetId = the enemy, Value = damage done). */
+		PulseResisted,
+		/** A stone wave is gone (SourceId = the wave, Value = 1 if a wall stopped it, 0 if it reached its range). */
+		ShockwaveEnded,
+		/** The barrier shut the way into the room of the boss (SourceId = the boss). */
+		BossSealClosed,
+		/** The way out is open again (SourceId = the boss). */
+		BossSealOpened,
+		/** The boss called enemies to its side (SourceId = the boss, Value = how many). */
+		BossSummoned,
+		/** What it called fades into ash (SourceId = the boss). */
+		BossSummonsDismissed,
 	};
 
 	/** Lightweight event record: plain data, no UObject, no allocation. */

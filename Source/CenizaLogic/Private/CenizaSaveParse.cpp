@@ -58,6 +58,7 @@ namespace Ceniza
 				ReadList(K::Flags, Progress.Flags, [](FName Id) { return IsStoryFlag(Id); });
 				ReadList(K::Abilities, Progress.Abilities, [](FName Id) { return IsAbility(Id); });
 				ReadList(K::Bosses, Progress.Bosses, [](FName Id) { return IsBoss(Id); });
+				ReadTalismans();
 				ReadPurchases();
 				// What is left is not part of the format.
 				Result.RepairedFields += Values.Num();
@@ -168,6 +169,26 @@ namespace Ceniza
 				}
 			}
 
+			/** The worn talismans: owned ones only, so the items are read first; none repeated and no more than the slots. */
+			void ReadTalismans()
+			{
+				FString Text;
+				if (!Take(SaveKeys::Talismans, Text) || Text.Len() > SaveMaxTalismanListLength)
+				{
+					++Result.RepairedFields;
+					return;
+				}
+				TArray<FString> Parts;
+				Text.ParseIntoArray(Parts, TEXT(","), true);
+				for (const FString& Part : Parts)
+				{
+					if (EquipTalisman(Result.Progress, Catalog, ToId(Part.TrimStartAndEnd())) != ETalismanResult::Ok)
+					{
+						++Result.RepairedFields;
+					}
+				}
+			}
+
 			void ReadPurchases()
 			{
 				for (const FShopEntry& Entry : Catalog.Shop)
@@ -210,12 +231,30 @@ namespace Ceniza
 			Values.Add(SaveKeys::Abilities, FString());
 			Values.Add(SaveKeys::Bosses, FString());
 		}
+
+		/**
+		 * Version 2 had one talisman, of Embers, which worked by being carried: it comes worn. The other five are not had. What
+		 * an old text says about the new keys is not taken.
+		 */
+		void AddTalismans(FSaveValues& Values)
+		{
+			const FName Added[] = {
+				ItemIds::SparkAmulet, ItemIds::FirmStone, ItemIds::SeekerPendant, ItemIds::EchoSeal, ItemIds::BreakShard};
+			for (const FName Id : Added)
+			{
+				Values.Add(FString(SaveKeys::ItemPrefix) + Id.ToString(), TEXT("0"));
+			}
+			const FString* Carried = Values.Find(FString(SaveKeys::ItemPrefix) + ItemIds::Talisman.ToString());
+			int32 Count = 0;
+			const bool bWorn = Carried && SettingsText::TryParseInt(*Carried, Count) && Count > 0;
+			Values.Add(SaveKeys::Talismans, bWorn ? ItemIds::Talisman.ToString() : FString());
+		}
 	} // namespace
 
 	TConstArrayView<FSaveMigrationStep> GetSaveMigrations()
 	{
 		// One step per change of format: add {From, Apply} here.
-		static const FSaveMigrationStep Steps[] = {{1, &AddAbilitiesAndBosses}};
+		static const FSaveMigrationStep Steps[] = {{1, &AddAbilitiesAndBosses}, {2, &AddTalismans}};
 		return Steps;
 	}
 

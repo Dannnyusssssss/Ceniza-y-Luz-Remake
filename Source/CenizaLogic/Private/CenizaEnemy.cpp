@@ -25,6 +25,28 @@ namespace Ceniza
 		TargetPoint = Position;
 	}
 
+	void FEnemy::Vanish()
+	{
+		if (!IsAlive())
+		{
+			return;
+		}
+		Phase = EEnemyPhase::Dying;
+		PhaseTime = 0.0;
+		PhaseLength = 0.0;
+		MoveVelocity = FVector2D::ZeroVector;
+		KnockVelocity = FVector2D::ZeroVector;
+		bCommitted = false;
+		bHasTurn = false;
+		bWaiting = false;
+		HopSteps = 0;
+	}
+
+	bool FEnemy::IsShutOut(const FEnemyContext& Context) const
+	{
+		return !bSummoned && IsUsableBox(Context.ClosedRoom) && Context.ClosedRoom.IsInsideOrOn(Context.PlayerPos);
+	}
+
 	void FEnemy::EmitEvent(ELogicEventType Type, int64 StepIndex, TArray<FLogicEvent>& Events, float Value) const
 	{
 		FLogicEvent Event;
@@ -40,14 +62,17 @@ namespace Ceniza
 		Phase = NewPhase;
 		PhaseTime = 0.0;
 		PhaseLength = Length;
+		// Whatever cuts the walk cuts the leap too.
+		HopSteps = 0;
 		if (NewPhase == EEnemyPhase::Windup)
 		{
-			EmitEvent(ELogicEventType::EnemyWindupStarted, StepIndex, Events, 0.0f);
+			EmitEvent(ELogicEventType::EnemyWindupStarted, StepIndex, Events, bWaveAttack ? 1.0f : 0.0f);
 		}
 		else if (NewPhase == EEnemyPhase::Active)
 		{
 			bStrikeDone = false;
-			EmitEvent(ELogicEventType::EnemyAttackStarted, StepIndex, Events, 0.0f);
+			++AttackSerial;
+			EmitEvent(ELogicEventType::EnemyAttackStarted, StepIndex, Events, bWaveAttack ? 1.0f : 0.0f);
 		}
 	}
 
@@ -63,13 +88,23 @@ namespace Ceniza
 		Yaw = WrapAngle(Yaw + FMath::Clamp(WrapAngle(Wanted - Yaw), -MaxTurn, MaxTurn));
 	}
 
+	double FEnemy::GetWindupLength() const
+	{
+		return bWaveAttack ? Rules.Tactics.WaveWindup : Params.Windup;
+	}
+
+	double FEnemy::GetRecoverLength() const
+	{
+		return bWaveAttack ? Rules.Tactics.WaveRecover : Params.Recover;
+	}
+
 	double FEnemy::GetWindupProgress() const
 	{
-		if (Phase != EEnemyPhase::Windup || !(Params.Windup > 0.0))
+		if (Phase != EEnemyPhase::Windup || !(GetWindupLength() > 0.0))
 		{
 			return 0.0;
 		}
-		return FMath::Min(PhaseTime / Params.Windup, 1.0);
+		return FMath::Min(PhaseTime / GetWindupLength(), 1.0);
 	}
 
 	double FEnemy::GetDissolveProgress() const
@@ -85,7 +120,8 @@ namespace Ceniza
 		return Rules.DissolveTime > 0.0 ? FMath::Min(PhaseTime / Rules.DissolveTime, 1.0) : 1.0;
 	}
 
-	double FEnemy::ReceiveHit(int32 SwingId, double Damage, const FVector2D& From, FRng& Rng, int64 StepIndex, TArray<FLogicEvent>& Events)
+	double FEnemy::ReceiveHit(
+		int32 SwingId, double Damage, const FVector2D& From, FRng& Rng, int64 StepIndex, TArray<FLogicEvent>& Events, bool bCounter)
 	{
 		if (!IsHittable() || SwingId == LastSwingId || !(Damage > 0.0) || !FMath::IsFinite(Damage))
 		{
@@ -119,11 +155,15 @@ namespace Ceniza
 			Defeated.Type = ELogicEventType::EntityDefeated;
 			Defeated.Value = 0.0f;
 			Events.Add(Defeated);
-			EmitEvent(ELogicEventType::SparksDropped, StepIndex, Events, static_cast<float>(RollSparkCount(Params, Rng)));
+			// What a boss calls leaves nothing behind: calling it again would be a way to farm.
+			if (!bSummoned)
+			{
+				EmitEvent(ELogicEventType::SparksDropped, StepIndex, Events, static_cast<float>(RollSparkCount(Params, Rng)));
+			}
 			return Dealt;
 		}
-		// Whoever can be interrupted is, unless the attack is already under way.
-		if (Params.bStaggerable && Phase != EEnemyPhase::Active)
+		// Whoever can be interrupted is, unless the attack is already under way. A counter-attack interrupts anyone.
+		if (bCounter || (Params.bStaggerable && Phase != EEnemyPhase::Active))
 		{
 			SetPhase(EEnemyPhase::Stagger, Rules.Stagger, StepIndex, Events);
 			FLogicEvent Staggered = Hit;
@@ -144,6 +184,21 @@ namespace Ceniza
 		PhaseTime += Dt;
 		MoveVelocity = FVector2D::ZeroVector;
 		bCommitted = false;
+		bWasWaiting = bWaiting;
+		bWaiting = false;
+		WaveWait = FMath::Max(WaveWait - Dt, 0.0);
+		HopWait = FMath::Max(HopWait - Dt, 0.0);
+		if (IsAlive() && !IsAttacking())
+		{
+			TurnWait += Dt;
+			TurnHeld = bHasTurn ? TurnHeld + Dt : 0.0;
+			// A turn held for as long as the whole approach takes, with no attack: the others go first.
+			if (Params.Speed > 0.0 && TurnHeld > GetEngageDistance() / Params.Speed)
+			{
+				TurnHeld = 0.0;
+				TurnWait = 0.0;
+			}
+		}
 
 		// The push brakes quickly.
 		if (!KnockVelocity.IsZero())
@@ -200,7 +255,7 @@ namespace Ceniza
 		}
 
 		// The fight with a boss is the player's alone: an attack already under way ends, but no other one starts.
-		const bool bInClosedRoom = IsUsableBox(Context.ClosedRoom) && Context.ClosedRoom.IsInsideOrOn(Context.PlayerPos);
+		const bool bInClosedRoom = IsShutOut(Context);
 		if (Phase == EEnemyPhase::Idle)
 		{
 			if (bInClosedRoom)
@@ -220,8 +275,15 @@ namespace Ceniza
 			return;
 		}
 
-		// A roaming enemy loses sight of a player who walks away and stays where it is.
-		if (bInClosedRoom || (bRoaming && Distance > Params.DetectRange * Rules.LoseInterestFactor))
+		// A roaming enemy loses sight of a player who walks away and stays where it is. A wounded one looks as far as the
+		// player can hurt it from (and the push of that blow).
+		double Leash = Params.DetectRange * Rules.LoseInterestFactor;
+		if (Health < MaxHealth && Context.PlayerReach > 0.0)
+		{
+			const double Push = Rules.KnockbackSpeed * Params.KnockbackTaken / Rules.KnockbackDamping;
+			Leash = FMath::Max(Leash, Context.PlayerReach + Params.Radius + Push);
+		}
+		if (bInClosedRoom || (bRoaming && Distance > Leash))
 		{
 			bAlerted = false;
 			SetPhase(EEnemyPhase::Idle, 0.0, StepIndex, Events);

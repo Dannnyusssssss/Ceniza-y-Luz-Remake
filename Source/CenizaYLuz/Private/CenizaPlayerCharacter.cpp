@@ -159,6 +159,7 @@ void ACenizaPlayerCharacter::BeginPlay()
 	ZoneSubsystem = GetWorld()->GetSubsystem<UCenizaZoneSubsystem>();
 	BossSubsystem = GetWorld()->GetSubsystem<UCenizaBossSubsystem>();
 	BindToArena();
+	LoadKit();
 	Events.Reserve(EventReserve);
 	SideEvents.Reserve(EventReserve);
 	LockCandidates.Reserve(EventReserve * 2);
@@ -273,6 +274,7 @@ void ACenizaPlayerCharacter::RunLogicStep()
 	Intent.bWalk = bWalkHeld;
 	Intent.bDodge = bDodgeQueued;
 	Intent.bAttack = bAttackQueued && bArmed;
+	Intent.bAttackHeld = bAttackHeld && bArmed;
 	const bool bTravelling = IsTravelLocked();
 	const bool bPulse = bPulseQueued && !Health.IsDefeated() && !bTravelling;
 	const bool bDash = bDashQueued && !Health.IsDefeated() && !bTravelling;
@@ -289,6 +291,7 @@ void ACenizaPlayerCharacter::RunLogicStep()
 	Events.Reset();
 	++StepCounter;
 	PulseAge += FixedStepSeconds;
+	StepKit();
 	if (bTravelling)
 	{
 		StepScriptedWalk(Intent);
@@ -303,6 +306,11 @@ void ACenizaPlayerCharacter::RunLogicStep()
 		Intent = FPlayerIntent();
 	}
 	Motion.Step(Intent, Rig.Yaw, Tuning.Player, StepCounter, Events);
+	if (Events.ContainsByPredicate([](const FLogicEvent& Event) { return Event.Type == ELogicEventType::DodgeStarted; }))
+	{
+		// The body has not moved yet: this is where the roll starts.
+		Kit.NotifyDodgeStarted(FVector2D(GetActorLocation()));
+	}
 	StepAbility(bPulse, bDash);
 	if (Motion.GetCombo().IsHitWindowOpen())
 	{
@@ -344,6 +352,9 @@ void ACenizaPlayerCharacter::ApplyAdventureGear(const FProgress& Progress, const
 {
 	Motion.GetMutableDodge().SetCooldownFactor(DodgeCooldownFactor(Progress, Catalog));
 	BladeDamageFactor = TempleDamageFactor(Progress, Catalog);
+	// Equipping in a fight gives nothing: the kit keeps the charges held (FPulseCharges::SetParams).
+	Kit.SetParams(CombatKitFor(Progress, Catalog));
+	BreakBonus = BreakBonusFor(Progress, Catalog);
 	bArmed = Progress.HasFlag(StoryFlags::BladeTaken);
 	BladeMesh->SetVisibility(bArmed);
 }
@@ -360,6 +371,8 @@ void ACenizaPlayerCharacter::PlaceAt(const FVector& Location, double YawDegrees,
 	BodyBlock.Reset();
 	const double Yaw = FMath::DegreesToRadians(YawDegrees);
 	Motion.Reset(Yaw);
+	// Arriving somewhere: full charges and no counter. The swings count from the start again.
+	Kit.Reset();
 	LastAppliedYaw = static_cast<float>(YawDegrees);
 	if (bTurnCamera)
 	{
@@ -373,4 +386,5 @@ void ACenizaPlayerCharacter::ClearHeldInput()
 {
 	MoveInput = FVector2D::ZeroVector;
 	bWalkHeld = false;
+	bAttackHeld = false;
 }

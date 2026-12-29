@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 
+#include "CenizaPanelRules.h"
+
 #include "../Kit/CenizaUiArt.h"
 
 /*
@@ -70,16 +72,35 @@ struct FCenizaBagItemView
 	FText Extra;
 	/** Confirm drinks it. */
 	bool bCanDrink = false;
+	/** What Confirm does with a talisman. */
+	Ceniza::EGearAction Action = Ceniza::EGearAction::None;
+	/** A talisman that is worn: its cell carries a mark and the word. */
+	bool bEquipped = false;
+};
+
+/** One slot of the talismans. */
+struct FCenizaBagSlotView
+{
+	/** What it holds; with bEmpty only its name and words are used. */
+	FCenizaBagItemView Item;
+	/** "Slot 1". */
+	FText Heading;
+	/** Under the heading: the talisman's name, or that it is empty. */
+	FText Holds;
+	bool bEmpty = true;
 };
 
 struct FCenizaBagPageView
 {
 	int32 Tab = 0;
-	/** The focused cell; Items.Num() for the way out. */
+	/** The focused slot or cell, counted over the slots and then the grid; past them, the way out. */
 	int32 Focus = 0;
 	int64 Sparks = 0;
 	FText Hearts;
 	FText Feedback;
 	FText Empty;
+	/** Over the slots (the gear tab only): how many are taken. */
+	FText SlotsHeading;
+	TArray<FCenizaBagSlotView> Slots;
 	TArray<FCenizaBagItemView> Items;
 };

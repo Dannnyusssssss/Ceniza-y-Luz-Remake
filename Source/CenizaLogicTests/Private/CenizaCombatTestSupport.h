@@ -153,12 +153,12 @@ namespace CenizaTest
 		int32 Shots = 0;
 
 		FEnemyRun(const Ceniza::FEnemyParams& Params, const FVector2D& EnemyPos, const FVector2D& PlayerPos, bool bRoaming = false,
-			uint64 Seed = 1)
+			uint64 Seed = 1, const Ceniza::FEnemyRules& Rules = EnemyRules())
 			: Rng(Seed), Position(EnemyPos)
 		{
 			Context.PlayerPos = PlayerPos;
 			Context.PlayerRadius = 40.0;
-			Enemy.Spawn(1, Params, EnemyRules(), EnemyPos, 0.0, bRoaming);
+			Enemy.Spawn(1, Params, Rules, EnemyPos, 0.0, bRoaming);
 		}
 
 		void Tick()

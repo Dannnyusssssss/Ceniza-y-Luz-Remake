@@ -55,6 +55,47 @@ namespace Ceniza
 				InRange(TEXT("Player.Radius"), Catalog.PlayerRadius, 10.0, 100.0);
 			}
 
+			/** The charges, the perfect dodge and the counter are there everywhere, also in the arena. */
+			void CheckCombatKit()
+			{
+				const FCombatKitParams& Kit = Catalog.Kit;
+				InRange(TEXT("Charges.Max"), Kit.Charges.Max, 1.0, 6.0);
+				InRange(TEXT("Charges.HitsPerCharge"), Kit.Charges.HitsPerCharge, 1.0, 10.0);
+				InRange(TEXT("Charges.PerfectDodgeGain"), Kit.Charges.PerfectDodgeGain, 0.0, 3.0);
+				InRange(TEXT("Charges.CalmRefillDelay"), Kit.Charges.CalmRefillDelay, 0.0, 15.0);
+				InRange(TEXT("PerfectDodge.Window"), Kit.PerfectDodge.Window, 0.05, 0.5);
+				InRange(TEXT("PerfectDodge.HitStop"), Kit.PerfectDodge.HitStop, 0.0, 0.2);
+				InRange(TEXT("Counter.Duration"), Kit.Counter.Duration, 0.5, 10.0);
+				InRange(TEXT("Counter.DamageFactor"), Kit.Counter.DamageFactor, 1.0, 4.0);
+			}
+
+			/** Only data with talismans needs their numbers. */
+			void CheckTalismans()
+			{
+				const bool bUsed = Catalog.Items.ContainsByPredicate([](const FItemDef& Item) { return Item.Type == EItemType::Special; });
+				if (!bUsed)
+				{
+					return;
+				}
+				const FTalismanRules& Rules = Catalog.Talismans;
+				InRange(TEXT("Talisman.Slots"), Rules.Slots, 1.0, MaxTalismanSlots);
+				InRange(TEXT("Talisman.DodgeCooldownFactor"), Rules.DodgeCooldownFactor, 0.1, 1.0);
+				InRange(TEXT("Talisman.ChargeBonus"), Rules.ChargeBonus, 0.0, 3.0);
+				InRange(TEXT("Talisman.ChargeHitsPerCharge"), Rules.ChargeHitsPerCharge, 1.0, 10.0);
+				InRange(TEXT("Talisman.PotionGuardTime"), Rules.PotionGuardTime, 0.0, 5.0);
+				InRange(TEXT("Talisman.SparkFactor"), Rules.SparkFactor, 1.0, 3.0);
+				InRange(TEXT("Talisman.CounterDamageFactor"), Rules.CounterDamageFactor, 1.0, 4.0);
+				InRange(TEXT("Talisman.BreakArmorDownBonus"), Rules.BreakArmorDownBonus, 0.0, 10.0);
+				InRange(TEXT("Talisman.BreakStaggerBonus"), Rules.BreakStaggerBonus, 0.0, 5.0);
+				InRange(TEXT("Charges.Max+Talisman.ChargeBonus"), Catalog.Kit.Charges.Max + Rules.ChargeBonus, 1.0, 6.0);
+				for (const FItemDef& Item : Catalog.Items)
+				{
+					// Never sold: what is worn is always owned.
+					Expect(Item.Type != EItemType::Special || (Item.MaxCount == 1 && !Item.bSellable), TEXT("Item"), Item.Id,
+						TEXT("a talisman is only one and is not sold"));
+				}
+			}
+
 			void CheckShrinesAndBosses()
 			{
 				TSet<FName> Seen;
@@ -70,6 +111,7 @@ namespace Ceniza
 				if (Catalog.bHasGuardian)
 				{
 					ValidateGuardian(Catalog.Guardian, Errors);
+					ValidateGuardianEncounter(Catalog.Encounter, Errors);
 				}
 				Seen.Reset();
 				for (const FBossRoomDef& Room : Catalog.BossRooms)
@@ -169,6 +211,8 @@ namespace Ceniza
 	{
 		FShapeCheck Check{Catalog, Errors};
 		Check.CheckAbilities();
+		Check.CheckCombatKit();
+		Check.CheckTalismans();
 		Check.CheckShrinesAndBosses();
 		Check.CheckZones();
 	}

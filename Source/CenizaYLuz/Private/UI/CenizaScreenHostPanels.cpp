@@ -94,7 +94,7 @@ void FCenizaScreenHost::OpenInventory()
 	PanelView = EPanelView::Inventory;
 	PanelFeedback = FText::GetEmpty();
 	BagTab = 0;
-	BagFocus = 0;
+	BagFocus = INDEX_NONE;
 	Controller.OnPanelChanged();
 	Show();
 }

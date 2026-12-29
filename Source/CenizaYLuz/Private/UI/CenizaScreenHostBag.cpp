@@ -5,12 +5,13 @@
 #include "CenizaTextSubsystem.h"
 
 #include "Kit/CenizaUiStack.h"
+#include "Kit/SCenizaModal.h"
 #include "Panels/CenizaPanelParts.h"
 #include "Panels/SCenizaInventoryPage.h"
 
 using namespace Ceniza;
 
-/* The inventory: what its cells say and drinking a potion from it. */
+/* The inventory: what its cells and slots say, drinking a potion from it and wearing the talismans. */
 
 namespace
 {
@@ -47,6 +48,11 @@ namespace
 				View.Extra = FText::Format(Context.T("Inventory.Potions"), Context.Number(Cell.Count), Context.Number(Cell.Max));
 				View.bCanDrink = true;
 				break;
+			case EBagKind::Talisman:
+				View.bEquipped = Cell.bEquipped;
+				View.Caption = Cell.bEquipped ? Context.T("Inventory.Equipped") : FText::GetEmpty();
+				View.Extra = View.Caption;
+				break;
 			case EBagKind::Fragment:
 				View.Caption = FText::Format(Context.T("Inventory.Share"), Context.Number(Cell.Count), Context.Number(Cell.Max));
 				View.Extra = FText::Format(Context.T("Inventory.Fragments"), Context.Number(Cell.Count), Context.Number(Cell.Max));
@@ -55,6 +61,30 @@ namespace
 				break;
 		}
 		return View;
+	}
+
+	FCenizaBagSlotView MakeSlot(const FCenizaUiContext& Context, const FGameCatalog& Catalog, TConstArrayView<FName> Worn, int32 Index)
+	{
+		FCenizaBagSlotView Slot;
+		Slot.Heading = FText::Format(Context.T("Inventory.Slot"), Context.Number(Index + 1));
+		Slot.Item.Action = GetSlotAction(Index, Worn.Num());
+		const FItemDef* Item = Worn.IsValidIndex(Index) ? Catalog.FindItem(Worn[Index]) : nullptr;
+		Slot.bEmpty = !Item;
+		if (Item)
+		{
+			Slot.Holds = Context.Texts->Get(Item->NameKey);
+			Slot.Item.Art = CenizaPanelParts::ItemArt(Item->Type, Item->Id, 0);
+			Slot.Item.Name = Slot.Holds;
+			Slot.Item.Description = Context.Texts->Get(Item->DescriptionKey);
+			Slot.Item.Extra = Slot.Heading;
+		}
+		else
+		{
+			Slot.Holds = Context.T("Inventory.SlotEmpty");
+			Slot.Item.Name = Slot.Heading;
+			Slot.Item.Description = Slot.Holds;
+		}
+		return Slot;
 	}
 
 	const TCHAR* EmptyKey(EBagTab Tab)
@@ -104,11 +134,34 @@ void FCenizaScreenHost::RefreshBag()
 	View.Hearts = FText::Format(Context.T("Inventory.Hearts"), Context.Number(MaxHearts(Progress, *Catalog)));
 	View.Feedback = PanelFeedback;
 	View.Empty = Context.T(EmptyKey(Tab));
+	const UCenizaZoneSubsystem* Zone = GetZone();
+	// A copy: the list of the worn ones changes under the view it gives.
+	const TArray<FName> Worn(Zone ? Zone->GetEquippedTalismans() : TConstArrayView<FName>());
+	const int32 Slots = Zone && Tab == EBagTab::Gear ? Zone->GetTalismanSlots() : 0;
+	for (int32 Index = 0; Index < Slots; ++Index)
+	{
+		View.Slots.Add(MakeSlot(Context, *Catalog, Worn, Index));
+	}
+	if (Slots > 0)
+	{
+		View.SlotsHeading = FText::Format(Context.T("Inventory.SlotsUsed"), Context.Number(Worn.Num()), Context.Number(Slots));
+	}
 	for (const FBagCell& Cell : Bag)
 	{
-		View.Items.Add(MakeCell(Context, *Catalog, Cell));
+		FCenizaBagItemView Item = MakeCell(Context, *Catalog, Cell);
+		if (Cell.Kind == EBagKind::Talisman)
+		{
+			Item.Action = GetTalismanAction(Cell.bEquipped, Worn.Num(), Slots);
+		}
+		View.Items.Add(Item);
 	}
-	BagFocus = FMath::Clamp(BagFocus, 0, View.Items.Num());
+	BagSlots = View.Slots.Num();
+	// On opening a tab the focus is on its first thing, under the slots.
+	if (BagFocus == INDEX_NONE)
+	{
+		BagFocus = View.Items.IsEmpty() ? 0 : BagSlots;
+	}
+	BagFocus = FMath::Clamp(BagFocus, 0, BagSlots + View.Items.Num());
 	View.Focus = BagFocus;
 	Page->Refresh(View);
 }
@@ -125,7 +178,7 @@ void FCenizaScreenHost::SetBagTab(int32 Tab)
 		return;
 	}
 	BagTab = Tab;
-	BagFocus = 0;
+	BagFocus = INDEX_NONE;
 	PanelFeedback = FText::GetEmpty();
 	RefreshBag();
 }
@@ -136,15 +189,118 @@ void FCenizaScreenHost::PressBagCell(int32 Index)
 	UCenizaAdventureSubsystem* Adventure = GetAdventure();
 	const FGameCatalog* Catalog = Adventure ? Adventure->GetCatalog() : nullptr;
 	const FCenizaUiContext Context = MakeContext();
-	if (!Zone || !Catalog || !Context.Texts || !Bag.IsValidIndex(Index) || Bag[Index].Kind != EBagKind::Potion ||
-		!DealGuard.TryAccept(GetUiTime()))
+	const int32 CellIndex = Index - BagSlots;
+	if (!Zone || !Catalog || !Context.Texts || Index < 0 || CellIndex >= Bag.Num())
 	{
+		return;
+	}
+	const TArray<FName> Worn(Zone->GetEquippedTalismans());
+	// A slot holds what is taken off; an empty one does nothing.
+	const bool bSlot = Index < BagSlots;
+	const FBagCell Cell = bSlot ? FBagCell() : Bag[CellIndex];
+	const bool bTalisman = bSlot ? Worn.IsValidIndex(Index) : Cell.Kind == EBagKind::Talisman;
+	if (!bTalisman && (bSlot || Cell.Kind != EBagKind::Potion))
+	{
+		return;
+	}
+	if (!DealGuard.TryAccept(GetUiTime()))
+	{
+		return;
+	}
+	if (bTalisman)
+	{
+		const FName Item = bSlot ? Worn[Index] : Cell.Item;
+		BagFocus = Index;
+		switch (bSlot ? EGearAction::Unequip : GetTalismanAction(Cell.bEquipped, Worn.Num(), BagSlots))
+		{
+			case EGearAction::Unequip:
+				TellTalisman(Zone->UnequipTalisman(Item), TEXT("Inventory.UnequippedDone"), Item);
+				break;
+			case EGearAction::Equip:
+				TellTalisman(Zone->EquipTalisman(Item), TEXT("Inventory.EquippedDone"), Item);
+				break;
+			case EGearAction::ChooseSlot:
+				// No question that could only be answered with a no.
+				if (Zone->IsHeroMidAttack())
+				{
+					TellTalisman(ETalismanResult::MidAttack, TEXT("Inventory.EquippedDone"), Item);
+					break;
+				}
+				AskReplacement(Item);
+				break;
+			default:
+				break;
+		}
 		return;
 	}
 	const FName Said = Zone->DrinkPotion();
 	PanelFeedback = Said.IsNone() ? FText::GetEmpty() : Context.Texts->Get(Said);
 	// The last one drunk takes its cell away: the focus goes to the neighbour, not to the way out.
 	ListBag(Adventure->GetProgress(), *Catalog, static_cast<EBagTab>(BagTab), Bag);
-	BagFocus = FMath::Clamp(Index, 0, FMath::Max(Bag.Num() - 1, 0));
+	BagFocus = BagSlots + FMath::Clamp(CellIndex, 0, FMath::Max(Bag.Num() - 1, 0));
 	RefreshBag();
+}
+
+void FCenizaScreenHost::TellTalisman(ETalismanResult Result, const TCHAR* Key, FName Item)
+{
+	UCenizaAdventureSubsystem* Adventure = GetAdventure();
+	const FGameCatalog* Catalog = Adventure ? Adventure->GetCatalog() : nullptr;
+	const FCenizaUiContext Context = MakeContext();
+	const FItemDef* Def = Catalog ? Catalog->FindItem(Item) : nullptr;
+	PanelFeedback = Result == ETalismanResult::Ok && Def && Context.Texts ? FText::Format(Context.T(Key), Context.Texts->Get(Def->NameKey))
+																		  : FText::GetEmpty();
+	// A refusal is never silent: the game is paused, and only closing this lets the attack end.
+	if (Result == ETalismanResult::MidAttack)
+	{
+		PanelFeedback = Context.T("Inventory.TalismanBusy");
+	}
+	RefreshBag();
+}
+
+void FCenizaScreenHost::AskReplacement(FName Item)
+{
+	const UCenizaZoneSubsystem* Zone = GetZone();
+	UCenizaAdventureSubsystem* Adventure = GetAdventure();
+	const FGameCatalog* Catalog = Adventure ? Adventure->GetCatalog() : nullptr;
+	const FCenizaUiContext Context = MakeContext();
+	const FItemDef* Wanted = Catalog ? Catalog->FindItem(Item) : nullptr;
+	if (!Zone || !Wanted || !Context.Texts)
+	{
+		return;
+	}
+	const FSimpleDelegate Close = FSimpleDelegate::CreateSPLambda(this, [this]() { Stack->Pop(); });
+	TArray<FCenizaModalChoice> Choices;
+	for (const FName Worn : Zone->GetEquippedTalismans())
+	{
+		if (const FItemDef* Def = Catalog->FindItem(Worn))
+		{
+			Choices.Add(
+				{Context.Texts->Get(Def->NameKey), false, FSimpleDelegate::CreateSP(this, &FCenizaScreenHost::ReplaceInBag, Worn, Item)});
+		}
+	}
+	Choices.Add({Context.T("Select.Back"), false, Close});
+	// The press that asked must not answer.
+	DealGuard.Arm(GetUiTime());
+	Stack->Push(SNew(SCenizaModal, MakeKit())
+			.Title(Context.T("Inventory.Replace"))
+			.Message(FText::Format(Context.T("Inventory.ReplaceAsk"), Context.Texts->Get(Wanted->NameKey)))
+			.Choices(Choices)
+			.InitialChoice(0)
+			.ConfirmHint(Context.T("ActionBar.Confirm"))
+			.BackHint(Context.T("Select.Back"))
+			.OnBack(Close));
+}
+
+void FCenizaScreenHost::ReplaceInBag(FName Worn, FName Item)
+{
+	UCenizaZoneSubsystem* Zone = GetZone();
+	if (!Zone || !DealGuard.TryAccept(GetUiTime()))
+	{
+		return;
+	}
+	// Closing the question destroys the delegate that called this.
+	const FName Off = Worn;
+	const FName On = Item;
+	Stack->Pop();
+	TellTalisman(Zone->ReplaceTalisman(Off, On), TEXT("Inventory.EquippedDone"), On);
 }

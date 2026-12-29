@@ -118,7 +118,7 @@ namespace Ceniza
 				Whole(EGuardianClip::Shield, Time, Params.Shielding);
 				break;
 			case EGuardianPhase::Stagger:
-				Whole(EGuardianClip::Stagger, Time, Params.Stagger);
+				Whole(EGuardianClip::Stagger, Time, Guardian.GetStaggerTime());
 				break;
 			case EGuardianPhase::Dying:
 				Whole(EGuardianClip::Defeat, Time, Params.Dissolve);

@@ -179,14 +179,30 @@ TSharedRef<SWidget> FCenizaHud::MakeAbilities()
 {
 	const float Icon = TextPx(ETextStyle::Label, Kit.TextSize) * 2.6f;
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
+	Box->AddSlot().AutoHeight().HAlign(HAlign_Left)[MakeCounter()];
 	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Abilities); ++Index)
 	{
+		// The Pulse is the first: its charges stand beside its dial, and with none left the words say so.
+		const bool bPulse = Index == 0;
+		const TSharedRef<SWidget> Wait = Line(Kit, ETextStyle::Label,
+			TAttribute<FText>::CreateLambda(
+				[this, Index]()
+				{
+					const bool bNone = Index == 0 && Pips.bSpent && GetTexts();
+					return bNone ? GetTexts()->Get(TEXT("Hud.NoCharges")) : Abilities[Index].Wait;
+				}),
+			Color::Light());
+		const TSharedRef<SHorizontalBox> State = SNew(SHorizontalBox);
+		if (bPulse)
+		{
+			State->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0.0f, 0.0f, Metric::SmallGap, 0.0f)[MakeCharges()];
+		}
+		State->AddSlot().AutoWidth().VAlign(VAlign_Center)[Wait];
 		const TSharedRef<SWidget> Words =
 			SNew(SVerticalBox) +
 			SVerticalBox::Slot().AutoHeight()[Line(Kit, ETextStyle::Label,
 				TAttribute<FText>::CreateLambda([this, Index]() { return Abilities[Index].Name; }), Color::Cream())] +
-			SVerticalBox::Slot().AutoHeight()[Line(Kit, ETextStyle::Label,
-				TAttribute<FText>::CreateLambda([this, Index]() { return Abilities[Index].Wait; }), Color::Light())];
+			SVerticalBox::Slot().AutoHeight()[State];
 		Box->AddSlot()
 			.AutoHeight()
 			.HAlign(HAlign_Left)
@@ -198,7 +214,7 @@ TSharedRef<SWidget> FCenizaHud::MakeAbilities()
 				   SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SCenizaAbilityDial)
 						   .Art(Index == 0 ? CenizaUiArt::EArt::Pulse : CenizaUiArt::EArt::Dash)
 						   .Size(Icon)
-						   .FractionLeft_Lambda([this, Index]() { return Abilities[Index].Fraction; })] +
+						   .FractionLeft_Lambda([this, Index]() { return Index == 0 && Pips.bSpent ? 1.0f : Abilities[Index].Fraction; })] +
 				   SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(Metric::SmallGap, 0.0f, 0.0f, 0.0f)[Words]]];
 	}
 	return Box;

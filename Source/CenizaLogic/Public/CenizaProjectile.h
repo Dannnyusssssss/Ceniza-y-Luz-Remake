@@ -19,6 +19,8 @@ namespace Ceniza
 		/** Damage to the player, in quarters of heart. */
 		double Damage = 0.0;
 		int32 SourceId = INDEX_NONE;
+		/** Which attack it belongs to (CenizaAttackKey.h): a volley shares one. */
+		uint64 Attack = 0;
 	};
 
 	struct FProjectile
@@ -31,6 +33,7 @@ namespace Ceniza
 		double Damage = 0.0;
 		/** Seconds of flight left. */
 		double LifeLeft = 0.0;
+		uint64 Attack = 0;
 	};
 
 	/** What the player offers to the projectiles in one step. */
@@ -40,6 +43,9 @@ namespace Ceniza
 		double Radius = 0.0;
 		/** FPlayerHealth::IsInvulnerable(...): while true the projectiles fly through the player (a roll can cross them). */
 		bool bInvulnerable = false;
+		/** A roll just started at DodgeOrigin: projectiles that reach the player or that point are reported as dodged. */
+		bool bDodgeWindow = false;
+		FVector2D DodgeOrigin = FVector2D::ZeroVector;
 	};
 
 	/** A projectile that reached the player this step (it is already gone). The game layer turns it into a blow. */
@@ -54,6 +60,9 @@ namespace Ceniza
 
 	/** Most projectiles alive at once; further spawns are refused (no allocation while playing). */
 	inline constexpr int32 MaxLiveProjectiles = 32;
+
+	/** The attacks (CenizaAttackKey.h) a step found dodged. */
+	using FDodgedAttacks = TArray<uint64, TInlineAllocator<MaxLiveProjectiles>>;
 
 	/**
 	 * The projectiles in flight: straight, slow, with a radius and a life span. Each one moves along a fixed line
@@ -70,9 +79,11 @@ namespace Ceniza
 
 		/**
 		 * Advances Dt seconds. Contacts are appended to OutContacts (clear it before; keep its capacity between calls).
-		 * Projectiles whose life is over disappear.
+		 * Projectiles whose life is over disappear. With the dodge window open and OutDodged, the attacks of those that did not
+		 * hurt but would have reached the player or where the roll started are appended to it.
 		 */
-		void Advance(double Dt, const FProjectileTarget& Target, TArray<FProjectileContact>& OutContacts);
+		void Advance(
+			double Dt, const FProjectileTarget& Target, TArray<FProjectileContact>& OutContacts, FDodgedAttacks* OutDodged = nullptr);
 
 		/** Removes a projectile (it hit a wall, for example). False if it does not exist. */
 		bool Remove(int32 Id);

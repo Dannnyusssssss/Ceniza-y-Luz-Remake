@@ -32,6 +32,9 @@ public:
 	/** A defeated enemy dropped sparks (the zone scatters them on the ground; elsewhere they are only logged). */
 	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnSparksDropped, int32 /*EnemyId*/, int32 /*Count*/);
 
+	/** The front of an enemy took only part of a Pulse (for the spark that says so). */
+	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnPulseResisted, int32 /*EnemyId*/, const FVector& /*EnemyLocation*/);
+
 	void RegisterDummy(ACenizaDummy* Dummy);
 	void UnregisterDummy(ACenizaDummy* Dummy);
 
@@ -48,10 +51,11 @@ public:
 
 	/**
 	 * Offers the swing to every target. Returns how many were hit; their events are appended to Events.
-	 * AttackerFeet is in the world (cm) and FacingYaw in radians.
+	 * AttackerFeet is in the world (cm) and FacingYaw in radians. bCounter: the swing staggers any enemy it hurts.
+	 * OutFoesHurt: how many of the hit were enemies or the boss (the practice dummy is not one).
 	 */
 	int32 ResolveSwing(const FVector& AttackerFeet, double FacingYaw, const Ceniza::FComboStepParams& Swing, int32 SwingId, int64 Step,
-		TArray<Ceniza::FLogicEvent>& Events);
+		TArray<Ceniza::FLogicEvent>& Events, bool bCounter = false, int32* OutFoesHurt = nullptr);
 
 	/**
 	 * A shot of the Pulse reached the enemy EnemyId (the rules of the shot already saw that nothing was in the way). The blow
@@ -74,6 +78,7 @@ public:
 
 	FOnEnemyDefeated OnEnemyDefeated;
 	FOnSparksDropped OnSparksDropped;
+	FOnPulseResisted OnPulseResisted;
 
 private:
 	/** Something of the static world stands between the attacker and this point, at the height of the blade. */

@@ -1,5 +1,6 @@
 #include "CenizaAbilityRunner.h"
 
+#include "CenizaGeometry.h"
 #include "CenizaWorld.h"
 
 namespace Ceniza
@@ -7,6 +8,7 @@ namespace Ceniza
 	void FAbilityRunner::Enter(const FGameCatalog& Catalog, FName InZone, const FProgress& Progress, const FVector2D& Start)
 	{
 		Zone = InZone;
+		Seal = FBox2D(ForceInit);
 		Refresh(Catalog, Progress);
 		Reset(Start);
 	}
@@ -14,6 +16,32 @@ namespace Ceniza
 	void FAbilityRunner::Refresh(const FGameCatalog& Catalog, const FProgress& Progress)
 	{
 		BuildObstacles(Catalog, Zone, Progress, Obstacles);
+		AddSeal();
+	}
+
+	void FAbilityRunner::SetSeal(const FBox2D& Area)
+	{
+		const FBox2D Next = IsUsableBox(Area) ? Area : FBox2D(ForceInit);
+		if (Next.bIsValid == Seal.bIsValid && (!Next.bIsValid || Next == Seal))
+		{
+			return;
+		}
+		if (Seal.bIsValid)
+		{
+			Obstacles.Solids.RemoveSingle(Seal);
+			Obstacles.AllSolids.RemoveSingle(Seal);
+		}
+		Seal = Next;
+		AddSeal();
+	}
+
+	void FAbilityRunner::AddSeal()
+	{
+		if (Seal.bIsValid)
+		{
+			Obstacles.Solids.Add(Seal);
+			Obstacles.AllSolids.Add(Seal);
+		}
 	}
 
 	void FAbilityRunner::Reset(const FVector2D& Start)
@@ -35,7 +63,7 @@ namespace Ceniza
 		if (Intent.bPulse && Progress.HasAbility(AbilityIds::Pulse))
 		{
 			const FPulseAim Aim = AimPulse(Position, Intent.ViewYaw, Intent.Locked, Targets, Obstacles.AllSolids, Catalog.Pulse);
-			if (Pulse.TryFire(Position, Aim.Yaw, Intent.DamageFactor, Catalog.Pulse, Step, Events))
+			if (Pulse.TryFire(Position, Aim.Yaw, Intent.DamageFactor, Catalog.Pulse, Step, Events, Intent.Charges))
 			{
 				Out.bPulse = true;
 				Out.Yaw = Aim.Yaw;

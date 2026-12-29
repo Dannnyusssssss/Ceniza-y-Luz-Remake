@@ -59,6 +59,64 @@ bool ACenizaEnemy::IsWallBetween(const FVector2D& PlayerPos)
 	return GroundTrace.IsWallBetween(*GetWorld(), Feet, PlayerPos, Probe, Lift, this);
 }
 
+bool ACenizaEnemy::IsHopClear(int32 EnemyId, const FVector2D& From, const FVector2D& To) const
+{
+	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!Nav || EnemyId != Logic.GetId())
+	{
+		return false;
+	}
+	FVector Feet = GetActorLocation();
+	Feet.Z -= GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector Start(From.X, From.Y, Feet.Z);
+	const ANavigationData* Data = Nav->GetNavDataForProps(NavAgent, Start);
+	if (!Data)
+	{
+		return false;
+	}
+	// The floor at the far end, where the body asked for and not beside it, reached without leaving the walkable floor.
+	const double Radius = Logic.GetParams().Radius;
+	const FVector Extent(Radius, Radius, CapsuleHalfHeight * 2.0);
+	FNavLocation Landing;
+	if (!Nav->ProjectPointToNavigation(FVector(To.X, To.Y, Feet.Z), Landing, Extent, Data) ||
+		FVector2D::Distance(FVector2D(Landing.Location), To) > Radius)
+	{
+		return false;
+	}
+	FVector Blocked;
+	if (Data->Raycast(Start, Landing.Location, Blocked, Data->GetDefaultQueryFilter(), this))
+	{
+		return false;
+	}
+	const float Probe = static_cast<float>(Radius) * ProbeRadiusFactor;
+	return !GroundTrace.IsWallBetween(*GetWorld(), Feet, To, Probe, FMath::Max(Probe + 10.0f, ProbeMinHeight), this);
+}
+
+bool ACenizaEnemy::CanStandAt(const FVector2D& Spot, const FVector2D& From, double FeetZ) const
+{
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const FVector Start(From.X, From.Y, FeetZ);
+	const ANavigationData* Data = Nav ? Nav->GetNavDataForProps(NavAgent, Start) : nullptr;
+	if (!Data)
+	{
+		return false;
+	}
+	const double Radius = Logic.GetParams().Radius > 0.0 ? Logic.GetParams().Radius : Def.Params.Radius;
+	const FVector Extent(Radius, Radius, CapsuleHalfHeight * 2.0);
+	FNavLocation Origin;
+	FNavLocation Landing;
+	// Right there, not beside it: a wall or a column must not push the spot somewhere else.
+	if (!Nav->ProjectPointToNavigation(Start, Origin, Extent * 2.0, Data) ||
+		!Nav->ProjectPointToNavigation(FVector(Spot.X, Spot.Y, FeetZ), Landing, Extent, Data) ||
+		FVector2D::Distance(FVector2D(Landing.Location), Spot) > Radius)
+	{
+		return false;
+	}
+	FPathFindingQuery Query(this, *Data, Origin.Location, Landing.Location);
+	Query.SetAllowPartialPaths(false);
+	return Nav->TestPathSync(Query);
+}
+
 void ACenizaEnemy::RequestPath(const FVector2D& PlayerPos)
 {
 	PathPoints.Reset();

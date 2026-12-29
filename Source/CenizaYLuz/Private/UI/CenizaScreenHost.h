@@ -10,6 +10,7 @@
 #include "CenizaPanelRules.h"
 #include "CenizaPause.h"
 #include "CenizaScreenFlow.h"
+#include "CenizaTalisman.h"
 #include "CenizaUiContext.h"
 #include "CenizaZoneSubsystem.h"
 
@@ -219,7 +220,13 @@ private:
 	void RefreshBag();
 	void FocusBagCell(int32 Index);
 	void SetBagTab(int32 Tab);
+	/** A slot or a cell was confirmed: drinking a potion, wearing a talisman or taking it off. */
 	void PressBagCell(int32 Index);
+	/** Both slots are taken: which talisman Item takes the place of. */
+	void AskReplacement(FName Item);
+	void ReplaceInBag(FName Worn, FName Item);
+	/** What a change of the talismans says, and the inventory drawn again. */
+	void TellTalisman(Ceniza::ETalismanResult Result, const TCHAR* Key, FName Item);
 
 	ACenizaPlayerController& Controller;
 	Ceniza::FScreenFlow Flow;
@@ -271,6 +278,8 @@ private:
 	int32 ShopFocus = 0;
 	int32 BagTab = 0;
 	int32 BagFocus = 0;
+	/** Slots of talismans drawn over the grid of the open tab: the focus and the presses count them first. */
+	int32 BagSlots = 0;
 	/** The balance last shown in the shop, to count from it. */
 	int64 SparksShown = 0;
 	TWeakPtr<SCenizaDialoguePage> DialoguePage;

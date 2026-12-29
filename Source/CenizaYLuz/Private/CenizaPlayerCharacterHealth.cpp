@@ -2,6 +2,7 @@
 #include "CenizaFeedbackSubsystem.h"
 #include "CenizaPlayerCharacter.h"
 #include "CenizaSettingsSubsystem.h"
+#include "CenizaZoneSubsystem.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCenizaHealth, Log, All);
@@ -22,6 +23,7 @@ void ACenizaPlayerCharacter::BindToArena()
 	{
 		ArenaSubsystem->StrikeHandler.BindUObject(this, &ACenizaPlayerCharacter::OnEnemyStrike);
 		ArenaSubsystem->OnProjectileContact.AddUObject(this, &ACenizaPlayerCharacter::OnProjectileContact);
+		ArenaSubsystem->OnAttackDodged.AddUObject(this, &ACenizaPlayerCharacter::NotifyAttackDodged);
 	}
 }
 
@@ -34,12 +36,18 @@ void ACenizaPlayerCharacter::UnbindFromArena()
 			ArenaSubsystem->StrikeHandler.Unbind();
 		}
 		ArenaSubsystem->OnProjectileContact.RemoveAll(this);
+		ArenaSubsystem->OnAttackDodged.RemoveAll(this);
 	}
 }
 
 bool ACenizaPlayerCharacter::OnEnemyStrike(int32 EnemyId, const FEnemyStrike& Strike)
 {
-	return TakeBlow(Strike.Damage, Strike.From, EnemyId);
+	const bool bCounted = TakeBlow(Strike.Damage, Strike.From, EnemyId);
+	if (!bCounted)
+	{
+		NotifyAttackDodged(Strike.Attack);
+	}
+	return bCounted;
 }
 
 void ACenizaPlayerCharacter::OnProjectileContact(const FProjectileContact& Contact)
@@ -128,6 +136,7 @@ void ACenizaPlayerCharacter::Revive()
 	bDeathScreenSent = false;
 	HurtTime = 1.0e6;
 	PlayerHitStop.Cancel();
+	Kit.Reset();
 	ReleaseLock();
 	bAttackQueued = false;
 	bDodgeQueued = false;
@@ -152,6 +161,10 @@ void ACenizaPlayerCharacter::Revive()
 	if (ArenaSubsystem)
 	{
 		ArenaSubsystem->SetPlayerAlive(true);
+	}
+	if (ZoneSubsystem)
+	{
+		ZoneSubsystem->ResetPractice();
 	}
 	UE_LOG(LogCenizaHealth, Log, TEXT("Player revived with %d quarters."), Health.GetQuarters());
 }

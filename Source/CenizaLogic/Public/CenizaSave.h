@@ -7,7 +7,7 @@
 namespace Ceniza
 {
 	/** Current version of the save format. Changing the format means raising this and adding a migration step. */
-	inline constexpr int32 SaveVersion = 2;
+	inline constexpr int32 SaveVersion = 3;
 
 	/** Largest save text accepted, in characters. Anything longer is treated as corrupt. */
 	inline constexpr int32 SaveMaxRawLength = 65536;
@@ -22,7 +22,10 @@ namespace Ceniza
 		void (*Apply)(FSaveValues& Values) = nullptr;
 	};
 
-	/** The migrations of the game: from 1, which had no abilities nor bosses. */
+	/** Longest list of worn talismans read, in characters; a longer one is dropped without being split. */
+	inline constexpr int32 SaveMaxTalismanListLength = 128;
+
+	/** The migrations of the game: from 1, without abilities nor bosses; from 2, without worn talismans. */
 	CENIZALOGIC_API TConstArrayView<FSaveMigrationStep> GetSaveMigrations();
 
 	struct FSaveParseResult

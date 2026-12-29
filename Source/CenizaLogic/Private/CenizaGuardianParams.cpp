@@ -140,4 +140,18 @@ namespace Ceniza
 		Check.Above0(TEXT("shards.lifetime"), P.Shards.Lifetime);
 		return OutErrors.Num() == Before;
 	}
+
+	bool ValidateGuardianEncounter(const FGuardianEncounterParams& P, TArray<FString>& OutErrors)
+	{
+		const int32 Before = OutErrors.Num();
+		FRangeCheck Check{OutErrors};
+		Check.In(TEXT("seal.closeX"), P.CloseX, -MaxMeasure, MaxMeasure);
+		Check.In(TEXT("summon.secondAt"), P.SecondAt, 0.0, 0.95);
+		Check.In(TEXT("summon.healthFactor"), P.HealthFactor, 0.05, 1.0);
+		Check.In(TEXT("summon.brumillas"), P.Brumillas, 0.0, MaxGuardianSummons);
+		Check.In(TEXT("summon.acechadores"), P.Acechadores, 0.0, MaxGuardianSummons);
+		Check.In(TEXT("summon.maxActive"), P.MaxActive, 0.0, MaxGuardianSummons);
+		Check.In(TEXT("summon.minPlayerDistance"), P.MinPlayerDistance, 0.0, MaxMeasure);
+		return OutErrors.Num() == Before;
+	}
 } // namespace Ceniza

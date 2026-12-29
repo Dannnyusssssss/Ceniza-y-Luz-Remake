@@ -58,6 +58,12 @@ namespace Ceniza
 		void Press();
 
 		/**
+		 * The attack button is down: the combo goes on by itself at the pace a player tapping in time would keep. It changes
+		 * nothing about when a roll may cut a swing.
+		 */
+		void SetHeld(bool bInHeld) { bHeld = bInHeld; }
+
+		/**
 		 * Advances Dt seconds. bCanAct false (the character is rolling, for example) keeps a new swing from starting;
 		 * the press waits in the buffer. Reports ComboStepStarted (Value = swing number, 1 to 3).
 		 */
@@ -111,6 +117,7 @@ namespace Ceniza
 		double StepStartClock = 0.0;
 		double PressedAt = 0.0;
 		bool bHasPress = false;
+		bool bHeld = false;
 		bool bHitWindowOpen = false;
 	};
 } // namespace Ceniza

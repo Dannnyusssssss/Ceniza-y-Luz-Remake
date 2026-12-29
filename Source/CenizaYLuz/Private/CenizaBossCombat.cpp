@@ -2,6 +2,7 @@
 
 #include "CenizaGuardianActor.h"
 #include "CenizaHit.h"
+#include "CenizaPlayerCharacter.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogCenizaBossCombat, Log, All);
 
@@ -57,7 +58,8 @@ void UCenizaBossSubsystem::NotifyDash(const FVector2D& From, const FVector2D& To
 		return;
 	}
 	const int32 Before = Events.Num();
-	Logic.NotifyDash(From, To, Step, Events);
+	const ACenizaPlayerCharacter* Character = Hero.Get();
+	Logic.NotifyDash(From, To, Step, Events, Character ? Character->GetBreakBonus() : FGuardianBreakBonus());
 	React(Events, Before);
 }
 
@@ -134,6 +136,7 @@ void UCenizaBossSubsystem::DebugLogState() const
 		Logic.IsArmored() ? 1 : 0, Logic.GetPosition().X, Logic.GetPosition().Y, FMath::RadiansToDegrees(Logic.GetYaw()), Shards.Num(),
 		Guardian->GetVisibleMarkCount(), Guardian->IsArmorVisible() ? 1 : 0, static_cast<int32>(Animator.GetClip()),
 		Animator.GetPose().Layers[0].Time);
+	DebugLogEncounter();
 }
 
 double UCenizaBossSubsystem::DebugDamage(double Points)

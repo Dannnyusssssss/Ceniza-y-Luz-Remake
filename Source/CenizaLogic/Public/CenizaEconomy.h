@@ -85,7 +85,7 @@ namespace Ceniza
 
 	/**
 	 * Drinks a potion: heals and uses one. Not used if there is none, the life is full or the player fell.
-	 * Reports PlayerHealed.
+	 * Reports PlayerHealed; with the Firm Stone worn, the drinker is protected for a moment.
 	 */
 	CENIZALOGIC_API bool UsePotion(
 		FProgress& Progress, const FGameCatalog& Catalog, FPlayerHealth& Health, int64 Step, TArray<FLogicEvent>& Events);

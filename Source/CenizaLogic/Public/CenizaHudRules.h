@@ -22,6 +22,46 @@ namespace Ceniza
 		/** The last piece of life when it is low: one slow pulse per period, this much larger at most. */
 		double PulsePeriod = 1.25;
 		float PulseGrowth = 0.18f;
+		/** The pulse of the empty outlines after a shot with no charge. */
+		double DryShotPulse = 0.45;
+		/** Least time between the starts of two of those pulses: at most two a second. */
+		double DryShotGap = 0.5;
+	};
+
+	/** Most diamonds the HUD draws, whatever the data says. */
+	inline constexpr int32 MaxChargePips = 8;
+
+	/** The charges of Light as diamonds beside the dial of the Pulse. */
+	struct FChargePips
+	{
+		/** Diamonds drawn: none until the Pulse is learnt. */
+		int32 Count = 0;
+		/** The first ones are whole, the rest only their outline. */
+		int32 Filled = 0;
+		/** None left in a fight: a shot would not leave, and it is said in words too. */
+		bool bSpent = false;
+	};
+
+	CENIZALOGIC_API FChargePips GetChargePips(bool bPulseKnown, int32 Charges, int32 Max, bool bInCombat);
+
+	/**
+	 * The pulse of the empty outlines when a shot is asked for with no charge. Asking again while one runs does not start
+	 * another before DryShotGap has passed. Time is injected.
+	 */
+	class CENIZALOGIC_API FDryShotCue
+	{
+	public:
+		/**
+		 * DryShots: FPulseCharges::GetDryShots. Returns the strength of the pulse now, 0 to 1: one swell, or (bStill: "Reduce
+		 * motion" or "Reduce flashing") held at 1 while it lasts.
+		 */
+		float Update(uint32 DryShots, double Now, bool bStill, const FHudTiming& Timing = FHudTiming());
+
+	private:
+		double StartedAt = 0.0;
+		uint32 Seen = 0;
+		bool bSeen = false;
+		bool bStarted = false;
 	};
 
 	/** What is so this frame. */

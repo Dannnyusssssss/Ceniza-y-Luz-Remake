@@ -77,7 +77,12 @@ void UCenizaArenaSubsystem::StepProjectiles(const FProjectileTarget& Target)
 		return;
 	}
 	Contacts.Reset();
-	Projectiles.Advance(FixedStepSeconds, Target, Contacts);
+	FDodgedAttacks Dodged;
+	Projectiles.Advance(FixedStepSeconds, Target, Contacts, &Dodged);
+	for (const uint64 Attack : Dodged)
+	{
+		OnAttackDodged.Broadcast(Attack);
+	}
 	for (const FProjectileContact& Contact : Contacts)
 	{
 		UE_LOG(LogCenizaProjectiles, Log, TEXT("A projectile of enemy %d reached the player (%.0f quarters of heart)."), Contact.SourceId,

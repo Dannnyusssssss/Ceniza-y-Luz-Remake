@@ -37,6 +37,8 @@ namespace Ceniza
 	struct FGuardianOutput
 	{
 		bool bStrike = false;
+		/** The attack does not reach the player, but would reach where the roll started (Strike says which attack). */
+		bool bNearMiss = false;
 		FEnemyStrike Strike;
 		/** The shards to throw (into an FProjectileField). */
 		TArray<FProjectileSpawn, TInlineAllocator<MaxGuardianCount>> Projectiles;
@@ -44,6 +46,7 @@ namespace Ceniza
 		void Reset()
 		{
 			bStrike = false;
+			bNearMiss = false;
 			Strike = FEnemyStrike();
 			Projectiles.Reset();
 		}
@@ -63,9 +66,9 @@ namespace Ceniza
 		/** Back to sleep at its place with full health (the player fell or left). Nothing while dying or once defeated. */
 		void Reset();
 
-		/** One step of Dt seconds. Out is reset first. */
-		void Step(
-			double Dt, const FVector2D& PlayerPos, bool bPlayerAlive, int64 StepIndex, TArray<FLogicEvent>& Events, FGuardianOutput& Out);
+		/** One step of Dt seconds. Out is reset first. DodgeOrigin: where a roll just started, or null (FCombatKit). */
+		void Step(double Dt, const FVector2D& PlayerPos, bool bPlayerAlive, int64 StepIndex, TArray<FLogicEvent>& Events,
+			FGuardianOutput& Out, const FVector2D* DodgeOrigin = nullptr);
 
 		/**
 		 * A blow or a Pulse. HitId tells each swing (positive) or shot (negative) apart, so it counts once. Returns the damage
@@ -74,8 +77,15 @@ namespace Ceniza
 		 */
 		double ReceiveHit(int32 HitId, double Damage, FRng& Rng, int64 StepIndex, TArray<FLogicEvent>& Events);
 
-		/** The player dashed from From to To (call it with each step of the run). True if it broke the armour. */
-		bool NotifyDash(const FVector2D& From, const FVector2D& To, int64 StepIndex, TArray<FLogicEvent>& Events);
+		/**
+		 * The player dashed from From to To (call it with each step of the run). True if it broke the armour; Bonus is what the
+		 * player's gear adds to that break.
+		 */
+		bool NotifyDash(const FVector2D& From, const FVector2D& To, int64 StepIndex, TArray<FLogicEvent>& Events,
+			const FGuardianBreakBonus& Bonus = FGuardianBreakBonus());
+
+		/** Length of the stagger of the last break (of the data before any). */
+		double GetStaggerTime() const { return StaggerTime; }
 
 		EGuardianPhase GetPhase() const { return Phase; }
 
@@ -136,7 +146,8 @@ namespace Ceniza
 		void TrackPlayer(double Dt, const FVector2D& PlayerPos);
 		bool IsFar(double Distance) const;
 		void StepStalk(double Dt, const FVector2D& PlayerPos, int64 StepIndex, TArray<FLogicEvent>& Events);
-		void StepStrike(const FVector2D& PlayerPos, bool bPlayerAlive, int64 StepIndex, TArray<FLogicEvent>& Events, FGuardianOutput& Out);
+		void StepStrike(const FVector2D& PlayerPos, const FVector2D* DodgeOrigin, bool bPlayerAlive, int64 StepIndex,
+			TArray<FLogicEvent>& Events, FGuardianOutput& Out);
 		bool ResolveStrike(const FVector2D& PlayerPos, FEnemyStrike& Out) const;
 		void ThrowShards(FGuardianOutput& Out) const;
 		void FaceToward(const FVector2D& Target, double Dt, double Rate);
@@ -155,6 +166,7 @@ namespace Ceniza
 		double Health = 0.0;
 		double Time = 0.0;
 		double ArmorDown = 0.0;
+		double StaggerTime = 0.0;
 		EGuardianPhase Phase = EGuardianPhase::Dormant;
 		EGuardianAttack Attack = EGuardianAttack::Sweep;
 		TArray<FVector2D, TInlineAllocator<MaxGuardianCount>> Spikes;
@@ -171,6 +183,8 @@ namespace Ceniza
 		/** The last swing of the Blade and the last shot that landed: one does not let the other count twice. */
 		int32 LastSwing = 0;
 		int32 LastShot = 0;
+		/** Never goes back, so an attack after a reset is not taken for an old one. */
+		uint32 AttackSerial = 0;
 		bool bArmored = false;
 		/** The current attack already did its harm. */
 		bool bStruck = false;

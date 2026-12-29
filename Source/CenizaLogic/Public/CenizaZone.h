@@ -12,11 +12,13 @@ namespace Ceniza
 	 * ones of ST_Texts.
 	 */
 
-	/** A message: its text key and the numbers that go into {0}, {1}. */
+	/** A message: its text key and what goes into {0}, {1}. */
 	struct FZoneMessage
 	{
 		FName Key;
 		TArray<int32, TInlineAllocator<2>> Numbers;
+		/** Text key of a name for {0}; a message has a name or numbers, never both. */
+		FName Name;
 	};
 
 	/** What to tell the player after opening a chest. Key is NAME_None if nothing came out. */

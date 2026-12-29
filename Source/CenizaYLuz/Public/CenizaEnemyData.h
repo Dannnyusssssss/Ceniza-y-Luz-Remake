@@ -39,9 +39,10 @@ namespace CenizaEnemyData
 	CENIZAYLUZ_API extern const TCHAR* const WavesTablePath;
 
 	/**
-	 * Reads the rules of DT_Balance group Enemy. Every row is checked (it must exist, be a number and lie between its Min and Max) and
-	 * then the whole set is checked by the logic; anything wrong is logged as an error and the safe default of that number stays.
-	 * Returns true only if everything was in order. Errors, if asked for, are also appended to OutErrors.
+	 * Reads the rules of DT_Balance group Enemy and the tactics of groups Tactics, Coloso, Acechador and Tirador. Every row is checked (it
+	 * must exist, be a number and lie between its Min and Max) and then the whole set is checked by the logic; anything wrong is logged as
+	 * an error and the safe default of that number stays. Returns true only if everything was in order. Errors, if asked for, are also
+	 * appended to OutErrors.
 	 */
 	CENIZAYLUZ_API bool LoadEnemyRules(const UDataTable* Balance, Ceniza::FEnemyRules& Out, TArray<FString>* OutErrors = nullptr);
 

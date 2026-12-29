@@ -8,8 +8,11 @@ struct FCenizaWorldTables;
 
 namespace Ceniza
 {
+	struct FCombatKitParams;
 	struct FGameCatalog;
-}
+	struct FGuardianEncounterParams;
+	struct FTalismanRules;
+} // namespace Ceniza
 
 /** Shared by the files that read the world tables into the catalog. */
 namespace CenizaWorldData
@@ -22,6 +25,18 @@ namespace CenizaWorldData
 
 	/** Reads the optional tables (ground, altars, boss rooms and the Guardian). Call after the other tables. */
 	void ReadZoneTables(const FCenizaWorldTables& Tables, Ceniza::FGameCatalog& Out, TArray<FString>* OutErrors);
+
+	/** The combat kit (CenizaWorldDataKit.cpp): Read gives a checked balance value, or the fallback; and its rows. */
+	void ReadKitRules(Ceniza::FCombatKitParams& Out, TFunctionRef<double(const TCHAR*, double)> Read);
+	void GetKitRows(TArray<FName>& Out);
+
+	/** The barrier of the boss and the enemies it calls (CenizaWorldDataKit.cpp), the same way. */
+	void ReadEncounterRules(Ceniza::FGuardianEncounterParams& Out, TFunctionRef<double(const TCHAR*, double)> Read);
+	void GetEncounterRows(TArray<FName>& Out);
+
+	/** The talismans (CenizaWorldDataKit.cpp), the same way. */
+	void ReadTalismanRules(Ceniza::FTalismanRules& Out, TFunctionRef<double(const TCHAR*, double)> Read);
+	void GetTalismanRows(TArray<FName>& Out);
 
 	/** Calls Convert for every row; a row it refuses is reported. */
 	template<typename TRow, typename TConvert>

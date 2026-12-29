@@ -5,6 +5,11 @@ namespace Ceniza
 	namespace ItemIds
 	{
 		const FName Talisman(TEXT("Talisman"));
+		const FName SparkAmulet(TEXT("SparkAmulet"));
+		const FName FirmStone(TEXT("FirmStone"));
+		const FName SeekerPendant(TEXT("SeekerPendant"));
+		const FName EchoSeal(TEXT("EchoSeal"));
+		const FName BreakShard(TEXT("BreakShard"));
 	} // namespace ItemIds
 
 	bool ParseItemType(const FString& Text, EItemType& Out)

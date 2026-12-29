@@ -11,6 +11,7 @@
 #include "CenizaProjectile.h"
 #include "CenizaPulse.h"
 #include "CenizaRng.h"
+#include "CenizaShockwave.h"
 #include "CenizaTargetLock.h"
 #include "CenizaWaves.h"
 
@@ -56,6 +57,9 @@ public:
 	/** A projectile reached the player (it is already gone). */
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnProjectileContact, const Ceniza::FProjectileContact&);
 
+	/** An attack (CenizaAttackKey.h) would have reached where the player's roll started, or passed through the roll. */
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnAttackDodged, uint64 /*Attack*/);
+
 	/** The logic reported an event of the arena (waves, attacks, defeats). Events are only valid during the call. */
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnArenaEvent, const Ceniza::FLogicEvent&);
 
@@ -74,8 +78,30 @@ public:
 	/** A zone: one enemy at each spawn, no waves. False if the data cannot be read. Anything running is stopped first. */
 	bool StartRoaming(APawn* Player, TConstArrayView<FCenizaRoamSpawn> Spawns);
 
-	/** The enemies of the zone go back to their places, whole (resting at a beacon, coming back after falling). */
-	void ResetRoaming();
+	/**
+	 * The enemies of the zone go back to their places, whole (resting at a beacon, coming back after falling): they rise out of
+	 * the mist there, not alerted. bRise false: already there (coming into the zone).
+	 */
+	void ResetRoaming(bool bRise = true);
+
+	/*
+	 * The enemies a boss calls to its side, in a zone (CenizaArenaSummons.cpp; the rule is Ceniza::FGuardianEncounter).
+	 */
+
+	/** Makes Count free bodies of the kind ahead of time, so none is created in the middle of the fight. */
+	void PrewarmSummons(FName Kind, int32 Count);
+
+	/** True if one of this kind can stand at Spot, with a way to it from From (on the floor around FeetZ). */
+	bool IsSummonSpotClear(FName Kind, const FVector2D& Spot, const FVector2D& From, double FeetZ);
+
+	/** One rises at GroundLocation, already after the player. False if it cannot (no zone, no such kind). */
+	bool Summon(FName Kind, const FVector& GroundLocation, double YawRadians, double HealthFactor);
+
+	/** Every called enemy fades into ash, unrewarded. */
+	void VanishSummons();
+
+	/** How many of them are alive (appearing or fighting). */
+	int32 GetSummonCount() const;
 
 	/** True while the waves of the arena run (not in a zone). */
 	bool IsWaveMode() const { return bRunning && !bRoaming; }
@@ -116,6 +142,12 @@ public:
 
 	const Ceniza::FProjectileField& GetProjectiles() const { return Projectiles; }
 
+	/** The stone waves running now (and those that just ended), for the effects. */
+	const Ceniza::FShockwaveField& GetShockwaves() const { return Shockwaves; }
+
+	/** Height of the ground under the front of a wave; false if there is no such wave. */
+	bool GetShockwaveGround(int32 WaveId, double& OutZ) const;
+
 	const FCenizaArenaData& GetData() const { return Data; }
 
 	/** How many spawn points the map offers. */
@@ -131,6 +163,7 @@ public:
 
 	FStrikeHandler StrikeHandler;
 	FOnProjectileContact OnProjectileContact;
+	FOnAttackDodged OnAttackDodged;
 	FOnArenaEvent OnArenaEvent;
 
 protected:
@@ -155,6 +188,14 @@ private:
 	ACenizaEnemyProjectile* AcquireProjectileActor();
 	void ReleaseAllProjectiles();
 
+	/** Stone waves (CenizaArenaShockwaves.cpp). */
+	void StartShockwave(const ACenizaEnemy& Source, const Ceniza::FShockwaveSpawn& Spawn);
+	void StepShockwaves(const Ceniza::FProjectileTarget& Target);
+	/** The waves and everything in flight gone (a retry, a reset, leaving). */
+	void ClearShockwaves();
+	/** The attack turns and what each enemy is told about the player. */
+	void ShareTurns(Ceniza::FEnemyContext& Context);
+
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<ACenizaEnemy>> EnemyPool;
 
@@ -172,6 +213,19 @@ private:
 	FCenizaArenaData Data;
 	Ceniza::FWaveRunner Runner;
 	Ceniza::FProjectileField Projectiles;
+	Ceniza::FShockwaveField Shockwaves;
+	/** The height the front of a wave follows the ground at. */
+	struct FWaveHeight
+	{
+		int32 Id = 0;
+		double Ground = 0.0;
+	};
+	TArray<FWaveHeight, TInlineAllocator<Ceniza::MaxLiveShockwaves>> WaveHeights;
+	FCenizaGroundTrace WaveTrace;
+	/** The enemies in play, for the turns (reused: no allocation once grown). */
+	TArray<Ceniza::FEnemy*> TurnList;
+	/** How far from the player a shot of theirs can land. */
+	double PlayerReach = 0.0;
 	/** The ground under the projectiles. */
 	FCenizaGroundTrace ProjectileGround;
 	Ceniza::FFixedStepper Stepper;

@@ -42,6 +42,7 @@ void ACenizaPlayerCharacter::StepAbility(bool bPulse, bool bDash)
 	Intent.bFree = !Health.IsDefeated() && !Motion.GetDodge().IsDodging() &&
 				   Health.GetKnockbackVelocity(HealthTuning.Params).IsNearlyZero() && !GetCharacterMovement()->IsFalling();
 	Intent.DamageFactor = BladeDamageFactor;
+	Intent.Charges = &Kit.GetMutableCharges();
 
 	const FAbilityStart Start = ZoneSubsystem->StepAbilities(Intent, StepCounter);
 	if (Start.bPulse || Start.bDash)

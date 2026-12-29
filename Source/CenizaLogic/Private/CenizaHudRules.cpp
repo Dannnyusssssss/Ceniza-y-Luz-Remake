@@ -69,6 +69,34 @@ namespace Ceniza
 		return bArmored ? EBossLine::Armor : (bStaggered ? EBossLine::Stagger : EBossLine::Stage);
 	}
 
+	FChargePips GetChargePips(bool bPulseKnown, int32 Charges, int32 Max, bool bInCombat)
+	{
+		FChargePips Pips;
+		Pips.Count = bPulseKnown ? FMath::Clamp(Max, 0, MaxChargePips) : 0;
+		Pips.Filled = FMath::Clamp(Charges, 0, Pips.Count);
+		Pips.bSpent = bInCombat && Pips.Count > 0 && Pips.Filled == 0;
+		return Pips;
+	}
+
+	float FDryShotCue::Update(uint32 DryShots, double Now, bool bStill, const FHudTiming& Timing)
+	{
+		// What was counted before the first look, or by another character, is nothing new.
+		const bool bAsked = bSeen && DryShots > Seen;
+		Seen = DryShots;
+		bSeen = true;
+		if (bAsked && (!bStarted || Now - StartedAt >= Timing.DryShotGap))
+		{
+			StartedAt = Now;
+			bStarted = true;
+		}
+		const double Age = Now - StartedAt;
+		if (!bStarted || Age < 0.0 || Age >= Timing.DryShotPulse)
+		{
+			return 0.0f;
+		}
+		return bStill ? 1.0f : static_cast<float>(FMath::Sin(UE_DOUBLE_PI * Age / Timing.DryShotPulse));
+	}
+
 	bool IsLowLife(int32 Quarters, int32 MaxQuarters, int32 QuartersPerHeart)
 	{
 		return Quarters > 0 && Quarters <= QuartersPerHeart && MaxQuarters > QuartersPerHeart;

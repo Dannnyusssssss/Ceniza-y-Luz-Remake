@@ -30,8 +30,14 @@ namespace Ceniza
 	/** Item ids the rules need by name. */
 	namespace ItemIds
 	{
+		/** The talismans (items of type Special); CenizaTalisman.h says what each one does. */
 		/** The Talisman of Embers: shorter wait between rolls. */
 		CENIZALOGIC_API extern const FName Talisman;
+		CENIZALOGIC_API extern const FName SparkAmulet;
+		CENIZALOGIC_API extern const FName FirmStone;
+		CENIZALOGIC_API extern const FName SeekerPendant;
+		CENIZALOGIC_API extern const FName EchoSeal;
+		CENIZALOGIC_API extern const FName BreakShard;
 	} // namespace ItemIds
 
 	/** The fewest of an item the player can have: the Blade is always at least at temple 1. */

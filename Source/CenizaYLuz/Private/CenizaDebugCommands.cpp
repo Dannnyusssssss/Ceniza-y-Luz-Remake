@@ -62,6 +62,31 @@ namespace
 		}
 	}
 
+	ACenizaPlayerCharacter* FindHero(UWorld* World)
+	{
+		const ACenizaPlayerController* Controller = FindController(World);
+		return Controller ? Cast<ACenizaPlayerCharacter>(Controller->GetPawn()) : nullptr;
+	}
+
+	void SetCharges(const TArray<FString>& Args, UWorld* World)
+	{
+		ACenizaPlayerCharacter* Hero = FindHero(World);
+		if (!Hero || Args.Num() != 1 || !Args[0].IsNumeric())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Usage: Ceniza.Charges <left> (in a game being played)."));
+			return;
+		}
+		Hero->DebugSetCharges(FCString::Atoi(*Args[0]));
+	}
+
+	void WinCounter(UWorld* World)
+	{
+		if (ACenizaPlayerCharacter* Hero = FindHero(World))
+		{
+			Hero->DebugWinCounter();
+		}
+	}
+
 	void LoseGamepad(UWorld* World)
 	{
 		if (ACenizaPlayerController* Controller = FindController(World))
@@ -213,6 +238,13 @@ namespace
 	FAutoConsoleCommandWithWorld DefeatPlayerCommand(TEXT("Ceniza.DefeatPlayer"),
 		TEXT("Takes all the player's hearts at once (to see the defeat and the death screen)."),
 		FConsoleCommandWithWorldDelegate::CreateStatic(&DefeatPlayer));
+
+	FAutoConsoleCommandWithWorldAndArgs ChargesCommand(TEXT("Ceniza.Charges"),
+		TEXT("Starts a fight with this many charges of Light left. Usage: Ceniza.Charges <left>"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&SetCharges));
+
+	FAutoConsoleCommandWithWorld CounterCommand(TEXT("Ceniza.Counter"), TEXT("Gives the counter-attack of a perfect dodge."),
+		FConsoleCommandWithWorldDelegate::CreateStatic(&WinCounter));
 
 	FAutoConsoleCommandWithWorld GamepadLostCommand(TEXT("Ceniza.GamepadLost"),
 		TEXT("Behaves as if the gamepad had just been unplugged while it was the device in use (to see the pause it opens)."),

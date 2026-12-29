@@ -87,6 +87,12 @@ namespace CenizaUiArt
 				{TEXT("ObjetoLlaveClaro"), None},
 				{TEXT("ObjetoSelloLuz"), None},
 				{TEXT("ObjetoHojaLuz"), None},
+				{TEXT("ObjetoAmuletoChispa"), None},
+				{TEXT("ObjetoPiedraFirmeza"), None},
+				{TEXT("ObjetoColganteBuscador"), None},
+				{TEXT("ObjetoSelloEco"), None},
+				{TEXT("ObjetoFragmentoRuptura"), None},
+				{TEXT("ObjetoContraataque"), None},
 			};
 			return Sources[FMath::Clamp(static_cast<int32>(Art), 0, ArtCount - 1)];
 		}

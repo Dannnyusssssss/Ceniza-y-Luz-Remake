@@ -25,8 +25,10 @@ namespace Ceniza
 		FName Beacon;
 		/** Life in quarters of heart. */
 		int32 Quarters = 0;
-		/** Sparks, potions, temple level, heart fragments, keys and the Talisman. */
+		/** Sparks, potions, temple level, heart fragments, keys and talismans. */
 		FInventory Inventory;
+		/** The talismans worn, in slot order: owned, none repeated, never more than the slots (CenizaTalisman.h). */
+		TArray<FName> Talismans;
 		TArray<FName> Chests;
 		TArray<FName> Puzzles;
 		TArray<FName> Gates;
@@ -51,6 +53,8 @@ namespace Ceniza
 
 		bool IsBossDefeated(FName Boss) const { return Bosses.Contains(Boss); }
 
+		bool IsTalismanEquipped(FName Item) const { return Talismans.Contains(Item); }
+
 		bool operator==(const FProgress& Other) const;
 	};
 
@@ -73,7 +77,7 @@ namespace Ceniza
 
 	CENIZALOGIC_API int32 MaxQuarters(const FProgress& Progress, const FGameCatalog& Catalog);
 
-	/** Fraction of the wait between rolls with what the player carries. */
+	/** Fraction of the wait between rolls with what the player wears. */
 	CENIZALOGIC_API double DodgeCooldownFactor(const FProgress& Progress, const FGameCatalog& Catalog);
 
 	/** Sets the running health from the progress (on loading, resting, coming back or gaining a heart). */

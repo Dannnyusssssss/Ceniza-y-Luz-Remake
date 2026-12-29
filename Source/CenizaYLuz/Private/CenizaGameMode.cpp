@@ -53,6 +53,12 @@ void ACenizaGameMode::RestartPlayer(AController* NewPlayer)
 		if (IsArenaMap())
 		{
 			StartArena(*NewPlayer->GetPawn());
+			ACenizaPlayerCharacter* Hero = Cast<ACenizaPlayerCharacter>(NewPlayer->GetPawn());
+			UCenizaZoneSubsystem* Zone = GetWorld()->GetSubsystem<UCenizaZoneSubsystem>();
+			if (Hero && Zone)
+			{
+				Zone->StartPractice(*Hero);
+			}
 		}
 		else
 		{

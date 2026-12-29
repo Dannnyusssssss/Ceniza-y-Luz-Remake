@@ -105,10 +105,10 @@ bool FWorldCatalogContentTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("Two twins"), Catalog.Characters.Num(), 2);
-	TestEqual(TEXT("Seven items"), Catalog.Items.Num(), 7);
-	TestEqual(TEXT("Six shop rows"), Catalog.Shop.Num(), 6);
+	TestEqual(TEXT("Twelve items"), Catalog.Items.Num(), 12);
+	TestEqual(TEXT("Eight shop rows"), Catalog.Shop.Num(), 8);
 	TestEqual(TEXT("Four villagers"), Catalog.Npcs.Num(), 4);
-	TestEqual(TEXT("Chests"), Catalog.Chests.Num(), 15);
+	TestEqual(TEXT("Chests"), Catalog.Chests.Num(), 18);
 	TestEqual(TEXT("Zones"), Catalog.Zones.Num(), 4);
 	TestEqual(TEXT("Beacons"), Catalog.Beacons.Num(), 7);
 	TestEqual(TEXT("Gates"), Catalog.Gates.Num(), 12);
@@ -268,7 +268,7 @@ bool FWorldBalanceContentTest::RunTest(const FString& Parameters)
 	}
 	TArray<FName> Rows;
 	CenizaWorldData::GetRequiredRows(Rows);
-	TestEqual(TEXT("Thirty five numbers"), Rows.Num(), 35);
+	TestEqual(TEXT("Fifty eight numbers"), Rows.Num(), 58);
 	for (const FName Row : Rows)
 	{
 		TestTrue(FString::Printf(TEXT("%s exists"), *Row.ToString()), Tables.Balance->GetRowMap().Contains(Row));

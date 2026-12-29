@@ -49,7 +49,7 @@ bool UCenizaCombatSubsystem::IsBlowCovered(const FVector& AttackerFeet, const FV
 }
 
 int32 UCenizaCombatSubsystem::ResolveSwing(const FVector& AttackerFeet, double FacingYaw, const Ceniza::FComboStepParams& Swing,
-	int32 SwingId, int64 Step, TArray<Ceniza::FLogicEvent>& Events)
+	int32 SwingId, int64 Step, TArray<Ceniza::FLogicEvent>& Events, bool bCounter, int32* OutFoesHurt)
 {
 	const FVector2D AttackerPos(AttackerFeet.X, AttackerFeet.Y);
 	const auto IsBlocked = [this, &AttackerFeet](const FVector2D& To) { return IsLineBlocked(AttackerFeet, To); };
@@ -62,6 +62,7 @@ int32 UCenizaCombatSubsystem::ResolveSwing(const FVector& AttackerFeet, double F
 		}
 	}
 
+	const int32 DummyHits = Hits;
 	// The enemies in play take the blow through the same pure rules (zone, once per swing, push, defeat).
 	Targets.Reset();
 	for (const TWeakObjectPtr<ACenizaEnemy>& Weak : Enemies)
@@ -79,13 +80,19 @@ int32 UCenizaCombatSubsystem::ResolveSwing(const FVector& AttackerFeet, double F
 		const int32 EventsBefore = Events.Num();
 		// The enemies' rolls (sparks) are not part of any fixed sequence: the blow has its own generator, seeded by the swing.
 		Ceniza::FRng Rng(static_cast<uint64>(SwingId) * 2654435761ull + static_cast<uint64>(Step));
-		Hits += Ceniza::ApplyStrike(Ceniza::MakeStrikeSpec(Swing, AttackerPos, FacingYaw, SwingId), Targets, Rng, Step, Events, IsBlocked);
+		Ceniza::FStrikeSpec Spec = Ceniza::MakeStrikeSpec(Swing, AttackerPos, FacingYaw, SwingId);
+		Spec.bCounter = bCounter;
+		Hits += Ceniza::ApplyStrike(Spec, Targets, Rng, Step, Events, IsBlocked);
 		ReactToBlows(Events, EventsBefore, Step);
 	}
 	// The boss goes after the enemies: its events are its own to answer.
 	if (UCenizaBossSubsystem* Boss = GetWorld()->GetSubsystem<UCenizaBossSubsystem>())
 	{
 		Hits += Boss->ResolveSwing(AttackerFeet, FacingYaw, Swing, SwingId, Step, Events, IsBlocked);
+	}
+	if (OutFoesHurt)
+	{
+		*OutFoesHurt = Hits - DummyHits;
 	}
 	return Hits;
 }
@@ -101,7 +108,7 @@ bool UCenizaCombatSubsystem::ResolveShot(
 			const int32 EventsBefore = Events.Num();
 			// The sparks of this defeat: their own generator, seeded by the shot.
 			Ceniza::FRng Rng(static_cast<uint64>(-static_cast<int64>(ShotId)) * 2654435761ull + static_cast<uint64>(Step));
-			const bool bHurt = Enemy->GetLogic().ReceiveHit(ShotId, Damage, From, Rng, Step, Events) > 0.0;
+			const bool bHurt = Enemy->GetLogic().ReceivePulse(ShotId, Damage, From, Rng, Step, Events) > 0.0;
 			ReactToBlows(Events, EventsBefore, Step);
 			return bHurt;
 		}
@@ -126,6 +133,16 @@ void UCenizaCombatSubsystem::ReactToBlows(const TArray<Ceniza::FLogicEvent>& Eve
 				if (ACenizaEnemy* Hit = Weak.Get(); Hit && Hit->IsActive() && Hit->GetLogic().GetId() == Event.TargetId)
 				{
 					Hit->RequestHitStop(HitStopParams, Feedback->IsReduceMotion(), Step);
+				}
+			}
+		}
+		if (Event.Type == Ceniza::ELogicEventType::PulseResisted)
+		{
+			for (const TWeakObjectPtr<ACenizaEnemy>& Weak : Enemies)
+			{
+				if (const ACenizaEnemy* Hit = Weak.Get(); Hit && Hit->IsActive() && Hit->GetLogic().GetId() == Event.TargetId)
+				{
+					OnPulseResisted.Broadcast(Event.TargetId, Hit->GetActorLocation());
 				}
 			}
 		}

@@ -49,7 +49,7 @@ CENIZA_WORLD_TEST(FSaveAbilityRoundTripTest, "CenizaYLuz.Logic.Save.KeepsAbiliti
 	const FGameCatalog Catalog = MakeAbilityCatalog();
 	const FProgress Progress = Finished(Catalog);
 	const FString Text = SerializeProgress(Progress, Catalog);
-	TestTrue(TEXT("Version 2"), Text.StartsWith(TEXT("version=2\n")));
+	TestTrue(TEXT("Version 3"), Text.StartsWith(TEXT("version=3\n")));
 	TestTrue(TEXT("Abilities are written"), Text.Contains(TEXT("\nabilities=")) && Text.Contains(TEXT("\nbosses=Guardian\n")));
 	const FSaveParseResult Result = ParseProgress(Text, Catalog);
 	TestTrue(TEXT("Same game"), !Result.bWasCorrupt && !Result.bMigrated && Result.Progress == Progress);

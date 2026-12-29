@@ -28,7 +28,6 @@ namespace
 	constexpr double WaveNoticeSeconds = 3.5;
 	constexpr double ArenaNoticeSeconds = 6.0;
 	/** An enemy this close counts as a fight, in cm. */
-	constexpr double FightRange = 1500.0;
 } // namespace
 
 FCenizaHud::FCenizaHud(ACenizaPlayerController& InController, const TSharedRef<FCenizaUiDevice>& InDevice) : Controller(InController)
@@ -82,21 +81,9 @@ bool FCenizaHud::IsWaveOn() const
 
 bool FCenizaHud::IsFightOn() const
 {
+	// The same fight the charges of Light know (Ceniza::IsCombatAlert).
 	const ACenizaPlayerCharacter* Hero = GetHero();
-	const UCenizaArenaSubsystem* Arena = GetArena();
-	if (!Hero || !Arena)
-	{
-		return false;
-	}
-	if (Arena->IsWaveMode() || Boss.bShown)
-	{
-		return true;
-	}
-	const FVector From = Hero->GetActorLocation();
-	bool bNear = false;
-	Arena->ForEachActiveEnemy([&bNear, &From](ACenizaEnemy& Enemy)
-		{ bNear |= FVector::DistSquared2D(Enemy.GetActorLocation(), From) < FMath::Square(FightRange); });
-	return bNear;
+	return Hero && Hero->IsInCombat();
 }
 
 void FCenizaHud::BindArena()
@@ -234,6 +221,7 @@ void FCenizaHud::Refresh(const FVector2f& Size, float DeltaSeconds)
 	RefreshVitals(Now);
 	RefreshWave();
 	RefreshZone();
+	RefreshCombat(Now);
 	RefreshBossTexts();
 	if (bKeysStale)
 	{

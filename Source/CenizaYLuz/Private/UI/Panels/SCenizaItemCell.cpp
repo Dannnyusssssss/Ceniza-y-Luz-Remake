@@ -17,6 +17,9 @@ namespace
 	constexpr float InnerLine = 2.0f;
 	constexpr float FocusScale = 1.06f;
 	constexpr float CornerSpark = 28.0f;
+	/** The diamonds of a worn talisman and of an empty slot: half width and half height. */
+	const FVector2f WornHalf(9.0f, 13.0f);
+	const FVector2f EmptyHalf(26.0f, 36.0f);
 
 	void PaintFrame(FSlateWindowElementList& Elements, int32 Layer, const FGeometry& Geometry, const FVector2f& Size, float Inset,
 		float Thickness, const FLinearColor& Tint)
@@ -36,15 +39,40 @@ void SCenizaItemCell::Construct(const FArguments& InArgs, const FCenizaKit& InKi
 {
 	Kit = InKit;
 	OnPressed = InArgs._OnPressed;
-	const TSharedRef<STextBlock> Caption = CenizaPanelParts::Line(Kit, ETextStyle::Label, InArgs._Caption, Color::Cream());
-	const float CaptionHeight = TextPx(ETextStyle::Label, Kit.TextSize) * Metric::RowTextFactor;
-	ChildSlot[SNew(SBox)
-			.WidthOverride(InArgs._Width)
-			.Padding(Metric::SmallGap)[SNew(SVerticalBox) +
-									   SVerticalBox::Slot().AutoHeight().HAlign(
-										   HAlign_Center)[SNew(SCenizaArt).Art(InArgs._Art).Side(CenizaPanelParts::CellArt)] +
-									   SVerticalBox::Slot().AutoHeight().HAlign(
-										   HAlign_Center)[SNew(SBox).HeightOverride(CaptionHeight)[Caption]]]];
+	bEquipped = InArgs._Equipped;
+	bEmpty = InArgs._Empty;
+	bWide = !InArgs._Heading.IsEmpty();
+	if (bWide)
+	{
+		const TSharedRef<SWidget> Picture =
+			bEmpty ? SNullWidget::NullWidget : TSharedRef<SWidget>(SNew(SCenizaArt).Art(InArgs._Art).Side(CenizaPanelParts::CellArt));
+		ChildSlot[SNew(SBox)
+				.WidthOverride(InArgs._Width)
+				.Padding(Metric::SmallGap)
+					[SNew(SHorizontalBox) +
+						SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+							[SNew(SBox).WidthOverride(CenizaPanelParts::CellArt).HeightOverride(CenizaPanelParts::CellArt)[Picture]] +
+						SHorizontalBox::Slot()
+							.FillWidth(1.0f)
+							.VAlign(VAlign_Center)
+							.Padding(Metric::SmallGap, 0.0f, 0.0f, 0.0f)[SNew(SVerticalBox) +
+																		 SVerticalBox::Slot().AutoHeight()[CenizaPanelParts::Line(
+																			 Kit, ETextStyle::Label, InArgs._Heading, Color::Mist())] +
+																		 SVerticalBox::Slot().AutoHeight()[CenizaKit::Paragraph(
+																			 Kit, ETextStyle::Label, InArgs._Caption, Color::Cream())]]]];
+	}
+	else
+	{
+		const TSharedRef<STextBlock> Caption = CenizaPanelParts::Line(Kit, ETextStyle::Label, InArgs._Caption, Color::Cream());
+		const float CaptionHeight = TextPx(ETextStyle::Label, Kit.TextSize) * Metric::RowTextFactor;
+		ChildSlot[SNew(SBox)
+				.WidthOverride(InArgs._Width)
+				.Padding(Metric::SmallGap)[SNew(SVerticalBox) +
+										   SVerticalBox::Slot().AutoHeight().HAlign(
+											   HAlign_Center)[SNew(SCenizaArt).Art(InArgs._Art).Side(CenizaPanelParts::CellArt)] +
+										   SVerticalBox::Slot().AutoHeight().HAlign(
+											   HAlign_Center)[SNew(SBox).HeightOverride(CaptionHeight)[Caption]]]];
+	}
 	SetRenderTransformPivot(FVector2D(0.5, 0.5));
 }
 
@@ -80,10 +108,26 @@ int32 SCenizaItemCell::OnPaint(const FPaintArgs& Args, const FGeometry& Allotted
 	}
 	const int32 Top =
 		SCompoundWidget::OnPaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId + 2, InWidgetStyle, bParentEnabled);
+	FCenizaDiamond Diamond;
+	Diamond.Opacity = Opacity;
+	if (bEquipped)
+	{
+		Diamond.bWhole = true;
+		Diamond.Half = WornHalf;
+		Diamond.Centre = FVector2f(Metric::SmallGap, Metric::SmallGap) + WornHalf * 0.5f;
+		Painter.Paint(OutDrawElements, Top + 1, AllottedGeometry, Diamond);
+	}
+	if (bEmpty)
+	{
+		Diamond.bWhole = false;
+		Diamond.Half = EmptyHalf;
+		Diamond.Centre = FVector2f(Metric::SmallGap + CenizaPanelParts::CellArt * 0.5f, Size.Y * 0.5f);
+		Painter.Paint(OutDrawElements, Top + 1, AllottedGeometry, Diamond);
+	}
 	if (bFocused)
 	{
-		CenizaUiArt::Paint(OutDrawElements, Top + 1, AllottedGeometry, FVector2f(Size.X - CornerSpark, 0.0f),
+		CenizaUiArt::Paint(OutDrawElements, Top + 4, AllottedGeometry, FVector2f(Size.X - CornerSpark, 0.0f),
 			FVector2f(CornerSpark, CornerSpark), CenizaUiArt::EArt::Spark, Faded(Color::Light()));
 	}
-	return Top + 1;
+	return Top + 4;
 }

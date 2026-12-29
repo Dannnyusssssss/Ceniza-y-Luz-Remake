@@ -1,6 +1,7 @@
 #include "CenizaArenaSubsystem.h"
 
 #include "CenizaTravelSubsystem.h"
+#include "CenizaAdventureSubsystem.h"
 #include "CenizaBalance.h"
 #include "CenizaBossSubsystem.h"
 #include "CenizaCombatSubsystem.h"
@@ -10,6 +11,7 @@
 #include "CenizaPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/GameInstance.h"
 #include "Engine/TargetPoint.h"
 #include "EngineUtils.h"
 #include "Misc/CommandLine.h"
@@ -26,6 +28,7 @@ namespace
 	/** Events a step can report: waves, windups, attacks, defeats of a dozen enemies. Reserved up front. */
 	constexpr int32 EventReserve = 64;
 	constexpr int32 OrderReserve = 16;
+	constexpr int32 TurnListReserve = 32;
 	/** Logic ids of the enemies start here; the practice dummy is 1. */
 	constexpr int32 FirstEnemyId = 1000;
 } // namespace
@@ -41,6 +44,7 @@ void UCenizaArenaSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Events.Reserve(EventReserve);
 	Orders.Reserve(OrderReserve);
 	Contacts.Reserve(MaxLiveProjectiles);
+	TurnList.Reserve(TurnListReserve);
 }
 
 void UCenizaArenaSubsystem::Deinitialize()
@@ -118,6 +122,14 @@ bool UCenizaArenaSubsystem::Prepare(APawn& InPlayer)
 	Stepper.Reset();
 	Events.Reset();
 	Projectiles.Clear();
+	ClearShockwaves();
+	PlayerReach = 0.0;
+	const UGameInstance* Instance = GetWorld()->GetGameInstance();
+	UCenizaAdventureSubsystem* Adventure = Instance ? Instance->GetSubsystem<UCenizaAdventureSubsystem>() : nullptr;
+	if (const FGameCatalog* Catalog = Adventure ? Adventure->GetCatalog() : nullptr)
+	{
+		PlayerReach = Catalog->Pulse.Range + Catalog->Pulse.Radius;
+	}
 	Player = &InPlayer;
 	bPlayerAlive = true;
 	Combat = GetWorld()->GetSubsystem<UCenizaCombatSubsystem>();
@@ -164,12 +176,12 @@ bool UCenizaArenaSubsystem::StartRoaming(APawn* InPlayer, TConstArrayView<FCeniz
 	bRoaming = true;
 	bRunning = true;
 	RoamSpawns = TArray<FCenizaRoamSpawn>(Spawns);
-	ResetRoaming();
+	ResetRoaming(false);
 	UE_LOG(LogCenizaArena, Log, TEXT("Zone enemies in place: %d."), GetActiveEnemyCount());
 	return true;
 }
 
-void UCenizaArenaSubsystem::ResetRoaming()
+void UCenizaArenaSubsystem::ResetRoaming(bool bRise)
 {
 	if (!bRunning || !bRoaming)
 	{
@@ -183,13 +195,14 @@ void UCenizaArenaSubsystem::ResetRoaming()
 		}
 	}
 	ReleaseAllProjectiles();
+	ClearShockwaves();
 	Projectiles.Clear();
 	bPlayerAlive = true;
 	for (const FCenizaRoamSpawn& Spawn : RoamSpawns)
 	{
 		if (ACenizaEnemy* Enemy = AcquireEnemy(Spawn.Kind))
 		{
-			Enemy->Activate(NextEnemyId++, Spawn.Location, Spawn.YawRadians, 1.0, true);
+			Enemy->Activate(NextEnemyId++, Spawn.Location, Spawn.YawRadians, 1.0, true, bRise);
 		}
 		else
 		{
@@ -212,6 +225,7 @@ void UCenizaArenaSubsystem::StopArena()
 		}
 	}
 	ReleaseAllProjectiles();
+	ClearShockwaves();
 	Projectiles.Clear();
 	bRunning = false;
 	bRoaming = false;
@@ -232,6 +246,7 @@ bool UCenizaArenaSubsystem::RetryWave()
 		}
 	}
 	ReleaseAllProjectiles();
+	ClearShockwaves();
 	Projectiles.Clear();
 	bPlayerAlive = true;
 	const bool bRestarted = Runner.RetryCurrentWave();
@@ -287,6 +302,8 @@ void UCenizaArenaSubsystem::RunStep()
 	if (const ACenizaPlayerCharacter* Character = Cast<ACenizaPlayerCharacter>(Hero))
 	{
 		Target.bInvulnerable = Character->IsInvulnerable();
+		Context.bDodgeWindow = Target.bDodgeWindow = Character->GetDodgeOrigin(Context.DodgeOrigin);
+		Target.DodgeOrigin = Context.DodgeOrigin;
 	}
 
 	// The waves: when one starts, its enemies appear at points not too close to the player.
@@ -299,6 +316,9 @@ void UCenizaArenaSubsystem::RunStep()
 	{
 		SpawnEnemy(Order, Context.PlayerPos);
 	}
+
+	// Who may attack in this step, before anyone moves.
+	ShareTurns(Context);
 
 	FEnemyOutput Out;
 	for (ACenizaEnemy* Enemy : EnemyPool)
@@ -321,9 +341,17 @@ void UCenizaArenaSubsystem::RunStep()
 				Enemy->GetLogic().MarkStrikeLanded();
 			}
 		}
+		if (Out.bNearMiss)
+		{
+			OnAttackDodged.Broadcast(Out.Strike.Attack);
+		}
 		if (Out.bFireProjectile)
 		{
 			FireProjectile(*Enemy, Out.Projectile);
+		}
+		if (Out.bStartWave)
+		{
+			StartShockwave(*Enemy, Out.Wave);
 		}
 		if (Enemy->GetLogic().IsDead())
 		{
@@ -331,37 +359,8 @@ void UCenizaArenaSubsystem::RunStep()
 		}
 	}
 	StepProjectiles(Target);
+	StepShockwaves(Target);
 	HandleEvents();
-}
-
-void UCenizaArenaSubsystem::HandleEvents()
-{
-	for (const FLogicEvent& Event : Events)
-	{
-		switch (Event.Type)
-		{
-			case ELogicEventType::WaveStarted:
-				UE_LOG(LogCenizaArena, Log, TEXT("Wave %d started (%d enemies, lap %d, health x%.2f)."), FMath::RoundToInt(Event.Value),
-					Runner.GetRemaining(), Runner.GetLoopCount() + 1, Runner.GetHealthFactor());
-				break;
-			case ELogicEventType::WaveCleared:
-				UE_LOG(LogCenizaArena, Log, TEXT("Wave %d cleared."), FMath::RoundToInt(Event.Value));
-				break;
-			case ELogicEventType::ArenaCompleted:
-				UE_LOG(LogCenizaArena, Log, TEXT("Arena completed: the waves start over."));
-				break;
-			case ELogicEventType::EnemyAttackStarted:
-			{
-				const ACenizaEnemy* Attacker = FindEnemy(Event.SourceId);
-				UE_LOG(LogCenizaArena, Log, TEXT("%s %d attacks."), Attacker ? *Attacker->GetKind().ToString() : TEXT("Enemy"),
-					Event.SourceId);
-				break;
-			}
-			default:
-				break;
-		}
-		OnArenaEvent.Broadcast(Event);
-	}
 }
 
 void UCenizaArenaSubsystem::Tick(float DeltaTime)

@@ -9,6 +9,7 @@
 #include "CenizaGeometry.h"
 #include "CenizaGroundTrace.h"
 #include "CenizaGuardian.h"
+#include "CenizaGuardianEncounter.h"
 #include "CenizaGuardianView.h"
 #include "CenizaLogicEvent.h"
 #include "CenizaPlayerStrike.h"
@@ -18,6 +19,7 @@
 
 #include "CenizaBossSubsystem.generated.h"
 
+class ACenizaBossSeal;
 class ACenizaEnemyProjectile;
 class ACenizaGuardian;
 class ACenizaPlayerCharacter;
@@ -26,8 +28,9 @@ class UStaticMesh;
 
 namespace Ceniza
 {
+	struct FBossRoomDef;
 	struct FGameCatalog;
-}
+} // namespace Ceniza
 
 /** What the screen shows of a boss fight. */
 struct FCenizaBossHud
@@ -49,7 +52,8 @@ struct FCenizaBossHud
 
 /**
  * The boss of a zone at play: it advances Ceniza::FGuardian in 60 Hz fixed steps, hands the Blade, the Pulse, the Dash and the
- * lock to it, throws its shards and tells ACenizaGuardian what to draw. It holds no rules of its own. What the fight means for
+ * lock to it, throws its shards and tells ACenizaGuardian what to draw. Beside the fight, Ceniza::FGuardianEncounter shuts the way
+ * behind the player (ACenizaBossSeal) and calls enemies. It holds no rules of its own. What the fight means for
  * the adventure (messages, progress, gates, sparks) is told to whoever started it through the delegates. It only ticks while
  * there is a boss, and not while the game is paused. The camera is never touched.
  */
@@ -62,6 +66,7 @@ public:
 	DECLARE_DELEGATE_OneParam(FOnMessage, FName /*TextKey*/);
 	DECLARE_DELEGATE(FOnFightOver);
 	DECLARE_DELEGATE_TwoParams(FOnSparks, const FVector2D& /*At*/, int32 /*Count*/);
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnSealChanged, bool /*bClosed*/);
 
 	/** Id of the boss in events and targets: no enemy of a zone reaches it. */
 	static constexpr int32 BossId = 5000;
@@ -106,6 +111,15 @@ public:
 	/** Its room while it stands: no other enemy may go in. Not valid if there is no boss or it is gone. */
 	FBox2D GetClosedRoom() const;
 
+	/** The barrier behind the player: closed only while the fight is on. Never saved. */
+	bool IsSealClosed() const;
+	/** What it covers on the ground while closed; not valid while open. */
+	FBox2D GetSealArea() const;
+	/** Its actor, or null with no boss or no doorway. */
+	const ACenizaBossSeal* GetSeal() const { return Seal; }
+	/** Enemies the boss called that are still alive. */
+	int32 GetSummonCount() const;
+
 	FCenizaBossHud GetHud() const;
 
 	/** For the tests and the debug log. */
@@ -125,6 +139,8 @@ public:
 	/** It is gone. */
 	FOnFightOver OnGone;
 	FOnSparks OnSparks;
+	/** The barrier shut or opened. */
+	FOnSealChanged OnSealChanged;
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -140,6 +156,18 @@ private:
 	bool IsReduceFlashing() const;
 	bool AuthorizeFlash() const;
 
+	/** CenizaBossEncounter.cpp. */
+	void StartEncounter(const Ceniza::FGameCatalog& Catalog, const Ceniza::FBossRoomDef& Room, double Floor);
+	/** After the step of the boss. */
+	void StepEncounter(const ACenizaPlayerCharacter& Character);
+	/** Out of the fight by any way: the barrier opens and what was called fades. */
+	void ReleaseEncounter();
+	void StopEncounter();
+	void ApplyEncounter();
+#if !UE_BUILD_SHIPPING
+	void DebugLogEncounter() const;
+#endif
+
 	/** CenizaBossShards.cpp. */
 	ACenizaEnemyProjectile* AcquireShardActor();
 	void PrewarmShards(int32 Count);
@@ -153,6 +181,9 @@ private:
 	TObjectPtr<ACenizaGuardian> Guardian;
 
 	UPROPERTY(Transient)
+	TObjectPtr<ACenizaBossSeal> Seal;
+
+	UPROPERTY(Transient)
 	TArray<TObjectPtr<ACenizaEnemyProjectile>> ShardPool;
 
 	UPROPERTY(Transient)
@@ -164,6 +195,11 @@ private:
 	TWeakObjectPtr<ACenizaPlayerCharacter> Hero;
 
 	Ceniza::FGuardian Logic;
+	Ceniza::FGuardianEncounter Encounter;
+	Ceniza::FGuardianEncounterOutput EncounterOutput;
+	/** Where the boss stands and the floor of its room there. */
+	FVector2D BossHome = FVector2D::ZeroVector;
+	double RoomFloor = 0.0;
 	Ceniza::FGuardianViewParams View;
 	Ceniza::FGuardianClipLengths ClipLengths;
 	Ceniza::FGuardianAnimator Animator;

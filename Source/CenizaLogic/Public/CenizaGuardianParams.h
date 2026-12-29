@@ -121,6 +121,42 @@ namespace Ceniza
 		const FGuardianTiming& TimingOf(EGuardianAttack Attack) const;
 	};
 
+	/** What the player's gear adds when the Dash breaks the armour, in seconds (a talisman). */
+	struct FGuardianBreakBonus
+	{
+		/** Added to the time without armour. */
+		double ArmorDown = 0.0;
+		/** Added to the stagger of the break. */
+		double Stagger = 0.0;
+	};
+
+	/** Most enemies the Guardian may have called to its side at once. */
+	inline constexpr int32 MaxGuardianSummons = 4;
+
+	/**
+	 * The fight around the Guardian (Data/Balance.csv, groups GuardianSeal and GuardianSummon): the barrier that shuts the way in
+	 * and the enemies it calls. Everything is off until numbers are given (a zero CloseX or count), which is also what unusable
+	 * data leaves.
+	 */
+	struct FGuardianEncounterParams
+	{
+		/** The barrier closes once the player is past this X (0: it never does). */
+		double CloseX = 0.0;
+		/** Share of the health at which it calls again, if nothing it called is left (0: only the change of stage calls). */
+		double SecondAt = 0.0;
+		/** Share of their health the called enemies have. */
+		double HealthFactor = 1.0;
+		int32 Brumillas = 0;
+		int32 Acechadores = 0;
+		/** Most of them in play at once. */
+		int32 MaxActive = 0;
+		/** None appears nearer to the player than this, in cm. */
+		double MinPlayerDistance = 0.0;
+	};
+
 	/** Checks every number against its range (NaN and infinities fail). One message per problem; true if there is none. */
 	CENIZALOGIC_API bool ValidateGuardian(const FGuardianParams& Params, TArray<FString>& OutErrors);
+
+	/** The same for the barrier and the called enemies. */
+	CENIZALOGIC_API bool ValidateGuardianEncounter(const FGuardianEncounterParams& Params, TArray<FString>& OutErrors);
 } // namespace Ceniza

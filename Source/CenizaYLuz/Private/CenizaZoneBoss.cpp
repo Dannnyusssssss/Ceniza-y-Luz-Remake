@@ -71,6 +71,6 @@ void UCenizaZoneSubsystem::OnBossSparks(const FVector2D& At, int32 Count)
 {
 	if (Phase == EPhase::Running)
 	{
-		Sparks.Burst(At, Count, Catalog->Sparks, Rng);
+		Sparks.Burst(At, ScaleSparkDrop(Adventure->GetProgress(), *Catalog, Count, SparkCarry), Catalog->Sparks, Rng);
 	}
 }

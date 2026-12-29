@@ -65,7 +65,6 @@ namespace CenizaWorldData
 			Economy.PotionHealQuarters = FMath::RoundToInt32(Read(TEXT("Potion.HealQuarters"), 0.0));
 			Economy.ShopSellFactor = Read(TEXT("Shop.SellFactor"), 0.0);
 			Economy.TempleOverflowSparks = FMath::RoundToInt32(Read(TEXT("Temple.OverflowSparks"), 0.0));
-			Economy.TalismanDodgeCooldownFactor = Read(TEXT("Talisman.DodgeCooldownFactor"), 1.0);
 			Economy.FragmentsPerHeart = FMath::RoundToInt32(Read(TEXT("Heart.FragmentsPerHeart"), 4.0));
 			Economy.TempleDamageFactors.Reset();
 			for (int32 Level = 1; Level <= TempleLevelRows; ++Level)
@@ -94,6 +93,9 @@ namespace CenizaWorldData
 			Dash.Duration = Read(TEXT("Dash.Duration"), 0.0);
 			Dash.MinDistance = Read(TEXT("Dash.MinDistance"), 0.0);
 			Out.PlayerRadius = Read(TEXT("Player.Radius"), Out.PlayerRadius);
+			ReadKitRules(Out.Kit, Read);
+			ReadTalismanRules(Out.Talismans, Read);
+			ReadEncounterRules(Out.Encounter, Read);
 
 			Ceniza::FSparkParams& Sparks = Out.Sparks;
 			Sparks.MagnetRadius = Read(TEXT("Spark.MagnetRadius"), 0.0);
@@ -298,12 +300,12 @@ namespace CenizaWorldData
 	{
 		for (const TCHAR* Name :
 			{TEXT("Beacon.HealFraction"), TEXT("Potion.HealQuarters"), TEXT("Shop.SellFactor"), TEXT("Temple.OverflowSparks"),
-				TEXT("Talisman.DodgeCooldownFactor"), TEXT("Heart.FragmentsPerHeart"), TEXT("Interact.Reach"), TEXT("Interact.ExtraReach"),
-				TEXT("Interact.GateReachFactor"), TEXT("Interact.BlockReachFactor"), TEXT("Interact.AltarExtraReach"),
-				TEXT("Spark.MagnetRadius"), TEXT("Spark.MagnetSpeed"), TEXT("Spark.PickupRadius"), TEXT("Spark.SettleTime"),
-				TEXT("Spark.Lifetime"), TEXT("Spark.BurstSpeed"), TEXT("Pulse.Cooldown"), TEXT("Pulse.CombatCooldown"), TEXT("Pulse.Speed"),
-				TEXT("Pulse.Range"), TEXT("Pulse.Radius"), TEXT("Pulse.Damage"), TEXT("Pulse.AimHalfAngle"), TEXT("Pulse.PieceRadius"),
-				TEXT("Pulse.ShotHeight"), TEXT("Dash.Cooldown"), TEXT("Dash.Distance"), TEXT("Dash.Duration"), TEXT("Dash.MinDistance")})
+				TEXT("Heart.FragmentsPerHeart"), TEXT("Interact.Reach"), TEXT("Interact.ExtraReach"), TEXT("Interact.GateReachFactor"),
+				TEXT("Interact.BlockReachFactor"), TEXT("Interact.AltarExtraReach"), TEXT("Spark.MagnetRadius"), TEXT("Spark.MagnetSpeed"),
+				TEXT("Spark.PickupRadius"), TEXT("Spark.SettleTime"), TEXT("Spark.Lifetime"), TEXT("Spark.BurstSpeed"),
+				TEXT("Pulse.Cooldown"), TEXT("Pulse.CombatCooldown"), TEXT("Pulse.Speed"), TEXT("Pulse.Range"), TEXT("Pulse.Radius"),
+				TEXT("Pulse.Damage"), TEXT("Pulse.AimHalfAngle"), TEXT("Pulse.PieceRadius"), TEXT("Pulse.ShotHeight"),
+				TEXT("Dash.Cooldown"), TEXT("Dash.Distance"), TEXT("Dash.Duration"), TEXT("Dash.MinDistance")})
 		{
 			Out.Add(Name);
 		}
@@ -311,6 +313,9 @@ namespace CenizaWorldData
 		{
 			Out.Add(FName(*FString::Printf(TEXT("Temple.DamageFactor%d"), Level)));
 		}
+		GetKitRows(Out);
+		GetTalismanRows(Out);
+		GetEncounterRows(Out);
 	}
 
 	bool LoadTables(FCenizaWorldTables& Out, TArray<FString>* OutErrors)

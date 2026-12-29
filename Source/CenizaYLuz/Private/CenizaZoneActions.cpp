@@ -8,7 +8,7 @@
 
 using namespace Ceniza;
 
-/* What the interaction key does, the shop and the potion. The rules are CenizaLogic's. */
+/* What the interaction key does, the shop, the potion and the talismans. The rules are CenizaLogic's. */
 
 bool UCenizaZoneSubsystem::Interact(FCenizaZonePanelRequest& Out)
 {
@@ -114,12 +114,20 @@ void UCenizaZoneSubsystem::UseBeacon(FName Id)
 		return;
 	}
 	RefreshHero(true);
+	if (ACenizaPlayerCharacter* Rested = Hero.Get())
+	{
+		Rested->RestKit();
+	}
 	if (Result.bResetEnemies && Enemies)
 	{
 		Enemies->ResetRoaming();
 	}
 	const bool bSaved = !Result.bSave || Adventure->SaveGame();
 	Say(bSaved ? TEXT("World.RestSaved") : TEXT("World.RestFailed"));
+	if (Result.bFirstBeacon)
+	{
+		Say(TEXT("World.FirstBeacon"));
+	}
 }
 
 void UCenizaZoneSubsystem::TakeBlade(int32 Index)
@@ -233,4 +241,49 @@ FName UCenizaZoneSubsystem::DrinkPotion()
 	}
 	const FItemDef* Potion = Catalog->FindItemOfType(EItemType::Potion);
 	return !Potion || Progress.Inventory.Count(Potion->Id) <= 0 ? TEXT("Inventory.NoPotions") : TEXT("Inventory.FullLife");
+}
+
+ETalismanResult UCenizaZoneSubsystem::KeepTalismans(ETalismanResult Result)
+{
+	if (Result == ETalismanResult::Ok)
+	{
+		RefreshHero(false);
+		Autosave();
+	}
+	return Result;
+}
+
+bool UCenizaZoneSubsystem::IsHeroMidAttack() const
+{
+	const ACenizaPlayerCharacter* Character = Hero.Get();
+	return Character && Character->IsMidAttack();
+}
+
+ETalismanResult UCenizaZoneSubsystem::EquipTalisman(FName Item)
+{
+	return Phase == EPhase::Running ? KeepTalismans(Ceniza::EquipTalisman(Adventure->GetProgress(), *Catalog, Item, IsHeroMidAttack()))
+									: ETalismanResult::Unknown;
+}
+
+ETalismanResult UCenizaZoneSubsystem::UnequipTalisman(FName Item)
+{
+	return Phase == EPhase::Running ? KeepTalismans(Ceniza::UnequipTalisman(Adventure->GetProgress(), Item, IsHeroMidAttack()))
+									: ETalismanResult::Unknown;
+}
+
+ETalismanResult UCenizaZoneSubsystem::ReplaceTalisman(FName Worn, FName Item)
+{
+	return Phase == EPhase::Running
+			   ? KeepTalismans(Ceniza::ReplaceTalisman(Adventure->GetProgress(), *Catalog, Worn, Item, IsHeroMidAttack()))
+			   : ETalismanResult::Unknown;
+}
+
+TConstArrayView<FName> UCenizaZoneSubsystem::GetEquippedTalismans() const
+{
+	return Phase == EPhase::Running ? TConstArrayView<FName>(Adventure->GetProgress().Talismans) : TConstArrayView<FName>();
+}
+
+int32 UCenizaZoneSubsystem::GetTalismanSlots() const
+{
+	return Phase == EPhase::Running ? Catalog->Talismans.Slots : 0;
 }

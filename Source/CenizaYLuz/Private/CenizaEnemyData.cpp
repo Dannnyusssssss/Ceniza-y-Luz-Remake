@@ -59,6 +59,29 @@ namespace CenizaEnemyData
 			{TEXT("Enemy.ReducedFadeShare"), &Ceniza::FEnemyRules::ReducedFadeShare},
 		};
 
+		const TField<Ceniza::FEnemyTactics> TacticsFields[] = {
+			{TEXT("Tactics.WaitDistance"), &Ceniza::FEnemyTactics::WaitDistance},
+			{TEXT("Coloso.PulseFrontFactor"), &Ceniza::FEnemyTactics::PulseFrontFactor},
+			{TEXT("Coloso.PulseFrontHalfAngle"), &Ceniza::FEnemyTactics::PulseFrontHalfAngle},
+			{TEXT("Coloso.WaveMinDistance"), &Ceniza::FEnemyTactics::WaveMinDistance},
+			{TEXT("Coloso.WaveCooldown"), &Ceniza::FEnemyTactics::WaveCooldown},
+			{TEXT("Coloso.WaveWindup"), &Ceniza::FEnemyTactics::WaveWindup},
+			{TEXT("Coloso.WaveRecover"), &Ceniza::FEnemyTactics::WaveRecover},
+			{TEXT("Coloso.WaveSpeed"), &Ceniza::FEnemyTactics::WaveSpeed},
+			{TEXT("Coloso.WaveRange"), &Ceniza::FEnemyTactics::WaveRange},
+			{TEXT("Coloso.WaveHalfWidth"), &Ceniza::FEnemyTactics::WaveHalfWidth},
+			{TEXT("Coloso.WaveDamage"), &Ceniza::FEnemyTactics::WaveDamage},
+			{TEXT("Acechador.FlankMinAngle"), &Ceniza::FEnemyTactics::FlankMinAngle},
+			{TEXT("Acechador.FlankMaxAngle"), &Ceniza::FEnemyTactics::FlankMaxAngle},
+			{TEXT("Tirador.HopTriggerDistance"), &Ceniza::FEnemyTactics::HopTriggerDistance},
+			{TEXT("Tirador.HopDistance"), &Ceniza::FEnemyTactics::HopDistance},
+			{TEXT("Tirador.HopDuration"), &Ceniza::FEnemyTactics::HopDuration},
+			{TEXT("Tirador.HopCooldown"), &Ceniza::FEnemyTactics::HopCooldown},
+		};
+		/** The two counts of the turns (whole numbers). */
+		const TCHAR* const MaxAttackersRow = TEXT("Tactics.MaxAttackers");
+		const TCHAR* const MaxHeavyRow = TEXT("Tactics.MaxHeavyAttackers");
+
 		const TField<Ceniza::FArenaRules> ArenaFields[] = {
 			{TEXT("Arena.FirstDelay"), &Ceniza::FArenaRules::FirstDelay},
 			{TEXT("Arena.Intermission"), &Ceniza::FArenaRules::Intermission},
@@ -117,6 +140,34 @@ namespace CenizaEnemyData
 			}
 			return bAllGood;
 		}
+
+		bool ReadCount(const UDataTable& Table, const TCHAR* Name, int32& Out, TArray<FString>* OutErrors)
+		{
+			double Value = 0.0;
+			if (!ReadRow(Table, Name, Value, OutErrors))
+			{
+				return false;
+			}
+			Out = FMath::RoundToInt32(Value);
+			return true;
+		}
+
+		/** The group tactics. A number that is wrong keeps its default (a trick without it stays off). */
+		bool LoadTactics(const UDataTable& Balance, Ceniza::FEnemyTactics& Out, TArray<FString>* OutErrors)
+		{
+			Ceniza::FEnemyTactics Read;
+			bool bGood = ReadFields(&Balance, TacticsFields, Read, OutErrors);
+			bGood = ReadCount(Balance, MaxAttackersRow, Read.MaxAttackers, OutErrors) && bGood;
+			bGood = ReadCount(Balance, MaxHeavyRow, Read.MaxHeavyAttackers, OutErrors) && bGood;
+			if (!Ceniza::IsEnemyTacticsValid(Read))
+			{
+				ReportError(TEXT("The tactics of DT_Balance do not make sense together: the defaults stay."), OutErrors);
+				Read = Ceniza::FEnemyTactics();
+				bGood = false;
+			}
+			Out = Read;
+			return bGood;
+		}
 	} // namespace
 
 	bool LoadEnemyRules(const UDataTable* Balance, Ceniza::FEnemyRules& Out, TArray<FString>* OutErrors)
@@ -129,6 +180,10 @@ namespace CenizaEnemyData
 			ReportError(TEXT("The enemy rules of DT_Balance do not make sense together (see Enemy.*): the defaults stay."), OutErrors);
 			Read = Ceniza::FEnemyRules();
 			bGood = false;
+		}
+		if (Balance)
+		{
+			bGood = LoadTactics(*Balance, Read.Tactics, OutErrors) && bGood;
 		}
 		Out = Read;
 		return bGood;
@@ -157,6 +212,12 @@ namespace CenizaEnemyData
 		{
 			Out.Add(FName(Field.Row));
 		}
+		for (const TField<Ceniza::FEnemyTactics>& Field : TacticsFields)
+		{
+			Out.Add(FName(Field.Row));
+		}
+		Out.Add(FName(MaxAttackersRow));
+		Out.Add(FName(MaxHeavyRow));
 		for (const TField<Ceniza::FArenaRules>& Field : ArenaFields)
 		{
 			Out.Add(FName(Field.Row));

@@ -14,8 +14,13 @@ namespace Ceniza
 		}
 	} // namespace
 
-	void FEnemy::StartWindup(const FVector2D& ToPlayer, int64 StepIndex, TArray<FLogicEvent>& Events)
+	void FEnemy::StartWindup(const FVector2D& ToPlayer, int64 StepIndex, TArray<FLogicEvent>& Events, bool bWave)
 	{
+		bWaveAttack = bWave;
+		bWaiting = false;
+		TurnWait = 0.0;
+		TurnHeld = 0.0;
+		TurnTicket = -1.0f;
 		SetPhase(EEnemyPhase::Windup, 0.0, StepIndex, Events);
 		MoveVelocity = FVector2D::ZeroVector;
 		if (Params.Behavior == EEnemyBehavior::Brute)
@@ -23,6 +28,12 @@ namespace Ceniza
 			// The slam lands ahead of the Brute, where the player was when the warning began.
 			Yaw = FMath::Atan2(ToPlayer.Y, ToPlayer.X);
 			TargetPoint = Position + ToPlayer * Params.SlamReach;
+		}
+		if (bWave)
+		{
+			WaveDirection = ToPlayer;
+			// The wait of the next one counts from the launch of this one.
+			WaveWait = Rules.Tactics.WaveWindup + Rules.Tactics.WaveCooldown;
 		}
 	}
 
@@ -32,7 +43,9 @@ namespace Ceniza
 		const FVector2D Tangent(-ToPlayer.Y * Orbit, ToPlayer.X * Orbit);
 		const double Radial = FMath::Clamp((Distance - Params.CircleRadius) / Rules.CircleSmoothing, -1.0, 1.0);
 		MoveVelocity = (Tangent + ToPlayer * Radial) * (Params.Speed * Rules.CircleSpeedFactor);
-		if (EnemyTimeReached(PhaseTime, PhaseLength) && Distance <= Params.AttackRange)
+		const bool bReady = EnemyTimeReached(PhaseTime, PhaseLength) && Distance <= Params.AttackRange;
+		bWaiting = bReady && !bHasTurn;
+		if (bReady && bHasTurn)
 		{
 			StartWindup(ToPlayer, StepIndex, Events);
 		}
@@ -50,7 +63,15 @@ namespace Ceniza
 		{
 			case EEnemyBehavior::Charger:
 			case EEnemyBehavior::Brute:
-				if (Distance <= Params.AttackRange)
+				if (bHasTurn && IsWaveReady(Distance))
+				{
+					StartWindup(ToPlayer, StepIndex, Events, true);
+				}
+				else if (!bHasTurn && Distance <= GetEngageDistance())
+				{
+					StepWait(Distance, ToPlayer, Rng, Rules.Tactics.WaitDistance);
+				}
+				else if (Distance <= Params.AttackRange)
 				{
 					StartWindup(ToPlayer, StepIndex, Events);
 				}
@@ -64,6 +85,11 @@ namespace Ceniza
 				if (Phase == EEnemyPhase::Circle)
 				{
 					StepCircle(Distance, ToPlayer, StepIndex, Events);
+					// Still circling: with a flank to aim at, to the side of the player instead of round and round.
+					if (Phase == EEnemyPhase::Circle && Context.bHasPlayerYaw && Rules.Tactics.FlankMaxAngle > 0.0)
+					{
+						StepFlank(Context, Distance, ToPlayer);
+					}
 				}
 				else if (Distance <= Params.CircleRadius + Rules.CircleEnterMargin)
 				{
@@ -77,6 +103,10 @@ namespace Ceniza
 				break;
 
 			case EEnemyBehavior::Shooter:
+				if (StepHop(Context, Distance, ToPlayer, StepIndex, Events))
+				{
+					break;
+				}
 				if (Distance < Params.PreferredRangeMin)
 				{
 					MoveVelocity = ToPlayer * -Params.Speed;
@@ -87,7 +117,15 @@ namespace Ceniza
 				}
 				else if (Distance <= Params.AttackRange && EnemyTimeReached(PhaseTime, Rules.ShooterAimDelay))
 				{
-					StartWindup(ToPlayer, StepIndex, Events);
+					if (bHasTurn)
+					{
+						StartWindup(ToPlayer, StepIndex, Events);
+					}
+					else
+					{
+						// Ready but not its turn: it sidesteps at its distance.
+						StepWait(Distance, ToPlayer, Rng, Distance);
+					}
 				}
 				break;
 		}
@@ -104,7 +142,7 @@ namespace Ceniza
 			{
 				FaceToward(Context.PlayerPos, Dt);
 			}
-			if (!EnemyTimeReached(PhaseTime, Params.Windup))
+			if (!EnemyTimeReached(PhaseTime, GetWindupLength()))
 			{
 				return;
 			}
@@ -124,8 +162,26 @@ namespace Ceniza
 				Out.Projectile.Lifetime = Params.ProjectileLifetime;
 				Out.Projectile.Damage = Params.Damage;
 				Out.Projectile.SourceId = Id;
+				Out.Projectile.Attack = GetAttackKey();
 				bStrikeDone = true;
 				EmitEvent(ELogicEventType::ProjectileFired, StepIndex, Events, 0.0f);
+			}
+			if (bWaveAttack)
+			{
+				// The wave carries the harm: the slam of this attack touches nobody.
+				bStrikeDone = true;
+				if (bCanStrike)
+				{
+					Out.bStartWave = true;
+					Out.Wave.Origin = Position;
+					Out.Wave.Direction = WaveDirection;
+					Out.Wave.Speed = Rules.Tactics.WaveSpeed;
+					Out.Wave.Range = Rules.Tactics.WaveRange;
+					Out.Wave.HalfWidth = Rules.Tactics.WaveHalfWidth;
+					Out.Wave.Damage = Rules.Tactics.WaveDamage;
+					Out.Wave.SourceId = Id;
+					Out.Wave.Attack = GetAttackKey();
+				}
 			}
 			return;
 		}
@@ -141,11 +197,12 @@ namespace Ceniza
 			if (bCanStrike && !bStrikeDone && Params.HitRadius > 0.0 && EnemyTimeReached(PhaseTime, Params.ImpactDelay))
 			{
 				const FVector2D HitPoint = Behavior == EEnemyBehavior::Brute ? TargetPoint : Position;
-				if (FVector2D::Distance(HitPoint, Context.PlayerPos) <= Params.HitRadius + Context.PlayerRadius)
+				const double Reach = Params.HitRadius + Context.PlayerRadius;
+				Out.bStrike = FVector2D::Distance(HitPoint, Context.PlayerPos) <= Reach;
+				Out.bNearMiss = !Out.bStrike && Context.bDodgeWindow && FVector2D::Distance(HitPoint, Context.DodgeOrigin) <= Reach;
+				if (Out.bStrike || Out.bNearMiss)
 				{
-					Out.bStrike = true;
-					Out.Strike.Damage = Params.Damage;
-					Out.Strike.From = Position;
+					Out.Strike = {Params.Damage, Position, GetAttackKey()};
 				}
 			}
 			if (EnemyTimeReached(PhaseTime, Params.Active))
@@ -156,7 +213,7 @@ namespace Ceniza
 		}
 
 		// Recover: the moment to counterattack.
-		if (EnemyTimeReached(PhaseTime, Params.Recover))
+		if (EnemyTimeReached(PhaseTime, GetRecoverLength()))
 		{
 			if (Behavior == EEnemyBehavior::Circler && Distance <= Params.CircleRadius * Rules.CircleResumeFactor)
 			{

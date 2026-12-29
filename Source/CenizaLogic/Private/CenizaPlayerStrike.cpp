@@ -48,7 +48,7 @@ namespace Ceniza
 			{
 				return false;
 			}
-			return Enemy.ReceiveHit(Strike.SwingId, Strike.Damage, Strike.AttackerPos, Rng, StepIndex, Events) > 0.0;
+			return Enemy.ReceiveHit(Strike.SwingId, Strike.Damage, Strike.AttackerPos, Rng, StepIndex, Events, Strike.bCounter) > 0.0;
 		}
 	} // namespace
 

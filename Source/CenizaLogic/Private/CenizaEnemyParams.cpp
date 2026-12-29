@@ -78,6 +78,23 @@ namespace Ceniza
 			   NotNegative(R.MuzzleGap) && Positive(R.ReducedFadeShare) && R.ReducedFadeShare <= 1.0;
 	}
 
+	bool IsEnemyTacticsValid(const FEnemyTactics& T)
+	{
+		const bool bTurns =
+			T.MaxAttackers >= 1 && T.MaxHeavyAttackers >= 1 && T.MaxHeavyAttackers <= T.MaxAttackers && Positive(T.WaitDistance);
+		const bool bFront = NotNegative(T.PulseFrontFactor) && T.PulseFrontFactor <= 1.0 && NotNegative(T.PulseFrontHalfAngle) &&
+							T.PulseFrontHalfAngle <= UE_DOUBLE_PI;
+		const bool bWave =
+			T.WaveRange == 0.0 || (Positive(T.WaveRange) && NotNegative(T.WaveMinDistance) && T.WaveMinDistance < T.WaveRange &&
+									  Positive(T.WaveCooldown) && Positive(T.WaveWindup) && NotNegative(T.WaveRecover) &&
+									  Positive(T.WaveSpeed) && Positive(T.WaveHalfWidth) && NotNegative(T.WaveDamage));
+		const bool bFlank = T.FlankMaxAngle == 0.0 || (NotNegative(T.FlankMinAngle) && T.FlankMinAngle <= T.FlankMaxAngle &&
+														  FMath::IsFinite(T.FlankMaxAngle) && T.FlankMaxAngle <= UE_DOUBLE_PI);
+		const bool bHop = T.HopDistance == 0.0 || (Positive(T.HopDistance) && Positive(T.HopTriggerDistance) && Positive(T.HopDuration) &&
+													  NotNegative(T.HopCooldown));
+		return bTurns && bFront && bWave && bFlank && bHop;
+	}
+
 	int32 RollSparkCount(const FEnemyParams& Params, FRng& Rng)
 	{
 		const int32 Min = FMath::Max(Params.SparksMin, 0);

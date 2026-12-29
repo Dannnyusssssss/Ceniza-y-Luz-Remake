@@ -91,11 +91,20 @@ namespace Ceniza
 		return Aim;
 	}
 
-	bool FPulse::TryFire(
-		const FVector2D& From, double Yaw, double DamageFactor, const FPulseParams& Params, int64 Step, TArray<FLogicEvent>& Events)
+	bool FPulse::TryFire(const FVector2D& From, double Yaw, double DamageFactor, const FPulseParams& Params, int64 Step,
+		TArray<FLogicEvent>& Events, FPulseCharges* Charges)
 	{
-		if (!Cooldown.IsReady() || Shots.Num() >= MaxPulseShots || !IsFinitePoint(From) || !FMath::IsFinite(Yaw) || !(Params.Speed > 0.0) ||
-			!(Params.Range > 0.0))
+		if (!IsFinitePoint(From) || !FMath::IsFinite(Yaw) || !(Params.Speed > 0.0) || !(Params.Range > 0.0))
+		{
+			return false;
+		}
+		if (Charges && !Charges->CanFire())
+		{
+			Charges->NotifyDryShot();
+			Events.Add({ELogicEventType::PulseEmpty, Step, INDEX_NONE, INDEX_NONE, 0.0f});
+			return false;
+		}
+		if (!Cooldown.IsReady() || Shots.Num() >= MaxPulseShots)
 		{
 			return false;
 		}
@@ -106,6 +115,7 @@ namespace Ceniza
 		Shot.Direction = FVector2D(FMath::Cos(Yaw), FMath::Sin(Yaw));
 		const double Factor = FMath::IsFinite(DamageFactor) && DamageFactor > 0.0 ? DamageFactor : 1.0;
 		Shot.Damage = FMath::RoundToDouble(Params.Damage * Factor);
+		Shot.bSpent = Charges && Charges->SpendForShot();
 		Shots.Add(Shot);
 		Cooldown.Start(Params.Cooldown);
 		Events.Add({ELogicEventType::PulseFired, Step, Shot.Id, INDEX_NONE, 0.0f});
@@ -153,7 +163,7 @@ namespace Ceniza
 					EntersTarget(From, Shot.Direction, Target, Params.Radius, Length, At) && At <= End)
 				{
 					Shot.Cut.Add(Target.Id);
-					OutHits.Add({Shot.Id, Target.Id, Target.Kind, From + Shot.Direction * At, From, Shot.Damage});
+					OutHits.Add({Shot.Id, Target.Id, Target.Kind, From + Shot.Direction * At, From, Shot.Damage, Shot.bSpent});
 				}
 			}
 
@@ -163,7 +173,7 @@ namespace Ceniza
 			if (Reached != INDEX_NONE)
 			{
 				const FPulseTarget& Target = Targets[Reached];
-				OutHits.Add({Shot.Id, Target.Id, Target.Kind, Shot.Position, From, Shot.Damage});
+				OutHits.Add({Shot.Id, Target.Id, Target.Kind, Shot.Position, From, Shot.Damage, Shot.bSpent});
 				Events.Add({ELogicEventType::FlashRequested, Step, Shot.Id, Target.Id, static_cast<float>(EFlashSource::PulseHit)});
 				// In a fight it takes longer to come back; puzzles keep their pace.
 				if (Target.Kind == EPulseTargetKind::Enemy || Target.Kind == EPulseTargetKind::Boss)

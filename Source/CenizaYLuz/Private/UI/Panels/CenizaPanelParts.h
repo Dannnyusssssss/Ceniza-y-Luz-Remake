@@ -42,6 +42,9 @@ namespace CenizaPanelParts
 	/** A warning sign and words: a state that is never told by colour alone. */
 	TSharedRef<SWidget> Warning(const FCenizaKit& Kit, CenizaUi::ETextStyle Style, const FText& Content, const FLinearColor& Color);
 
+	/** The drawing of a talisman, told apart by its identifier. */
+	CenizaUiArt::EArt TalismanArt(FName Item);
+
 	/** The drawing of an item; TempleLevel picks the Blade's temple. */
 	CenizaUiArt::EArt ItemArt(Ceniza::EItemType Type, FName Item, int32 TempleLevel);
 

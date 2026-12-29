@@ -67,6 +67,14 @@ namespace CenizaUiArt
 		KeyClaro,
 		SealLight,
 		Blade,
+		/** The talismans that are not the Ember one (Talisman), in the order of the data. */
+		SparkAmulet,
+		FirmStone,
+		SeekerPendant,
+		EchoSeal,
+		BreakShard,
+		/** The counter-attack a perfect dodge gives. */
+		Counter,
 		Count
 	};
 

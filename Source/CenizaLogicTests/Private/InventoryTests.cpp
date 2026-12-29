@@ -91,6 +91,8 @@ CENIZA_WORLD_TEST(FProgressTempleTest, "CenizaYLuz.Logic.Progress.TempleDamageAn
 	TestEqual(TEXT("Level 4"), TempleDamageFactor(Progress, Catalog), 1.75);
 	TestEqual(TEXT("No Talisman, normal wait"), DodgeCooldownFactor(Progress, Catalog), 1.0);
 	Progress.Inventory.Set(*Catalog.FindItem(TEXT("Talisman")), 1);
+	TestEqual(TEXT("Carried but not worn: nothing"), DodgeCooldownFactor(Progress, Catalog), 1.0);
+	TestTrue(TEXT("Worn"), EquipTalisman(Progress, Catalog, TEXT("Talisman")) == ETalismanResult::Ok);
 	TestEqual(TEXT("The Talisman shortens the wait"), DodgeCooldownFactor(Progress, Catalog), 0.75);
 	return true;
 }

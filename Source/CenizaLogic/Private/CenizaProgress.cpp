@@ -6,7 +6,7 @@ namespace Ceniza
 	{
 		return Character == Other.Character && Place == Other.Place && Beacon == Other.Beacon && Quarters == Other.Quarters &&
 			   Inventory == Other.Inventory && Chests == Other.Chests && Puzzles == Other.Puzzles && Gates == Other.Gates &&
-			   Flags == Other.Flags && Abilities == Other.Abilities && Bosses == Other.Bosses &&
+			   Flags == Other.Flags && Abilities == Other.Abilities && Bosses == Other.Bosses && Talismans == Other.Talismans &&
 			   Purchases.OrderIndependentCompareEqual(Other.Purchases);
 	}
 
@@ -74,7 +74,7 @@ namespace Ceniza
 
 	double DodgeCooldownFactor(const FProgress& Progress, const FGameCatalog& Catalog)
 	{
-		return Progress.Inventory.Count(ItemIds::Talisman) > 0 ? Catalog.Economy.TalismanDodgeCooldownFactor : 1.0;
+		return Progress.IsTalismanEquipped(ItemIds::Talisman) ? Catalog.Talismans.DodgeCooldownFactor : 1.0;
 	}
 
 	void RestoreHealth(const FProgress& Progress, const FGameCatalog& Catalog, FPlayerHealth& Health)

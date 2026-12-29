@@ -1,5 +1,9 @@
 #include "Animation/AnimSequence.h"
 #include "CenizaBalance.h"
+#include "CenizaCatalog.h"
+#include "CenizaEnemyData.h"
+#include "CenizaGuardianEncounter.h"
+#include "CenizaWorldData.h"
 #include "CenizaContrast.h"
 #include "CenizaGuardianAssets.h"
 #include "CenizaDataRows.h"
@@ -73,6 +77,39 @@ bool FCenizaBossRowsTest::RunTest(const FString& Parameters)
 	TArray<FName> AllMissing;
 	TestFalse(TEXT("An empty table fails"), CenizaBalance::LoadGuardianView(Empty, View, &AllMissing));
 	TestEqual(TEXT("And names every row"), AllMissing.Num(), CenizaBalance::GetRequiredGuardianRows().Num());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCenizaBossEncounterDataTest, "CenizaYLuz.Boss.Data.BarrierAndCalledEnemies", BossTestFlags)
+bool FCenizaBossEncounterDataTest::RunTest(const FString& Parameters)
+{
+	FGameCatalog Catalog;
+	TArray<FString> Errors;
+	if (!TestTrue(TEXT("The catalog builds"), CenizaWorldData::LoadCatalog(Catalog, &Errors)))
+	{
+		return false;
+	}
+	const FBossRoomDef* Room = Catalog.FindBossRoom(BossIds::Guardian);
+	const FGateDef* Crystal = Catalog.FindGate(TEXT("Cueva.Cristal"));
+	if (!TestTrue(TEXT("The room and the crystal of its way in"), Room && Crystal))
+	{
+		return false;
+	}
+	const FBox2D Door = FindBossDoor(Catalog, *Room);
+	TestTrue(TEXT("The barrier stands where the crystal stood"), Door.bIsValid && Door == Crystal->Area);
+	const FGuardianEncounterParams& Numbers = Catalog.Encounter;
+	// The barrier can only shut behind the whole body, inside the room.
+	TestTrue(TEXT("The line clears the doorway"), Numbers.CloseX - Catalog.PlayerRadius >= Door.Max.X);
+	TestTrue(TEXT("And is inside the room"), Numbers.CloseX > Room->Area.Min.X && Numbers.CloseX < Room->Area.Max.X);
+	TestTrue(TEXT("The second call comes after the change of stage"),
+		Numbers.SecondAt > 0.0 && Numbers.SecondAt < Catalog.Guardian.SecondStageAt);
+	TestTrue(TEXT("All that is called fits"),
+		Numbers.Brumillas + Numbers.Acechadores > 0 && Numbers.Brumillas + Numbers.Acechadores <= Numbers.MaxActive);
+
+	FCenizaArenaData Arena;
+	CenizaEnemyData::LoadAll(Arena);
+	TestNotNull(TEXT("The Brumilla is an enemy"), Arena.FindEnemy(SummonKinds::Brumilla));
+	TestNotNull(TEXT("The Acechador is an enemy"), Arena.FindEnemy(SummonKinds::Acechador));
 	return true;
 }
 

@@ -121,6 +121,15 @@ bool FCenizaPanelDrawingsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A level past the last keeps the last"), CenizaPanelParts::ItemArt(Ceniza::EItemType::Temple, None, 9) == EArt::Temple5);
 	TestTrue(TEXT("The seal"), CenizaPanelParts::ItemArt(Ceniza::EItemType::Key, TEXT("SealLight"), 0) == EArt::SealLight);
 	TestTrue(TEXT("The key"), CenizaPanelParts::ItemArt(Ceniza::EItemType::Key, TEXT("KeyClaro"), 0) == EArt::KeyClaro);
+
+	// Every talisman of the data has a drawing of its own.
+	const TPair<const TCHAR*, EArt> Talismans[] = {{TEXT("Talisman"), EArt::Talisman}, {TEXT("SparkAmulet"), EArt::SparkAmulet},
+		{TEXT("FirmStone"), EArt::FirmStone}, {TEXT("SeekerPendant"), EArt::SeekerPendant}, {TEXT("EchoSeal"), EArt::EchoSeal},
+		{TEXT("BreakShard"), EArt::BreakShard}};
+	for (const TPair<const TCHAR*, EArt>& Talisman : Talismans)
+	{
+		TestTrue(Talisman.Key, CenizaPanelParts::ItemArt(Ceniza::EItemType::Special, Talisman.Key, 0) == Talisman.Value);
+	}
 	return true;
 }
 

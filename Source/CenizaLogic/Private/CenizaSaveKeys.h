@@ -17,6 +17,7 @@ namespace Ceniza::SaveKeys
 	inline const TCHAR* const Flags = TEXT("flags");
 	inline const TCHAR* const Abilities = TEXT("abilities");
 	inline const TCHAR* const Bosses = TEXT("bosses");
+	inline const TCHAR* const Talismans = TEXT("equipped_talismans");
 	inline const TCHAR* const End = TEXT("end");
 	/** `item.<id>=count` */
 	inline const TCHAR* const ItemPrefix = TEXT("item.");

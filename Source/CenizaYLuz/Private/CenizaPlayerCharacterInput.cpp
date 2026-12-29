@@ -46,7 +46,10 @@ void ACenizaPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 	}
 	if (const UInputAction* Attack = Actions->GetButtonAction(EGameAction::Attack))
 	{
+		// Held, the combo repeats (accessibility: no need to tap).
 		Input->BindAction(Attack, ETriggerEvent::Started, this, &ACenizaPlayerCharacter::OnAttackPressed);
+		Input->BindAction(Attack, ETriggerEvent::Completed, this, &ACenizaPlayerCharacter::OnAttackReleased);
+		Input->BindAction(Attack, ETriggerEvent::Canceled, this, &ACenizaPlayerCharacter::OnAttackReleased);
 	}
 	if (const UInputAction* Pulse = Actions->GetButtonAction(EGameAction::Pulse))
 	{
@@ -108,6 +111,12 @@ void ACenizaPlayerCharacter::OnDodgePressed()
 void ACenizaPlayerCharacter::OnAttackPressed()
 {
 	bAttackQueued = true;
+	bAttackHeld = true;
+}
+
+void ACenizaPlayerCharacter::OnAttackReleased()
+{
+	bAttackHeld = false;
 }
 
 void ACenizaPlayerCharacter::OnPulsePressed()

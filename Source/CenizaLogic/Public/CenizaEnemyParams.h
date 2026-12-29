@@ -70,6 +70,43 @@ namespace Ceniza
 	};
 
 	/**
+	 * How enemies fight as a group and the tricks of each behaviour (Data/Balance.csv, groups Tactics, Coloso, Acechador and
+	 * Tirador). Angles in radians. The turns have the shipped values by default; the tricks are off until numbers are given (a
+	 * zero range, angle or distance), which is also what unusable data leaves.
+	 */
+	struct FEnemyTactics
+	{
+		/** At most this many enemies attack at once, and at most this many of them heavy (Brute). */
+		int32 MaxAttackers = 2;
+		int32 MaxHeavyAttackers = 1;
+		/** Distance an enemy waiting for its turn keeps while it walks around the player. */
+		double WaitDistance = 350.0;
+		/** Brute: share of the damage of a Pulse that comes from the front, and half the angle of that front. */
+		double PulseFrontFactor = 1.0;
+		double PulseFrontHalfAngle = 0.0;
+		/**
+		 * Brute: the stone wave it sends along the ground at a player farther than WaveMinDistance, up to WaveRange (0: no
+		 * wave). WaveDamage in quarters of heart.
+		 */
+		double WaveMinDistance = 0.0;
+		double WaveCooldown = 0.0;
+		double WaveWindup = 0.0;
+		double WaveRecover = 0.0;
+		double WaveSpeed = 0.0;
+		double WaveRange = 0.0;
+		double WaveHalfWidth = 0.0;
+		double WaveDamage = 0.0;
+		/** Circler: while it waits it goes to the side of the player, this far off where the player looks (0: plain circles). */
+		double FlankMinAngle = 0.0;
+		double FlankMaxAngle = 0.0;
+		/** Shooter: a player closer than HopTriggerDistance makes it leap HopDistance back (0: never). */
+		double HopTriggerDistance = 0.0;
+		double HopDistance = 0.0;
+		double HopDuration = 0.0;
+		double HopCooldown = 0.0;
+	};
+
+	/**
 	 * Rules common to every enemy (Data/Balance.csv, group Enemy). The defaults are the shipped values: the game layer reads the data
 	 * and keeps these when a number there is unusable, so a default-built set is always valid.
 	 */
@@ -109,6 +146,8 @@ namespace Ceniza
 		double MuzzleGap = 20.0;
 		/** Game layer: share of DissolveTime and SpawnTime a fade takes with "Reduce motion" or "Reduce flashing" (softer and shorter). */
 		double ReducedFadeShare = 0.5;
+		/** Group tactics and the tricks of each behaviour. */
+		FEnemyTactics Tactics;
 	};
 
 	/** Reads a Behavior cell of the CSV ("Charger", "Circler", "Brute", "Shooter"; case and spaces around do not matter). */
@@ -118,6 +157,9 @@ namespace Ceniza
 	CENIZALOGIC_API bool IsEnemyParamsValid(const FEnemyParams& Params);
 
 	CENIZALOGIC_API bool IsEnemyRulesValid(const FEnemyRules& Rules);
+
+	/** True if the numbers of the tactics make sense together; a trick that is off (see FEnemyTactics) is not checked. */
+	CENIZALOGIC_API bool IsEnemyTacticsValid(const FEnemyTactics& Tactics);
 
 	/** Sparks a defeated enemy drops: uniform in [SparksMin, SparksMax] (SparksMin if the range is reversed; never negative). */
 	CENIZALOGIC_API int32 RollSparkCount(const FEnemyParams& Params, FRng& Rng);

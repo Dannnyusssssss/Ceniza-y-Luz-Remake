@@ -108,7 +108,7 @@ void FCenizaScreenHost::OpenInventoryFromPause()
 	PanelView = EPanelView::Inventory;
 	PanelFeedback = FText::GetEmpty();
 	BagTab = 0;
-	BagFocus = 0;
+	BagFocus = INDEX_NONE;
 	// The second click of a double click on the row must not drink.
 	DealGuard.Arm(GetUiTime());
 	Controller.OnPanelChanged();

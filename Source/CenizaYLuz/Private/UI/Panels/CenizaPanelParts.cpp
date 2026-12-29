@@ -113,6 +113,15 @@ namespace CenizaPanelParts
 			case Ceniza::EConfirmHint::Drink:
 				Key = TEXT("Inventory.Use");
 				break;
+			case Ceniza::EConfirmHint::Equip:
+				Key = TEXT("Inventory.Equip");
+				break;
+			case Ceniza::EConfirmHint::Unequip:
+				Key = TEXT("Inventory.Unequip");
+				break;
+			case Ceniza::EConfirmHint::Replace:
+				Key = TEXT("Inventory.Replace");
+				break;
 			case Ceniza::EConfirmHint::None:
 				break;
 		}
@@ -129,6 +138,22 @@ namespace CenizaPanelParts
 				   .AutoWidth()
 				   .VAlign(VAlign_Center)
 				   .Padding(Metric::SmallGap, 0.0f, 0.0f, 0.0f)[Line(Kit, Style, Content, Color)];
+	}
+
+	CenizaUiArt::EArt TalismanArt(FName Item)
+	{
+		using CenizaUiArt::EArt;
+		// The identifiers of Data/Items.csv; one without a drawing of its own gets the Ember one.
+		static const TPair<FName, EArt> Drawings[] = {{TEXT("SparkAmulet"), EArt::SparkAmulet}, {TEXT("FirmStone"), EArt::FirmStone},
+			{TEXT("SeekerPendant"), EArt::SeekerPendant}, {TEXT("EchoSeal"), EArt::EchoSeal}, {TEXT("BreakShard"), EArt::BreakShard}};
+		for (const TPair<FName, EArt>& Drawing : Drawings)
+		{
+			if (Drawing.Key == Item)
+			{
+				return Drawing.Value;
+			}
+		}
+		return EArt::Talisman;
 	}
 
 	CenizaUiArt::EArt ItemArt(Ceniza::EItemType Type, FName Item, int32 TempleLevel)
@@ -149,7 +174,7 @@ namespace CenizaPanelParts
 			case Ceniza::EItemType::Key:
 				return Item == SealLight ? EArt::SealLight : EArt::KeyClaro;
 			case Ceniza::EItemType::Special:
-				return EArt::Talisman;
+				return TalismanArt(Item);
 			default:
 				return EArt::Sparks;
 		}

@@ -22,9 +22,12 @@ namespace Ceniza
 			{
 				Add(EBagKind::Dash, NAME_None, 1, 1);
 			}
-			if (Progress.Inventory.Count(ItemIds::Talisman) > 0)
+			for (const FItemDef& Item : Catalog.Items)
 			{
-				Add(EBagKind::Talisman, ItemIds::Talisman, 1, 1);
+				if (Item.Type == EItemType::Special && Progress.Inventory.Count(Item.Id) > 0)
+				{
+					Out.Add({EBagKind::Talisman, Item.Id, 1, 1, Progress.IsTalismanEquipped(Item.Id)});
+				}
 			}
 			return;
 		}

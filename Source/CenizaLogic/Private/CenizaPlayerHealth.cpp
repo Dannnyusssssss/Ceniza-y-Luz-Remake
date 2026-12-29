@@ -4,6 +4,9 @@ namespace Ceniza
 {
 	namespace
 	{
+		/** Tolerance when counting a time down in steps of 1/60 s. */
+		constexpr double GuardTimeEpsilon = 1e-9;
+
 		int32 QuartersFor(int32 Hearts, const FHealthParams& Params)
 		{
 			return FMath::Max(Hearts, 1) * FMath::Max(Params.QuartersPerHeart, 1);
@@ -28,6 +31,7 @@ namespace Ceniza
 	{
 		Quarters = MaxQuarters;
 		InvulnerableTime = 0.0;
+		GuardTime = 0.0;
 		KnockbackLeft = 0.0;
 		DefeatedTime = 0.0;
 		bDefeated = false;
@@ -129,6 +133,14 @@ namespace Ceniza
 		return true;
 	}
 
+	void FPlayerHealth::Guard(double Seconds)
+	{
+		if (!bDefeated && Seconds > 0.0 && FMath::IsFinite(Seconds))
+		{
+			GuardTime = FMath::Max(GuardTime, Seconds);
+		}
+	}
+
 	void FPlayerHealth::Advance(double Dt)
 	{
 		if (!(Dt > 0.0) || !FMath::IsFinite(Dt))
@@ -137,6 +149,7 @@ namespace Ceniza
 		}
 		InvulnerableTime = FMath::Max(InvulnerableTime - Dt, 0.0);
 		KnockbackLeft = FMath::Max(KnockbackLeft - Dt, 0.0);
+		GuardTime = GuardTime - Dt <= GuardTimeEpsilon ? 0.0 : GuardTime - Dt;
 		if (bDefeated)
 		{
 			DefeatedTime += Dt;

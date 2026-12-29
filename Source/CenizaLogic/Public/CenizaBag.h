@@ -4,12 +4,12 @@
 
 #include "CenizaProgress.h"
 
-/* What the inventory shows: the cells of each of its tabs. Nothing is equipped or compared: there is no system for it. */
+/* What the inventory shows: the cells of each of its tabs. Of its things only the talismans can be worn (CenizaTalisman.h). */
 namespace Ceniza
 {
 	enum class EBagTab : uint8
 	{
-		/** The Blade of Light with its temple, the abilities and the Talisman. */
+		/** The Blade of Light with its temple, the abilities and the talismans. */
 		Gear,
 		/** Potions and heart fragments. */
 		Things,
@@ -38,6 +38,8 @@ namespace Ceniza
 		int32 Count = 0;
 		/** The most there can be (fragments: the ones that make a heart). */
 		int32 Max = 0;
+		/** A talisman that is worn. */
+		bool bEquipped = false;
 	};
 
 	/** The cells of a tab, in a fixed order; only what the player has. */

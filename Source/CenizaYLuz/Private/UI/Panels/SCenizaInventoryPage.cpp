@@ -17,6 +17,7 @@
 #include "SCenizaItemCell.h"
 
 using namespace CenizaUi;
+using Ceniza::EConfirmHint;
 using Ceniza::EUiCommand;
 
 namespace
@@ -49,7 +50,7 @@ void SCenizaInventoryPage::Refresh(const FCenizaBagPageView& InView)
 	View = InView;
 	Columns = Ceniza::GetGridColumns(Kit.TextSize);
 	Detail = SNew(SBox);
-	const TSharedRef<SWidget> DetailArea = View.Items.IsEmpty() ? SNullWidget::NullWidget : TSharedRef<SWidget>(Detail.ToSharedRef());
+	const TSharedRef<SWidget> DetailArea = Num() == 0 ? SNullWidget::NullWidget : TSharedRef<SWidget>(Detail.ToSharedRef());
 
 	const TSharedRef<SWidget> Header = MakeHeader();
 	const TSharedRef<SWidget> Grid = MakeGrid();
@@ -60,7 +61,7 @@ void SCenizaInventoryPage::Refresh(const FCenizaBagPageView& InView)
 		{ECenizaPrompt::Back, Said(Kit, TEXT("Select.Back")), OnLeave},
 	};
 	SetPageContent(CenizaPanelParts::Frame(Header, Grid, DetailArea, MakeActionBar(Actions, CenizaPanelParts::BarWidth)));
-	ShowDetail(FMath::Clamp(View.Focus, 0, FMath::Max(View.Items.Num() - 1, 0)));
+	ShowDetail(FMath::Clamp(View.Focus, 0, FMath::Max(Num() - 1, 0)));
 	FocusInitial();
 }
 
@@ -93,6 +94,9 @@ TSharedRef<SWidget> SCenizaInventoryPage::MakeGrid()
 	const float CellWidth = FMath::FloorToFloat((Inside - (Columns - 1) * Metric::SmallGap) / Columns);
 
 	const TSharedRef<SCenizaList> List = SNew(SCenizaList);
+	// The slots come first, at the head of the list: their items are before the ones of the grid, and with large text they
+	// scroll away instead of leaving the grid no room.
+	AddSlots(List, Inside);
 	TSharedPtr<SHorizontalBox> Row;
 	for (int32 Index = 0; Index < View.Items.Num(); ++Index)
 	{
@@ -102,21 +106,19 @@ TSharedRef<SWidget> SCenizaInventoryPage::MakeGrid()
 			List->Add(Row.ToSharedRef(), FMargin(GridMargin, GridMargin, 0.0f, Metric::SmallGap - GridMargin));
 		}
 		const FCenizaBagItemView& Item = View.Items[Index];
-		const TSharedRef<SCenizaItemCell> Cell = SNew(SCenizaItemCell, Kit)
-													 .Art(Item.Art)
-													 .Caption(Item.Caption)
-													 .Width(CellWidth)
-													 .OnPressed(FSimpleDelegate::CreateSP(this, &SCenizaInventoryPage::PressCell, Index));
-		Cell->OnFocusArrived = FSimpleDelegate::CreateSP(this, &SCenizaInventoryPage::FocusCell, Index);
-		Cell->SetConfirmHint(CenizaPanelParts::HintText(Kit, Ceniza::GetBagConfirmHint(Index, View.Items.Num(), Item.bCanDrink)));
+		const TSharedRef<SCenizaItemCell> Cell =
+			SNew(SCenizaItemCell, Kit)
+				.Art(Item.Art)
+				.Caption(Item.Caption)
+				.Width(CellWidth)
+				.Equipped(Item.bEquipped)
+				.OnPressed(FSimpleDelegate::CreateSP(this, &SCenizaInventoryPage::PressCell, View.Slots.Num() + Index));
 		Row->AddSlot().AutoWidth().Padding(0.0f, 0.0f, Metric::SmallGap, 0.0f)[Cell];
 		List->Show(Cell);
-		AddItem(Cell);
-		Cells.Add(Cell);
-		if (Index == View.Focus)
-		{
-			SetInitialItem(Cell);
-		}
+		const EConfirmHint Hint = Item.Action != Ceniza::EGearAction::None
+									  ? Ceniza::GetGearConfirmHint(Item.Action)
+									  : Ceniza::GetBagConfirmHint(Index, View.Items.Num(), Item.bCanDrink);
+		Take(Cell, View.Slots.Num() + Index, Hint);
 	}
 	if (View.Items.IsEmpty())
 	{
@@ -126,11 +128,11 @@ TSharedRef<SWidget> SCenizaInventoryPage::MakeGrid()
 
 	const TSharedRef<SCenizaRowButton> Close =
 		SNew(SCenizaRowButton, Kit).Label(Said(Kit, TEXT("Inventory.Close"))).Card(true).OnPressed(OnLeave);
-	Close->OnFocusArrived = FSimpleDelegate::CreateSP(this, &SCenizaInventoryPage::FocusCell, View.Items.Num());
-	Close->SetConfirmHint(CenizaPanelParts::HintText(Kit, Ceniza::GetBagConfirmHint(View.Items.Num(), View.Items.Num(), false)));
+	Close->OnFocusArrived = FSimpleDelegate::CreateSP(this, &SCenizaInventoryPage::FocusCell, Num());
+	Close->SetConfirmHint(CenizaPanelParts::HintText(Kit, EConfirmHint::Confirm));
 	AddItem(Close);
 	Leave = Close;
-	if (View.Focus >= View.Items.Num())
+	if (View.Focus >= Num())
 	{
 		SetInitialItem(Close);
 	}
@@ -138,12 +140,61 @@ TSharedRef<SWidget> SCenizaInventoryPage::MakeGrid()
 		   SVerticalBox::Slot().AutoHeight().Padding(0.0f, Metric::SmallGap, 0.0f, 0.0f)[Close];
 }
 
+void SCenizaInventoryPage::AddSlots(const TSharedRef<SCenizaList>& List, float Inside)
+{
+	if (View.Slots.IsEmpty())
+	{
+		return;
+	}
+	const float Width = FMath::FloorToFloat((Inside - (View.Slots.Num() - 1) * Metric::SmallGap) / View.Slots.Num());
+	const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+	for (int32 Index = 0; Index < View.Slots.Num(); ++Index)
+	{
+		const FCenizaBagSlotView& Slot = View.Slots[Index];
+		const TSharedRef<SCenizaItemCell> Cell = SNew(SCenizaItemCell, Kit)
+													 .Art(Slot.Item.Art)
+													 .Heading(Slot.Heading)
+													 .Caption(Slot.Holds)
+													 .Width(Width)
+													 .Empty(Slot.bEmpty)
+													 .OnPressed(FSimpleDelegate::CreateSP(this, &SCenizaInventoryPage::PressCell, Index));
+		Row->AddSlot().AutoWidth().Padding(0.0f, 0.0f, Metric::SmallGap, 0.0f)[Cell];
+		List->Show(Cell);
+		Take(Cell, Index, Ceniza::GetGearConfirmHint(Slot.Item.Action));
+	}
+	List->Add(CenizaKit::Text(Kit, ETextStyle::Label, View.SlotsHeading, Color::Mist()), FMargin(GridMargin, 0.0f, 0.0f, Metric::SmallGap));
+	List->Add(Row, FMargin(GridMargin, 0.0f, 0.0f, 0.0f));
+	List->Add(SNew(SCenizaThread), FMargin(GridMargin, Metric::SmallGap, GridMargin, 0.0f));
+}
+
+void SCenizaInventoryPage::Take(const TSharedRef<SCenizaFocusable>& Cell, int32 Index, EConfirmHint Hint)
+{
+	Cell->OnFocusArrived = FSimpleDelegate::CreateSP(this, &SCenizaInventoryPage::FocusCell, Index);
+	Cell->SetConfirmHint(CenizaPanelParts::HintText(Kit, Hint));
+	AddItem(Cell);
+	Cells.Add(Cell);
+	if (Index == View.Focus)
+	{
+		SetInitialItem(Cell);
+	}
+}
+
+const FCenizaBagItemView* SCenizaInventoryPage::Find(int32 Index) const
+{
+	if (View.Slots.IsValidIndex(Index))
+	{
+		return &View.Slots[Index].Item;
+	}
+	const int32 Cell = Index - View.Slots.Num();
+	return View.Items.IsValidIndex(Cell) ? &View.Items[Cell] : nullptr;
+}
+
 void SCenizaInventoryPage::FocusCell(int32 Index)
 {
 	View.Focus = Index;
 	OnFocusCell.ExecuteIfBound(Index);
 	// On the way out the last cell stays described.
-	if (View.Items.IsValidIndex(Index))
+	if (Find(Index))
 	{
 		ShowDetail(Index);
 	}
@@ -151,20 +202,22 @@ void SCenizaInventoryPage::FocusCell(int32 Index)
 
 void SCenizaInventoryPage::ShowDetail(int32 Index)
 {
-	if (!Detail.IsValid() || !View.Items.IsValidIndex(Index))
+	const FCenizaBagItemView* Found = Find(Index);
+	if (!Detail.IsValid() || !Found)
 	{
 		return;
 	}
-	const FCenizaBagItemView& Item = View.Items[Index];
+	const FCenizaBagItemView& Item = *Found;
+	const bool bNoDrawing = View.Slots.IsValidIndex(Index) && View.Slots[Index].bEmpty;
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
-	Box->AddSlot()
-		.AutoHeight()[SNew(SHorizontalBox) +
-					  SHorizontalBox::Slot().AutoWidth().VAlign(
-						  VAlign_Center)[SNew(SCenizaArt).Art(Item.Art).Side(CenizaPanelParts::DetailArt)] +
-					  SHorizontalBox::Slot()
-						  .FillWidth(1.0f)
-						  .VAlign(VAlign_Center)
-						  .Padding(Metric::Gap, 0.0f, 0.0f, 0.0f)[CenizaKit::Text(Kit, ETextStyle::Button, Item.Name, Color::Cream())]];
+	const TSharedRef<SWidget> Drawing =
+		bNoDrawing ? SNullWidget::NullWidget : TSharedRef<SWidget>(SNew(SCenizaArt).Art(Item.Art).Side(CenizaPanelParts::DetailArt));
+	Box->AddSlot().AutoHeight()[SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Drawing] +
+								SHorizontalBox::Slot()
+									.FillWidth(1.0f)
+									.VAlign(VAlign_Center)
+									.Padding(bNoDrawing ? 0.0f : Metric::Gap, 0.0f, 0.0f,
+										0.0f)[CenizaKit::Text(Kit, ETextStyle::Button, Item.Name, Color::Cream())]];
 	Box->AddSlot().AutoHeight().Padding(0.0f, Metric::SmallGap)[SNew(SCenizaThread)];
 	Box->AddSlot().AutoHeight()[CenizaKit::Paragraph(Kit, ETextStyle::Body, Item.Description, Color::Cream())];
 	if (!Item.Extra.IsEmpty())
@@ -175,7 +228,7 @@ void SCenizaInventoryPage::ShowDetail(int32 Index)
 	if (!View.Feedback.IsEmpty())
 	{
 		Box->AddSlot().AutoHeight().Padding(
-			0.0f, Metric::SmallGap, 0.0f, 0.0f)[CenizaKit::Text(Kit, ETextStyle::Data, View.Feedback, Color::Good())];
+			0.0f, Metric::SmallGap, 0.0f, 0.0f)[CenizaKit::Paragraph(Kit, ETextStyle::Data, View.Feedback, Color::Good())];
 	}
 	Detail->SetContent(Box);
 }
@@ -211,20 +264,13 @@ void SCenizaInventoryPage::Handle(EUiCommand Command)
 		EnsureFocus();
 		const auto Focus = [](const TWeakPtr<SCenizaFocusable>& Item)
 		{ FSlateApplication::Get().SetKeyboardFocus(Item.Pin(), EFocusCause::SetDirectly); };
-		const int32 Current = Cells.IndexOfByPredicate(
+		int32 Current = Cells.IndexOfByPredicate(
 			[](const TWeakPtr<SCenizaFocusable>& Cell) { return Cell.IsValid() && Cell.Pin()->HasKeyboardFocus(); });
-		if (Current == INDEX_NONE)
-		{
-			// On the way out: up goes back into the grid.
-			if (Command == EUiCommand::Up)
-			{
-				Focus(Cells.Last());
-			}
-			return;
-		}
+		// On the way out, which is past the last cell.
+		Current = Current == INDEX_NONE ? Cells.Num() : Current;
 		const int32 Across = bAcross ? (Command == EUiCommand::Left ? -1 : 1) : 0;
 		const int32 Down = bDown ? (Command == EUiCommand::Up ? -1 : 1) : 0;
-		const int32 Next = Ceniza::StepGrid(Current, Cells.Num(), Columns, Across, Down);
+		const int32 Next = Ceniza::StepGear(Current, View.Slots.Num(), View.Items.Num(), Columns, Across, Down);
 		Focus(Cells.IsValidIndex(Next) ? Cells[Next] : Leave);
 		return;
 	}

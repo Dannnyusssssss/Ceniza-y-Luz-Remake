@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 #include "CenizaAbility.h"
+#include "CenizaCombatKit.h"
 #include "CenizaDialogue.h"
 #include "CenizaGuardianParams.h"
 #include "CenizaInteract.h"
@@ -10,10 +11,11 @@
 #include "CenizaPlayerHealth.h"
 #include "CenizaPuzzle.h"
 #include "CenizaSparks.h"
+#include "CenizaTalisman.h"
 
 namespace Ceniza
 {
-	/** Numbers of the economy (Data/Balance.csv: Beacon, Potion, Shop, Temple, Talisman, Heart). */
+	/** Numbers of the economy (Data/Balance.csv: Beacon, Potion, Shop, Temple, Heart). */
 	struct FEconomyRules
 	{
 		/** Share of the maximum life a beacon restores. */
@@ -25,7 +27,6 @@ namespace Ceniza
 		TArray<double> TempleDamageFactors;
 		/** Sparks given for each temple that no longer fits. */
 		int32 TempleOverflowSparks = 0;
-		double TalismanDodgeCooldownFactor = 1.0;
 		int32 FragmentsPerHeart = 4;
 	};
 
@@ -195,9 +196,15 @@ namespace Ceniza
 		TArray<FBossRoomDef> BossRooms;
 		FPulseParams Pulse;
 		FDashParams Dash;
+		/** Charges of Light, perfect dodge and counter-attack. */
+		FCombatKitParams Kit;
+		/** The slots and what the talismans do. */
+		FTalismanRules Talismans;
 		/** Valid only with bHasGuardian. */
 		FGuardianParams Guardian;
 		bool bHasGuardian = false;
+		/** The barrier of its room and the enemies it calls. */
+		FGuardianEncounterParams Encounter;
 		FSparkParams Sparks;
 		/** Radius of the player's body (Player.Radius), in cm. */
 		double PlayerRadius = 40.0;

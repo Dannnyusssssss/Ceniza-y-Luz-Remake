@@ -10,6 +10,7 @@
 #include "CenizaFixedStep.h"
 #include "CenizaGroundTrace.h"
 #include "CenizaInteract.h"
+#include "CenizaProgress.h"
 #include "CenizaPuzzle.h"
 #include "CenizaRng.h"
 #include "CenizaSparks.h"
@@ -79,12 +80,18 @@ public:
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
-	virtual bool IsTickable() const override { return Phase == EPhase::Waiting || Phase == EPhase::Running; }
+	virtual bool IsTickable() const override { return Phase == EPhase::Waiting || Phase == EPhase::Running || bPractice; }
 
 	/** The character appeared in a zone map. False if this map is no zone (or the data cannot be read). */
 	bool StartZone(ACenizaPlayerCharacter& InHero);
 
 	void StopZone();
+
+	/** The practice arena: only the abilities, both learnt, and nothing saved (CenizaZonePractice.cpp). */
+	void StartPractice(ACenizaPlayerCharacter& InHero);
+
+	/** Coming back after falling in the arena: no shots and no wait. */
+	void ResetPractice();
 
 	/** True from StartZone until the zone is left. */
 	bool IsInZone() const { return Phase != EPhase::Off; }
@@ -146,6 +153,19 @@ public:
 
 	/** Text key that says what happened ("Inventory.Drunk", "Inventory.FullLife"...). */
 	FName DrinkPotion();
+
+	/*
+	 * The talismans, for the inventory (rules: CenizaTalisman.h). The owned ones are the Talisman cells of ListBag. Nothing
+	 * changes unless the result is Ok; each change takes effect at once and is saved. None is made in the middle of an attack.
+	 */
+	bool IsHeroMidAttack() const;
+	Ceniza::ETalismanResult EquipTalisman(FName Item);
+	Ceniza::ETalismanResult UnequipTalisman(FName Item);
+	/** Item goes into the slot of Worn. */
+	Ceniza::ETalismanResult ReplaceTalisman(FName Worn, FName Item);
+	/** The worn ones, in slot order. */
+	TConstArrayView<FName> GetEquippedTalismans() const;
+	int32 GetTalismanSlots() const;
 
 #if !UE_BUILD_SHIPPING
 	/** Development: puts the character beside a thing of the zone (Kind and id as tagged), offset in cm. */
@@ -242,6 +262,8 @@ private:
 	void UseBeacon(FName Id);
 	void TakeBlade(int32 Index);
 	void UseKeyGate(FName Id);
+	/** After a talisman was put on or taken off: into the character and onto disk. */
+	Ceniza::ETalismanResult KeepTalismans(Ceniza::ETalismanResult Result);
 
 	/** CenizaZonePuzzles.cpp. */
 	void UseSwitch(FName PuzzleId, FName SwitchId);
@@ -276,6 +298,10 @@ private:
 	/** CenizaZoneAbilities.cpp. */
 	void StartAbilities();
 	void StopAbilities();
+	/** True where the abilities work: a zone in play or the practice arena. */
+	bool AbilitiesRun() const { return Phase == EPhase::Running || bPractice; }
+	/** What has been learnt: the adventure's, or both in the practice arena. */
+	Ceniza::FProgress& AbilityProgress();
 	void GatherPulseTargets();
 	void ApplyPulseHits(int64 Step);
 	/** Stops the shots at what only the engine knows of (rocks, columns, chests) and shows how shots ended. */
@@ -296,6 +322,8 @@ private:
 
 	EPhase Phase = EPhase::Off;
 	FName ZoneId;
+	bool bPractice = false;
+	Ceniza::FProgress PracticeProgress;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UCenizaAdventureSubsystem> Adventure;
@@ -358,5 +386,7 @@ private:
 	Ceniza::FSparkField Sparks;
 	Ceniza::FFixedStepper Stepper;
 	Ceniza::FRng Rng;
+	/** The fraction of a spark the Seeker Pendant still owes. */
+	double SparkCarry = 0.0;
 	FDelegateHandle SparksHandle;
 };

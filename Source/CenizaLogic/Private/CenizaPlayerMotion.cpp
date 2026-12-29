@@ -76,6 +76,7 @@ namespace Ceniza
 		{
 			Combo.Press();
 		}
+		Combo.SetHeld(Intent.bAttackHeld);
 
 		if (bDodgeBuffered)
 		{

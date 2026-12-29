@@ -225,7 +225,7 @@ void ACenizaEnemy::SetBodyCollision(bool bOn)
 	GetCapsuleComponent()->SetCollisionEnabled(bOn ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 }
 
-void ACenizaEnemy::Activate(int32 InId, const FVector& GroundLocation, double YawRadians, double HealthFactor, bool bRoaming)
+void ACenizaEnemy::Activate(int32 InId, const FVector& GroundLocation, double YawRadians, double HealthFactor, bool bRoaming, bool bRises)
 {
 	if (!bConfigured)
 	{
@@ -237,6 +237,10 @@ void ACenizaEnemy::Activate(int32 InId, const FVector& GroundLocation, double Ya
 
 	HitStop.Cancel();
 	Logic.Spawn(InId, Def.Params, Rules, FVector2D(Where.X, Where.Y), YawRadians, bRoaming, HealthFactor);
+	if (bRises)
+	{
+		Logic.Rise();
+	}
 	LastHealth = Logic.GetHealth();
 	Animator.Reset(AnimParams, Logic.GetPhase() == EEnemyPhase::Spawning ? EEnemyClip::Spawn : EEnemyClip::Idle);
 	ClearPath();
@@ -273,6 +277,19 @@ void ACenizaEnemy::Deactivate()
 	GetMesh()->SetComponentTickEnabled(false);
 }
 
+void ACenizaEnemy::Vanish()
+{
+	if (!bActive)
+	{
+		return;
+	}
+	HitStop.Cancel();
+	ClearPath();
+	Logic.Vanish();
+	SetBodyCollision(false);
+	GetCharacterMovement()->Velocity = FVector::ZeroVector;
+}
+
 FVector ACenizaEnemy::GetMuzzleLocation() const
 {
 	const FName Bone(CenizaEnemyAssets::MuzzleBoneName);
@@ -298,11 +315,21 @@ void ACenizaEnemy::StepLogic(const FEnemyContext& Context, FRng& Rng, int64 Step
 	}
 	const FVector Location = GetActorLocation();
 	Logic.SetPosition(FVector2D(Location.X, Location.Y));
-	Logic.Step(FixedStepSeconds, Context, Rng, StepIndex, Events, Out);
+	// Only this body knows what floor it can leap to.
+	FEnemyContext Mine = Context;
+	Mine.Ground = this;
+	Logic.Step(FixedStepSeconds, Mine, Rng, StepIndex, Events, Out);
 	if (Out.bStrike && IsPlayerCovered(Context))
 	{
 		// Not landed: the attack can still reach the player if a clear line opens before it ends.
 		Out.bStrike = false;
+	}
+	if (Out.bNearMiss)
+	{
+		// The same cover, seen from where the roll started.
+		FEnemyContext AtOrigin = Context;
+		AtOrigin.PlayerPos = Context.DodgeOrigin;
+		Out.bNearMiss = !IsPlayerCovered(AtOrigin);
 	}
 	Animator.Step(FixedStepSeconds, Logic.GetPhase(), Logic.GetMoveVelocity().Size());
 
@@ -311,7 +338,8 @@ void ACenizaEnemy::StepLogic(const FEnemyContext& Context, FRng& Rng, int64 Step
 	{
 		SetBodyCollision(false);
 	}
-	ApplyVelocity(Context.PlayerPos, Context.ClosedRoom);
+	// The room of the boss is closed to everyone but those it called.
+	ApplyVelocity(Context.PlayerPos, Logic.IsSummoned() ? FBox2D(ForceInit) : Context.ClosedRoom);
 }
 
 bool ACenizaEnemy::IsPlayerCovered(const FEnemyContext& Context) const

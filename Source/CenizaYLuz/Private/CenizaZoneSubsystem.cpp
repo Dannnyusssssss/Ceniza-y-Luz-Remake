@@ -77,6 +77,7 @@ void UCenizaZoneSubsystem::StopZone()
 		SparksHandle.Reset();
 	}
 	Phase = EPhase::Off;
+	bPractice = false;
 	StopBoss();
 	StopAbilities();
 	Items.Reset();
@@ -99,6 +100,14 @@ void UCenizaZoneSubsystem::Tick(float DeltaTime)
 	const ACenizaPlayerCharacter* Character = Hero.Get();
 	if (!Character)
 	{
+		return;
+	}
+	if (bPractice)
+	{
+		if (Effects)
+		{
+			Effects->Advance(DeltaTime);
+		}
 		return;
 	}
 	if (Phase == EPhase::Waiting)

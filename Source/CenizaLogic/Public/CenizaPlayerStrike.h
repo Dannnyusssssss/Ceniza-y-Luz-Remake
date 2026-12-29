@@ -40,6 +40,8 @@ namespace Ceniza
 		double Damage = 0.0;
 		/** FCombo::GetSwingId(): a target takes at most one blow from each swing. */
 		int32 SwingId = 0;
+		/** The counter-attack of a perfect dodge: it staggers anyone it hurts. */
+		bool bCounter = false;
 	};
 
 	/** The blow that the current swing of the combo can land from Position, facing Yaw. */

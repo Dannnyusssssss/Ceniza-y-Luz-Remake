@@ -9,9 +9,11 @@
 #include "CenizaBlockedMotion.h"
 #include "CenizaCamera.h"
 #include "CenizaCameraShake.h"
+#include "CenizaCombatKit.h"
 #include "CenizaEnemy.h"
 #include "CenizaFace.h"
 #include "CenizaFixedStep.h"
+#include "CenizaGuardianParams.h"
 #include "CenizaHitStop.h"
 #include "CenizaLogicEvent.h"
 #include "CenizaPlayerHealth.h"
@@ -100,6 +102,34 @@ public:
 	/** A blow from outside the arena (the boss). True if it counted. */
 	bool TakeBlow(double Quarters, const FVector2D& From, int32 SourceId);
 
+	/** Charges of Light, counter-attack and the fight rule, for the HUD (CenizaPlayerCharacterKit.cpp). */
+	const Ceniza::FCombatKit& GetCombatKit() const { return Kit; }
+
+	/** New numbers for the kit (what the player wears). */
+	Ceniza::FCombatKit& GetMutableCombatKit() { return Kit; }
+
+	/** The one "there is a fight" of the game. */
+	bool IsInCombat() const { return Kit.IsInCombat(); }
+
+	/** An attack is being played (CenizaTalisman.h): no talisman is changed then. */
+	bool IsMidAttack() const;
+
+	/** Where the roll started, while an attack dodged now is perfect. */
+	bool GetDodgeOrigin(FVector2D& Out) const { return Kit.GetDodgeOrigin(Out); }
+
+	/** An attack that would have reached the player, or where the roll started, did not hurt: rewarded if the roll was in time. */
+	void NotifyAttackDodged(uint64 Attack);
+
+	/** A shot of the Pulse reached something. */
+	void NotifyPulseHit(const Ceniza::FPulseHit& Hit) { Kit.NotifyPulseHit(Hit); }
+
+	/** Resting at a beacon. */
+	void RestKit() { Kit.Rest(); }
+
+	/** A perfect dodge was just rewarded: for what is seen and heard of it. */
+	DECLARE_MULTICAST_DELEGATE(FOnPerfectDodge);
+	FOnPerfectDodge OnPerfectDodge;
+
 	/** Fires once, when the defeat has been on screen for Health.DeathScreenDelay: the controller shows the death screen. */
 	DECLARE_MULTICAST_DELEGATE(FOnDeathScreenDue);
 	FOnDeathScreenDue OnDeathScreenDue;
@@ -107,7 +137,10 @@ public:
 	/** The player tries again: full health, back where it started, nothing held. The arena is restarted by the controller. */
 	void Revive();
 
-	/** The adventure: wait between rolls, bite of the Blade and whether it is carried yet, from what the player has. */
+	/** What the worn talismans add when the Dash breaks an armour. */
+	const Ceniza::FGuardianBreakBonus& GetBreakBonus() const { return BreakBonus; }
+
+	/** The adventure: wait between rolls, bite of the Blade, whether it is carried yet and what the talismans change. */
 	void ApplyAdventureGear(const Ceniza::FProgress& Progress, const Ceniza::FGameCatalog& Catalog);
 
 	/** Health for the rules of the adventure (beacon, potion, loading a game). */
@@ -116,12 +149,21 @@ public:
 	/** Puts the character on an arrival point, where it also comes back to after falling. bTurnCamera only on entering a level. */
 	void PlaceAt(const FVector& Location, double YawDegrees, bool bTurnCamera);
 
+	/** The Blade of Light, for what is drawn around it. */
+	UStaticMeshComponent* GetBladeMesh() const { return BladeMesh; }
+
 	/** False in the adventure until the Blade of Light is taken: it is not shown and the attack does nothing. */
 	bool IsArmed() const { return bArmed; }
 
 #if !UE_BUILD_SHIPPING
 	/** Development: takes all the health at once (the defeat follows as if an enemy had done it). */
 	void DebugDefeat();
+
+	/** Development: a fight with this many charges of Light left (they refill once it is over, as in play). */
+	void DebugSetCharges(int32 Charges);
+
+	/** Development: an attack dodged perfectly, so the counter-attack waits. */
+	void DebugWinCounter();
 
 	/** Development: turns the camera to these angles (degrees). bSettle: places it at once where it would end up standing still. */
 	void DebugSetCamera(double YawDegrees, double PitchDegrees, bool bSettle);
@@ -155,6 +197,7 @@ private:
 	void OnWalkReleased();
 	void OnDodgePressed();
 	void OnAttackPressed();
+	void OnAttackReleased();
 	void OnPulsePressed();
 	void OnDashPressed();
 	void OnLockPressed();
@@ -167,6 +210,9 @@ private:
 	void LoadClips();
 	void ApplySettings(const Ceniza::FSettings& Settings);
 	void RunLogicStep();
+	/** The kit's numbers, and one step of it with what is going on around (CenizaPlayerCharacterKit.cpp). */
+	void LoadKit();
+	void StepKit();
 	/** The walk of a journey (CenizaPlayerCharacterTravel.cpp). */
 	double MeasureWalk(const FVector2D& Heading, double Wanted) const;
 	void StepScriptedWalk(Ceniza::FPlayerIntent& Intent);
@@ -271,6 +317,8 @@ private:
 	Ceniza::FPlayerHealth Health;
 	FCenizaHealthTuning HealthTuning;
 	Ceniza::FHitStop PlayerHitStop;
+	Ceniza::FCombatKit Kit;
+	Ceniza::FGuardianBreakBonus BreakBonus;
 	Ceniza::FTargetLock Lock;
 	Ceniza::FLockParams LockParams;
 	FCenizaLockMarkerTuning LockMarkerTuning;
@@ -322,6 +370,7 @@ private:
 	bool bWalkHeld = false;
 	bool bDodgeQueued = false;
 	bool bAttackQueued = false;
+	bool bAttackHeld = false;
 	bool bReady = false;
 	bool bBladeTurned = false;
 };

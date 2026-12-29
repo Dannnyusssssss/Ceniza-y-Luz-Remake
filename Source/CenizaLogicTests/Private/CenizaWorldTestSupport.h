@@ -58,7 +58,10 @@ namespace CenizaWorldTest
 		C.Characters = {TEXT("Alba"), TEXT("Ciro")};
 		C.Items = {Item(TEXT("Sparks"), EItemType::Currency, 1000), Item(TEXT("Potion"), EItemType::Potion, 5, true),
 			Item(TEXT("Temple"), EItemType::Temple, 5), Item(TEXT("HeartFragment"), EItemType::HeartFragment, 99),
-			Item(TEXT("KeyClaro"), EItemType::Key, 1), Item(TEXT("Talisman"), EItemType::Special, 1)};
+			Item(TEXT("KeyClaro"), EItemType::Key, 1), Item(TEXT("Talisman"), EItemType::Special, 1),
+			Item(TEXT("SparkAmulet"), EItemType::Special, 1), Item(TEXT("FirmStone"), EItemType::Special, 1),
+			Item(TEXT("SeekerPendant"), EItemType::Special, 1), Item(TEXT("EchoSeal"), EItemType::Special, 1),
+			Item(TEXT("BreakShard"), EItemType::Special, 1)};
 		C.Shop = {{TEXT("Oren.Potion"), TEXT("Oren"), TEXT("Potion"), 30, 0, -1, 1},
 			{TEXT("Oren.Temple2"), TEXT("Oren"), TEXT("Temple"), 60, 2, 1, 2},
 			{TEXT("Oren.Temple3"), TEXT("Oren"), TEXT("Temple"), 120, 3, 1, 3},
@@ -90,12 +93,13 @@ namespace CenizaWorldTest
 		C.Economy.ShopSellFactor = 0.5;
 		C.Economy.TempleDamageFactors = {1.0, 1.25, 1.5, 1.75, 2.0};
 		C.Economy.TempleOverflowSparks = 50;
-		C.Economy.TalismanDodgeCooldownFactor = 0.75;
 		C.Economy.FragmentsPerHeart = 4;
 		C.Interact = {150.0, 50.0, 0.8, 0.6, 100.0};
 		C.Health.StartHearts = 4;
 		C.Health.QuartersPerHeart = 4;
 		C.Health.MaxHearts = 6;
+		C.Kit = {{3, 3, 1, 3.0}, {0.2, 0.06}, {2.5, 1.75}};
+		C.Talismans = {2, 0.75, 1, 2, 1.5, 1.35, 2.25, 3.0, 1.0};
 		return C;
 	}
 

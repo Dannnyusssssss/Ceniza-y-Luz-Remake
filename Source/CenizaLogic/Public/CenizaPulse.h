@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 #include "CenizaAbility.h"
+#include "CenizaCharges.h"
 #include "CenizaGeometry.h"
 #include "CenizaLogicEvent.h"
 
@@ -60,6 +61,8 @@ namespace Ceniza
 		/** Seconds since it was fired. */
 		double Age = 0.0;
 		double Damage = 0.0;
+		/** It took a charge of Light when it left. */
+		bool bSpent = false;
 		/** Projectiles it has cut already, so one that lingers is not reported again. */
 		TArray<int32, TInlineAllocator<4>> Cut;
 	};
@@ -74,6 +77,8 @@ namespace Ceniza
 		/** Where the shot came from in this step (to push the target away). */
 		FVector2D From = FVector2D::ZeroVector;
 		double Damage = 0.0;
+		/** The shot took a charge of Light. */
+		bool bSpent = false;
 	};
 
 	/** How a shot ended in the last Advance (or Stop), for the game to show it. */
@@ -98,9 +103,11 @@ namespace Ceniza
 		/**
 		 * Fires from From toward Yaw (aim it with AimPulse first). DamageFactor is the temple of the Blade. False, without
 		 * spending anything, while waiting or with numbers that are not finite. Reports PulseFired and FlashRequested.
+		 *
+		 * With Charges, a shot in a fight takes one; with none left nothing is fired and PulseEmpty is reported.
 		 */
-		bool TryFire(
-			const FVector2D& From, double Yaw, double DamageFactor, const FPulseParams& Params, int64 Step, TArray<FLogicEvent>& Events);
+		bool TryFire(const FVector2D& From, double Yaw, double DamageFactor, const FPulseParams& Params, int64 Step,
+			TArray<FLogicEvent>& Events, FPulseCharges* Charges = nullptr);
 
 		/**
 		 * Advances Dt seconds: the wait and the shots. Solids are walls, shut gates and solid pieces. Hits are appended to
